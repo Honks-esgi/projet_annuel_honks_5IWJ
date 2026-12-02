@@ -1,4 +1,4 @@
-import { FriendsScreen } from '../../src/screens/FriendsScreen';
+import { FriendsScreen } from '@/src/screens/FriendsScreen';
 
 export default function FriendsRoute() {
   return <FriendsScreen />;

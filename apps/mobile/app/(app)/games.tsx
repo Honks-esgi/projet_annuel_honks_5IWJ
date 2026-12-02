@@ -1,4 +1,4 @@
-import { GamesScreen } from '../../src/screens/GamesScreen';
+import { GamesScreen } from '@/src/screens/GamesScreen';
 
 export default function GamesRoute() {
   return <GamesScreen />;

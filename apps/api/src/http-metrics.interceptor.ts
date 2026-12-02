@@ -4,6 +4,7 @@ import {
   ExecutionContext,
   CallHandler,
 } from '@nestjs/common';
+import { Request, Response } from 'express';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { Counter, Histogram, register } from 'prom-client';
@@ -25,20 +26,26 @@ const httpRequestDurationSeconds = new Histogram({
 
 @Injectable()
 export class HttpMetricsInterceptor implements NestInterceptor {
-  intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
-    const req = context.switchToHttp().getRequest();
+  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
+    const req = context.switchToHttp().getRequest<Request>();
     const { method } = req;
-    const route = req.route?.path ?? req.url;
+
+    /* eslint-disable @typescript-eslint/no-unsafe-member-access */
+    const route: string =
+      ((req as any).route?.path as string | undefined) ?? req.url;
+    /* eslint-enable @typescript-eslint/no-unsafe-member-access */
     const end = httpRequestDurationSeconds.startTimer();
 
     return next.handle().pipe(
       tap({
         next: () => {
-          const status = String(context.switchToHttp().getResponse().statusCode);
+          const status = String(
+            context.switchToHttp().getResponse<Response>().statusCode,
+          );
           httpRequestsTotal.inc({ method, route, status });
           end({ method, route, status });
         },
-        error: (err) => {
+        error: (err: { status?: number }) => {
           const status = String(err.status ?? 500);
           httpRequestsTotal.inc({ method, route, status });
           end({ method, route, status });

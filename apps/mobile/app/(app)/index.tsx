@@ -1,2 +1,2 @@
-import { DashboardScreen } from '../../src/screens/DashboardScreen';
+import { DashboardScreen } from '@/src/screens/DashboardScreen';
 export default DashboardScreen;
