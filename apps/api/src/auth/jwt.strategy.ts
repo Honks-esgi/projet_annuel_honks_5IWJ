@@ -2,14 +2,14 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PassportStrategy } from '@nestjs/passport';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { UserService } from 'src/user/user.service';
-import { SafeUser } from 'src/user/types/safe-user.type';
+import { UsersService } from 'src/users/users.service';
+import { SafeUser } from './auth.service';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
     configService: ConfigService,
-    private readonly userService: UserService,
+    private readonly usersService: UsersService,
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
@@ -19,14 +19,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: {
-    sub: number;
+    sub: string;
     username: string;
   }): Promise<SafeUser> {
-    const user = await this.userService.findOneBy({ userId: payload.sub });
-    if (!user) {
-      throw new UnauthorizedException();
-    }
-    const { password, refreshTokenHash, ...safeUser } = user;
-    return safeUser;
+    const user = await this.usersService.findById(payload.sub);
+    if (!user) throw new UnauthorizedException();
+    return user;
   }
 }

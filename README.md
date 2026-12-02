@@ -3,6 +3,7 @@
 [![Lint](https://github.com/Honks-esgi/projet_annuel_honks_5IWJ/actions/workflows/lint.yml/badge.svg)](https://github.com/Honks-esgi/projet_annuel_honks_5IWJ/actions/workflows/lint.yml)
 [![Tests](https://github.com/Honks-esgi/projet_annuel_honks_5IWJ/actions/workflows/tests.yml/badge.svg)](https://github.com/Honks-esgi/projet_annuel_honks_5IWJ/actions/workflows/tests.yml)
 [![Docker Build & Push](https://github.com/Honks-esgi/projet_annuel_honks_5IWJ/actions/workflows/docker.yml/badge.svg)](https://github.com/Honks-esgi/projet_annuel_honks_5IWJ/actions/workflows/docker.yml)
+[![CodeQL](https://github.com/Honks-esgi/projet_annuel_honks_5IWJ/actions/workflows/codeql.yml/badge.svg)](https://github.com/Honks-esgi/projet_annuel_honks_5IWJ/actions/workflows/codeql.yml)
 
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Honks-esgi/projet_annuel_honks_5IWJ/badge)](https://scorecard.dev/viewer/?uri=github.com/Honks-esgi/projet_annuel_honks_5IWJ)
 
@@ -113,10 +114,17 @@ est documente dans [infra/swarm/README.md](infra/swarm/README.md).
 - Un .gitignore global + un .gitignore local par application
 - Fichiers .gitkeep pour versionner les dossiers vides
 
-## Prochaines etapes suggerees
+## Screenshots
 
-1. Initialiser les workspaces pour API, web et mobile.
-2. Ajouter un premier docker-compose de dev.
-3. Definir le schema de donnees initial (users, groups, sessions, invites).
-4. Ecrire les premiers contrats d'API et evenements temps reel.
+### grafana
+![grafana](public/grafana.webp)
+
+### jobs-passing
+![jobs-passing](public/jobs-passing.webp)
+
+### prometheus
+![prometheus](public/prometheus.webp)
+
+### trivy
+![trivy](public/trivy.webp)
 

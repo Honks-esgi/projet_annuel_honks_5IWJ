@@ -1,8 +1,8 @@
 import { NestFactory } from '@nestjs/core';
 import { Logger } from '@nestjs/common';
 import { AppModule } from '../../app.module';
-import { UserService } from '../../user/user.service';
-import { UserRole } from '../../user/user-role.enum';
+import { UsersService } from '../../users/users.service';
+import { UserRole } from '../../users/user.entity';
 
 const logger = new Logger('AdminSeed');
 
@@ -12,21 +12,29 @@ async function bootstrap() {
   });
 
   try {
-    const userService = app.get(UserService);
+    const usersService = app.get(UsersService);
 
     const username = process.env.ADMIN_USERNAME ?? 'admin';
+    const email = process.env.ADMIN_EMAIL ?? 'admin@honks.app';
     const password = process.env.ADMIN_PASSWORD;
     if (!password) {
       throw new Error('ADMIN_PASSWORD must be set to seed the admin user');
     }
 
-    const existing = await userService.findOneBy({ username });
+    const existing = await usersService.findByUsername(username);
     if (existing) {
       logger.log(`Admin user "${username}" already exists, skipping.`);
       return;
     }
 
-    await userService.create(username, password, UserRole.ADMIN);
+    await usersService.create({
+      email,
+      username,
+      firstName: 'Admin',
+      lastName: 'Honks',
+      password,
+      role: UserRole.ADMIN,
+    });
     logger.log(`Admin user "${username}" created.`);
   } finally {
     await app.close();

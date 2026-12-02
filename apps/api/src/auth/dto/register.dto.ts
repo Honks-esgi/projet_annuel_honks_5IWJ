@@ -1,23 +1,22 @@
-// import { ApiProperty } from '@nestjs/swagger';
-import { IsIn, IsString, MinLength } from 'class-validator';
-import { UserRole } from 'src/user/user-role.enum';
+import { IsEmail, IsString, MinLength } from 'class-validator';
 
 export class RegisterDto {
-  // @ApiProperty({ example: 'galerie_maeght', minLength: 3 })
+  @IsEmail()
+  email!: string;
+
   @IsString()
   @MinLength(3)
   username!: string;
 
-  // @ApiProperty({ example: 'motdepasse123', minLength: 8 })
+  @IsString()
+  @MinLength(1)
+  firstName!: string;
+
+  @IsString()
+  @MinLength(1)
+  lastName!: string;
+
   @IsString()
   @MinLength(8)
   password!: string;
-
-  // @ApiProperty({
-  //   // enum: [UserRole.GALLERY, UserRole.ARTIST, UserRole.COLLECTOR],
-  //   // example: UserRole.GALLERY,
-  //   description: 'Admin accounts are seeded, not self-registered.',
-  // })
-  // @IsIn([UserRole.GALLERY, UserRole.ARTIST, UserRole.COLLECTOR])
-  role!: UserRole;
 }

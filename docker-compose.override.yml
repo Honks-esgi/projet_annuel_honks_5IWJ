@@ -107,6 +107,14 @@ services:
     networks:
       - honks-nest-api
 
+  adminer:
+    image: adminer:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      - postgres
+
   grafana:
     image: grafana/grafana:latest
     ports:

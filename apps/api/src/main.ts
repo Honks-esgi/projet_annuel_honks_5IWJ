@@ -13,24 +13,27 @@ import LokiTransport from 'winston-loki';
 Public()(PrometheusController);
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
-    logger: WinstonModule.createLogger({
-      transports: [
-        new winston.transports.Console({
-          format: winston.format.combine(
-            winston.format.timestamp(),
-            winston.format.simple(),
-          ),
-        }),
-        new LokiTransport({
-          host: 'http://loki:3100',
-          labels: { app: 'honks-api' },
-          json: true,
-          onConnectionError: (err) =>
-            console.error('Loki connection error', err),
-        }),
-      ],
+  const lokiUrl = process.env.LOKI_URL;
+  const transports: winston.transport[] = [
+    new winston.transports.Console({
+      format: winston.format.combine(
+        winston.format.timestamp(),
+        winston.format.simple(),
+      ),
     }),
+  ];
+  if (lokiUrl) {
+    transports.push(
+      new LokiTransport({
+        host: lokiUrl,
+        labels: { app: 'honks-api' },
+        json: true,
+        onConnectionError: (err) => console.error('Loki connection error', err),
+      }),
+    );
+  }
+  const app = await NestFactory.create(AppModule, {
+    logger: WinstonModule.createLogger({ transports }),
   });
   const config = app.get(ConfigService);
   const logger = new Logger('Bootstrap');

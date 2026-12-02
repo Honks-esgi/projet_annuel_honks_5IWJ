@@ -1,6 +1,6 @@
 import { Redirect, Stack } from 'expo-router';
-import { useAuthStore } from '../../src/store/auth';
-import { colors } from '../../src/design/tokens';
+import { useAuthStore } from '@/src/store/auth';
+import { colors } from '@/src/design/tokens';
 
 export default function AppLayout() {
   const user = useAuthStore((s) => s.user);
