@@ -28,11 +28,11 @@
     "@nestjs/common": "^12.0.1",
     "@nestjs/config": "^12.0.0",
     "@nestjs/core": "^12.0.1",
-    "@nestjs/platform-express": "^12.0.1",
-    "@nestjs/typeorm": "^12.0.1",
     "@nestjs/jwt": "^12.0.1",
     "@nestjs/passport": "^12.0.0",
+    "@nestjs/platform-express": "^12.0.1",
     "@nestjs/terminus": "^12.2.0",
+    "@nestjs/typeorm": "^12.0.1",
     "@opentelemetry/auto-instrumentations-node": "^0.78.0",
     "@opentelemetry/exporter-trace-otlp-http": "^0.220.0",
     "@opentelemetry/sdk-node": "^0.220.0",
@@ -40,6 +40,7 @@
     "bcrypt": "^6.0.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.2",
+    "dotenv": "^16.4.7",
     "helmet": "^8.3.0",
     "nest-winston": "^1.10.2",
     "passport": "^0.7.0",
@@ -82,7 +83,9 @@
     "typescript-eslint": "^8.20.0"
   },
   "jest": {
-    "extensionsToTreatAsEsm": [".ts"],
+    "extensionsToTreatAsEsm": [
+      ".ts"
+    ],
     "moduleFileExtensions": [
       "js",
       "json",
@@ -91,13 +94,16 @@
     "rootDir": "src",
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
-      "^.+\\.ts$": ["ts-jest", {
-        "useESM": true,
-        "tsconfig": {
-          "module": "ESNext",
-          "moduleResolution": "bundler"
+      "^.+\\.ts$": [
+        "ts-jest",
+        {
+          "useESM": true,
+          "tsconfig": {
+            "module": "ESNext",
+            "moduleResolution": "bundler"
+          }
         }
-      }]
+      ]
     },
     "moduleNameMapper": {
       "^(\\.{1,2}/.*)\\.js$": "$1",
@@ -109,6 +115,8 @@
     "coverageDirectory": "../coverage",
     "testEnvironment": "node",
     "injectGlobals": true,
-    "setupFiles": ["<rootDir>/test/jest.setup.ts"]
+    "setupFiles": [
+      "<rootDir>/test/jest.setup.ts"
+    ]
   }
 }

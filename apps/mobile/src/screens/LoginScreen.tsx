@@ -10,9 +10,9 @@ import { HText } from '../components/atoms/HText';
 import { HTextInput } from '../components/atoms/HTextInput';
 import { colors, spacing } from '../design/tokens';
 import { LoginFormData, loginSchema } from '../lib/validation';
-import mockData from '../data/mock.json';
-import { getAuthUser } from '../data/helpers';
+import { api } from '../lib/api';
 import { useAuthStore } from '../store/auth';
+import type { AuthUser } from '../store/auth';
 
 export function LoginScreen() {
   const {
@@ -25,14 +25,16 @@ export function LoginScreen() {
   const { login } = useAuthStore();
 
   const onSubmit = async (data: LoginFormData) => {
-    if (
-      data.email    === mockData.testCredentials.email &&
-      data.password === mockData.testCredentials.password
-    ) {
-      login(getAuthUser());
+    try {
+      const res = await api.post<{
+        access_token: string;
+        refresh_token: string;
+        user: AuthUser;
+      }>('/auth/login', { username: data.username, password: data.password });
+      login(res.user, res.access_token, res.refresh_token);
       router.replace('/(app)' as any);
-    } else {
-      setError('email', { message: 'Identifiants incorrects' });
+    } catch (e) {
+      setError('username', { message: (e as Error).message ?? 'Identifiants incorrects' });
     }
   };
 
@@ -49,17 +51,16 @@ export function LoginScreen() {
         <View style={styles.form}>
           <Controller
             control={control}
-            name="email"
+            name="username"
             render={({ field: { onChange, value } }) => (
               <HTextInput
-                label="EMAIL"
-                placeholder="toto@mail.fr"
-                keyboardType="email-address"
+                label="USERNAME"
+                placeholder="Ton pseudo"
                 autoCapitalize="none"
-                autoComplete="email"
+                autoComplete="username"
                 value={value}
                 onChangeText={onChange}
-                error={errors.email?.message}
+                error={errors.username?.message}
               />
             )}
           />

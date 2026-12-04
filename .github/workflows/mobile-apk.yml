@@ -1,0 +1,67 @@
+name: Mobile APK
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'apps/mobile/**'
+      - 'package*.json'
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # v9.0.2
+        with:
+          eas-version: 16.6.3
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build APK
+        id: build
+        working-directory: apps/mobile
+        run: |
+          BUILD_JSON=$(eas build \
+            --platform android \
+            --profile preview \
+            --non-interactive \
+            --wait \
+            --json 2>/dev/null)
+          DOWNLOAD_URL=$(echo "$BUILD_JSON" | jq -r '.artifacts.buildUrl')
+          echo "download_url=$DOWNLOAD_URL" >> $GITHUB_OUTPUT
+
+      - name: Download APK
+        run: |
+          curl -L "${{ steps.build.outputs.download_url }}" -o honks.apk
+
+      - name: Create or update release
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        with:
+          tag_name: mobile-latest
+          name: "Mobile — dernier build"
+          body: |
+            APK Android build automatique.
+
+            **Commit:** ${{ github.sha }}
+            **Branch:** ${{ github.ref_name }}
+
+            ### Installer sur Android
+            1. Télécharger `honks.apk` ci-dessous
+            2. Activer "Sources inconnues" dans Paramètres > Applications
+            3. Ouvrir le fichier et installer
+          files: honks.apk
+          prerelease: true
+          make_latest: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

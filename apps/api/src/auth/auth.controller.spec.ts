@@ -47,13 +47,15 @@ describe('AuthController', () => {
     expect(result).toEqual(makeUser());
   });
 
-  it('login delegates to service', () => {
-    service.login.mockReturnValue({
+  it('login delegates to service', async () => {
+    service.login.mockResolvedValue({
+      user: makeUser(),
       access_token: 'tok',
       refresh_token: 'ref',
     });
-    const result = controller.login(makeUser() as never);
+    const result = await controller.login(makeUser() as never);
     expect(result).toHaveProperty('access_token');
+    expect(result).toHaveProperty('user');
   });
 
   it('logout delegates to service', async () => {

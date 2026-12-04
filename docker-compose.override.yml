@@ -19,6 +19,8 @@ services:
       DB_NAME: ${POSTGRES_DB:-honks}
       DATABASE_URL: postgresql://${POSTGRES_USER:-honks}:${POSTGRES_PASSWORD:?set it in .env}@postgres:5432/${POSTGRES_DB:-honks}
       REDIS_URL: redis://redis:6379
+    ports:
+      - "3000:3000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -106,14 +108,6 @@ services:
       MP_SMTP_AUTH_ALLOW_INSECURE: 1
     networks:
       - honks-nest-api
-
-  adminer:
-    image: adminer:latest
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:8080:8080"
-    depends_on:
-      - postgres
 
   grafana:
     image: grafana/grafana:latest
