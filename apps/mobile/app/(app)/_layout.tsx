@@ -10,8 +10,8 @@ export default function AppLayout() {
 
   useEffect(() => {
     if (!user) return;
-    api.get<AuthUser>('/users/me').then(setUser).catch(() => {});
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    void api.get<AuthUser>('/users/me').then(setUser).catch(() => {});
+  }, [user?.id]); // refresh once per session login
 
   if (!user) return <Redirect href={'/(auth)' as any} />;
   return (
