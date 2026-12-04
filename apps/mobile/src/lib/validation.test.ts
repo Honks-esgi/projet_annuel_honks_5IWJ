@@ -1,16 +1,16 @@
 import { loginSchema, registerSchema } from './validation';
 
 describe('loginSchema', () => {
-  it('rejects an invalid email', () => {
-    const result = loginSchema.safeParse({ email: 'pasEmail', password: 'password123' });
+  it('rejects a username shorter than 3 characters', () => {
+    const result = loginSchema.safeParse({ username: 'ab', password: 'password123' });
     expect(result.success).toBe(false);
     if (!result.success) {
-      expect(result.error.issues[0].path).toContain('email');
+      expect(result.error.issues[0].path).toContain('username');
     }
   });
 
   it('rejects a password shorter than 8 characters', () => {
-    const result = loginSchema.safeParse({ email: 'test@test.com', password: '123' });
+    const result = loginSchema.safeParse({ username: 'thomas_gg', password: '123' });
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(result.error.issues[0].path).toContain('password');
@@ -18,13 +18,15 @@ describe('loginSchema', () => {
   });
 
   it('accepts valid credentials', () => {
-    const result = loginSchema.safeParse({ email: 'test@test.com', password: 'motdepasse123' });
+    const result = loginSchema.safeParse({ username: 'thomas_gg', password: 'motdepasse123' });
     expect(result.success).toBe(true);
   });
 });
 
 describe('registerSchema', () => {
   const valid = {
+    firstName:       'Thomas',
+    lastName:        'Dupont',
     username:        'thomas_gg',
     email:           'test@test.com',
     password:        'motdepasse123',
