@@ -46,6 +46,12 @@ export class User {
   @Column({ type: 'enum', enum: UserRole, default: UserRole.USER })
   role: UserRole;
 
+  @Column({ select: false })
+  password: string;
+
+  @Column({ type: 'varchar', nullable: true, select: false })
+  refreshTokenHash: string | null;
+
   @Column({ default: true })
   isActive: boolean;
 

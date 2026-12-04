@@ -1,4 +1,4 @@
-import { BadRequestException, ExecutionContext } from '@nestjs/common';
+import { ExecutionContext } from '@nestjs/common';
 import { ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
 import { CurrentUserId } from './current-user-id.decorator';
 
@@ -20,11 +20,11 @@ function getParamDecoratorFactory(
   return Object.values(metadata)[0];
 }
 
-function makeContext(headerId: string | undefined): ExecutionContext {
+function makeContext(userId: string | undefined): ExecutionContext {
   return {
     switchToHttp: () => ({
       getRequest: () => ({
-        headers: headerId !== undefined ? { 'x-user-id': headerId } : {},
+        user: userId !== undefined ? { id: userId } : undefined,
       }),
     }),
   } as unknown as ExecutionContext;
@@ -37,25 +37,9 @@ describe('CurrentUserId decorator', () => {
     entry = getParamDecoratorFactory(CurrentUserId);
   });
 
-  it('returns the user id when header is a valid UUID', () => {
+  it('returns user id from req.user', () => {
     const uuid = 'c2611bfe-f591-4eaa-b442-fca8dd32f734';
     const ctx = makeContext(uuid);
-    const result = entry.factory(undefined, ctx);
-    expect(result).toBe(uuid);
-  });
-
-  it('throws BadRequestException when header is not a UUID', () => {
-    const ctx = makeContext('abc-123');
-    expect(() => entry.factory(undefined, ctx)).toThrow(BadRequestException);
-  });
-
-  it('throws BadRequestException when header is missing', () => {
-    const ctx = makeContext(undefined);
-    expect(() => entry.factory(undefined, ctx)).toThrow(BadRequestException);
-  });
-
-  it('throws BadRequestException when header is empty string', () => {
-    const ctx = makeContext('');
-    expect(() => entry.factory(undefined, ctx)).toThrow(BadRequestException);
+    expect(entry.factory(undefined, ctx)).toBe(uuid);
   });
 });

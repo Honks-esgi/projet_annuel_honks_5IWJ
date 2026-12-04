@@ -5,6 +5,8 @@ import { UserDto } from './dto/user.dto';
 import { User } from './user.entity';
 import { UsersService } from './users.service';
 
+type PublicUserDto = Pick<UserDto, 'id' | 'username' | 'avatarUrl' | 'status'>;
+
 function toDto(u: User): UserDto {
   return {
     id: u.id,
@@ -16,6 +18,15 @@ function toDto(u: User): UserDto {
     status: u.status,
     role: u.role,
     createdAt: u.createdAt,
+  };
+}
+
+function toPublicDto(u: User): PublicUserDto {
+  return {
+    id: u.id,
+    username: u.username,
+    avatarUrl: u.avatarUrl,
+    status: u.status,
   };
 }
 
@@ -37,12 +48,12 @@ export class UsersController {
   }
 
   @Get('search')
-  async search(@Query('q') q = ''): Promise<UserDto[]> {
-    return (await this.usersService.search(q)).map(toDto);
+  async search(@Query('q') q = ''): Promise<PublicUserDto[]> {
+    return (await this.usersService.search(q)).map(toPublicDto);
   }
 
   @Get(':id')
-  async findOne(@Param('id') id: string): Promise<UserDto> {
-    return toDto(await this.usersService.findById(id));
+  async findOne(@Param('id') id: string): Promise<PublicUserDto> {
+    return toPublicDto(await this.usersService.findById(id));
   }
 }

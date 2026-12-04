@@ -1,7 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { User } from './user.entity';
+import * as bcrypt from 'bcrypt';
+import { User, UserRole } from './user.entity';
 import { UpdateUserDto } from './dto/update-user.dto';
 
 @Injectable()
@@ -17,6 +18,32 @@ export class UsersService {
     } catch {
       throw new NotFoundException(`User ${id} not found`);
     }
+  }
+
+  findByUsername(username: string): Promise<User | null> {
+    return this.repo
+      .createQueryBuilder('u')
+      .addSelect('u.password')
+      .addSelect('u.refreshTokenHash')
+      .where('u.username = :username', { username })
+      .getOne();
+  }
+
+  async create(data: {
+    email: string;
+    username: string;
+    firstName: string;
+    lastName: string;
+    password: string;
+    role?: UserRole;
+  }): Promise<User> {
+    const hash = await bcrypt.hash(data.password, 10);
+    const user = this.repo.create({ ...data, password: hash });
+    return this.repo.save(user);
+  }
+
+  async setRefreshTokenHash(id: string, hash: string | null): Promise<void> {
+    await this.repo.update({ id }, { refreshTokenHash: hash });
   }
 
   async update(id: string, dto: UpdateUserDto): Promise<User> {
