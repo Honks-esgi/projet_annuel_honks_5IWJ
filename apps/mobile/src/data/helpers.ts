@@ -43,7 +43,7 @@ function currentGameForUser(userId: string): string | null {
 
 export function getAuthUser(): AuthUser {
   const u = mock.User[0];
-  return { id: u.id, name: fullName(u), username: u.username, email: u.email };
+  return { id: u.id, username: u.username, email: u.email, firstName: u.firstName, lastName: u.lastName };
 }
 
 // — Dashboard —

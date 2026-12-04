@@ -86,7 +86,7 @@ describe('AuthService', () => {
       ).rejects.toThrow(ConflictException);
     });
 
-    it('creates user and returns safe user', async () => {
+    it('creates user and returns user with tokens', async () => {
       usersService.findByUsername.mockResolvedValue(null);
       usersService.create.mockResolvedValue(makeUser());
       usersService.findById.mockResolvedValue(makeUser());
@@ -97,16 +97,19 @@ describe('AuthService', () => {
         lastName: 'Liddell',
         password: 'password123',
       });
-      expect(result).toBeDefined();
+      expect(result).toHaveProperty('user');
+      expect(result).toHaveProperty('access_token');
+      expect(result).toHaveProperty('refresh_token');
       expect(usersService.create).toHaveBeenCalled();
     });
   });
 
   describe('login', () => {
-    it('returns access and refresh tokens', async () => {
+    it('returns user and tokens', async () => {
       const result = await service.login(makeUser() as never);
       expect(result).toHaveProperty('access_token');
       expect(result).toHaveProperty('refresh_token');
+      expect(result).toHaveProperty('user');
     });
   });
 

@@ -28,7 +28,7 @@ export class AuthController {
   @UseGuards(LocalAuthGuard)
   @Post('login')
   @HttpCode(200)
-  login(@CurrentUser() user: SafeUser) {
+  async login(@CurrentUser() user: SafeUser) {
     return this.authService.login(user);
   }
 

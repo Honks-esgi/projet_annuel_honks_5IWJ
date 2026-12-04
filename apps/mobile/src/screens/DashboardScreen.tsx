@@ -22,7 +22,7 @@ export function DashboardScreen() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
-      <TopAppBar userName={user?.name ?? ''} notificationCount={2} />
+      <TopAppBar userName={user ? `${user.firstName} ${user.lastName}` : ''} notificationCount={2} />
 
       <ScrollView
         style={styles.scroll}

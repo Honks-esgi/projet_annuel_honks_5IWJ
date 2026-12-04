@@ -30,15 +30,18 @@ export class AuthService {
     return user;
   }
 
-  async register(dto: RegisterDto): Promise<SafeUser> {
+  async register(dto: RegisterDto) {
     const existing = await this.usersService.findByUsername(dto.username);
     if (existing) throw new ConflictException('Username already taken');
     const { id } = await this.usersService.create(dto);
-    return this.usersService.findById(id);
+    const user = await this.usersService.findById(id);
+    const tokens = await this.generateTokens(user);
+    return { user, ...tokens };
   }
 
-  login(user: SafeUser) {
-    return this.generateTokens(user);
+  async login(user: SafeUser) {
+    const tokens = await this.generateTokens(user);
+    return { user, ...tokens };
   }
 
   async refresh(refreshToken: string) {
