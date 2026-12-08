@@ -13,8 +13,10 @@ import { HealthModule } from './health/health.module';
 import { HonksModule } from './honks/honks.module';
 import { HttpMetricsInterceptor } from './http-metrics.interceptor';
 import { MetricsModule } from './metrics/metrics.module';
+import { PlatformsModule } from './platforms/platforms.module';
 import { SessionsModule } from './sessions/sessions.module';
 import { UsersModule } from './users/users.module';
+import { AdminModule } from './admin/admin.module';
 
 @Module({
   imports: [
@@ -54,9 +56,11 @@ import { UsersModule } from './users/users.module';
     UsersModule,
     AuthModule,
     GamesModule,
+    PlatformsModule,
     FriendsModule,
     SessionsModule,
     HonksModule,
+    AdminModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
