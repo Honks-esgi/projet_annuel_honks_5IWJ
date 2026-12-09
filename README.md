@@ -1,130 +1,92 @@
 # Honks
 
-[![Lint](https://github.com/Honks-esgi/projet_annuel_honks_5IWJ/actions/workflows/lint.yml/badge.svg)](https://github.com/Honks-esgi/projet_annuel_honks_5IWJ/actions/workflows/lint.yml)
-[![Tests](https://github.com/Honks-esgi/projet_annuel_honks_5IWJ/actions/workflows/tests.yml/badge.svg)](https://github.com/Honks-esgi/projet_annuel_honks_5IWJ/actions/workflows/tests.yml)
-[![Docker Build & Push](https://github.com/Honks-esgi/projet_annuel_honks_5IWJ/actions/workflows/docker.yml/badge.svg)](https://github.com/Honks-esgi/projet_annuel_honks_5IWJ/actions/workflows/docker.yml)
-[![CodeQL](https://github.com/Honks-esgi/projet_annuel_honks_5IWJ/actions/workflows/codeql.yml/badge.svg)](https://github.com/Honks-esgi/projet_annuel_honks_5IWJ/actions/workflows/codeql.yml)
+[![CI](https://github.com/Honks-esgi/projet_annuel_honks_5IWJ/actions/workflows/ci.yml/badge.svg)](https://github.com/Honks-esgi/projet_annuel_honks_5IWJ/actions/workflows/ci.yml)
 
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Honks-esgi/projet_annuel_honks_5IWJ/badge)](https://scorecard.dev/viewer/?uri=github.com/Honks-esgi/projet_annuel_honks_5IWJ)
+Honks sert à savoir qui est dispo pour jouer. Tu choisis un jeu, tu envoies un
+« Honk » à tes amis, ils répondent **Honk back** (je viens) ou **No Honk**, et
+une session se crée avec ceux qui ont dit oui.
 
-Honks est un projet composé de trois produits principaux:
-- une API backend
-- une application web (site vitrine + administration)
-- une application mobile
+Projet annuel ESGI 5IWJ — Florent Grondin, Jordan Sankare, Louis-Martin Vanderlynden.
 
-Objectif: permettre a des joueurs d'un meme groupe de se coordonner rapidement autour d'une session de jeu via des notifications et des reponses rapides (Honk back / No Honk), puis d'etendre le modele a une communaute plus large.
+| Dossier | Contenu |
+|---|---|
+| `apps/api` | API NestJS + PostgreSQL |
+| `apps/mobile` | Application Expo (React Native) |
+| `apps/web` | Site vitrine Next.js |
+| `infra` | Déploiement (Docker Swarm, K3s) |
 
-## MVP
+## Prérequis
 
-Le MVP couvre:
-- API backend
-- Application mobile
-- Application web minimale (vitrine et interfaces utiles au pilotage)
+- Node.js 22.12 ou plus, npm 10 ou plus
+- Docker Desktop
+- Pour le téléphone : l'application **Expo Go**, sur le même Wi-Fi que le PC
 
-Le domaine honks.fr est deja reserve.
-
-## Stack technique
-
-| Domaine | Technologie | Role |
-| --- | --- | --- |
-| Backend (API) | NestJS | API REST, WebSockets, logique metier, signaling WebRTC |
-| Frontend (Web) | Next.js | Interface web React performante, SEO |
-| Mobile | React Native | Application Android/iOS, support react-native-webrtc |
-| Base de donnees | PostgreSQL | Stockage persistant des donnees metier |
-| Authentification | Autentik | Inscription, 2FA, reset MDP, conformite securite |
-| Temps reel | Socket.io | Chat et notifications in-app |
-| Vocal / WebRTC | Coturn | STUN/TURN pour NAT et pare-feu |
-| Infra & Proxy | Docker + Caddy | Conteneurisation et reverse proxy SSL auto |
-| Deploiement (IaC) | Ansible | Provisionnement et deploiement reproductibles |
-| Registry | Docker Registry | Hebergement interne des images |
-| Observabilite | Uptime-Kuma | Supervision uptime des services |
-| Analytics | Umami | Mesure d'usage respectueuse RGPD |
-| Logs & erreurs | GlitchTip | Tracking des erreurs applicatives |
-| Tests | Jest + Playwright | Unitaires, integration, E2E |
-| Sauvegarde | Restic | Strategie 3-2-1 chiffree |
-| Documentation | Docusaurus | Documentation technique et d'exploitation |
-| Gestion projet | GitHub Projects | Organisation agile (kanban, sprints, tickets) |
-
-## Requirements
-
-- Node.js >= 22, npm >= 10
-- Docker >= 24 (Docker Desktop en local)
-
-## Demarrage rapide (dev)
+## Lancer le projet en local
 
 ```bash
-npm install                    # installe tous les workspaces
-cp .env.example .env           # puis ajuster les valeurs
-
-# Option A — apps en local + infra en conteneurs
-docker compose -f docker-compose.dev.yml up -d postgres redis mailpit
-npm run dev                    # lance api + web + mobile en parallele
-# ou individuellement :
-npm run dev:api                # API http://localhost:3000 (health: /health)
-npm run dev:web                # Web http://localhost:3001
-npm run dev:mobile             # Mobile (Expo)
-
-# Option B — tout en conteneurs (hot reload via bind mounts)
-docker compose -f docker-compose.dev.yml up -d
-
-# Lancer les images publiées (CI Docker Hub)
-docker compose up -d
+npm ci
+cp .env.example .env
 ```
 
-## Arborescence
+Dans `.env`, mettre deux valeurs différentes et longues pour `JWT_SECRET` et
+`JWT_REFRESH_SECRET` (le reste peut rester tel quel en local) :
 
-```text
-honks/
-├── apps/
-│   ├── api/          # NestJS (Dockerfile multistage)
-│   ├── web/          # Next.js standalone (Dockerfile multistage)
-│   └── mobile/       # Expo / React Native
-├── shared/
-│   └── types/
-├── infra/
-│   ├── swarm/        # stacks Docker Swarm (proxy Traefik + app), scripts, doc
-│   ├── ansible/
-│   ├── monitoring/
-│   └── backup/
-├── docs/
-├── docker-compose.yml   # dependances de dev uniquement
-├── package.json
-├── README.md
-└── .env.example
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 ```
 
-## Production (Docker Swarm)
+Puis :
 
-Le deploiement clusterise (api ×2, web ×3, Traefik, secrets Docker, HTTPS)
-est documente dans [infra/swarm/README.md](infra/swarm/README.md).
+```bash
+docker compose up -d postgres   # base de données
+npm run db:migrate              # crée les tables
+npm run db:seed                 # comptes de démo alice, bob, chloe
+npm run dev:api                 # API sur http://localhost:3000
+```
 
-## Organisation du repo
+Comptes de démo (déjà amis entre eux) : `alice`, `bob`, `chloe`, mot de passe `Honks-Demo-2026!`.
 
-- `apps/api`: service backend NestJS
-- `apps/web`: frontend Next.js (vitrine + outils admin)
-- `apps/mobile`: application React Native
-- `shared/types`: types partages entre applications
-- `infra`: docker, iac, monitoring et backup
-- `docs`: documentation produit, architecture, runbooks
+Dans un autre terminal :
 
-## Conventions initiales
+```bash
+npm run dev:web                 # site sur http://localhost:3001
+npm run dev:mobile              # application (QR code Expo)
+```
 
-- Monorepo NPM workspaces
-- Un README par composant principal
-- Un .gitignore global + un .gitignore local par application
-- Fichiers .gitkeep pour versionner les dossiers vides
+Pour tout lancer dans Docker à la place (API + base + site) :
+`docker compose up -d --build`, puis `docker compose exec api npm run seed:demo`.
 
-## Screenshots
+## Tester l'application sur un téléphone
 
-### grafana
-![grafana](public/grafana.webp)
+1. Récupérer l'adresse IP du PC sur le Wi-Fi : `ipconfig` (ligne « Adresse IPv4 »).
+2. Créer `apps/mobile/.env` avec cette adresse (pas `localhost`) :
+   ```
+   EXPO_PUBLIC_API_URL=http://192.168.1.42:3000
+   ```
+3. `npm run dev:mobile`, puis scanner le QR code avec Expo Go (Android) ou l'appareil photo (iPhone).
+4. Se connecter avec `alice`. Sur un deuxième téléphone, ou dans le navigateur
+   (touche `w` dans le terminal Expo), se connecter avec `bob` et lui envoyer un Honk.
 
-### jobs-passing
-![jobs-passing](public/jobs-passing.webp)
+Si le téléphone n'arrive pas à joindre l'API, autoriser Node.js dans le pare-feu
+Windows (réseau privé, port 3000).
 
-### prometheus
-![prometheus](public/prometheus.webp)
+## Tests
 
-### trivy
-![trivy](public/trivy.webp)
+```bash
+npm run lint
+npm run typecheck
+npm test                        # tests unitaires API + mobile
+```
 
+Les tests e2e de l'API ont besoin d'une base vide dédiée :
+
+```bash
+docker run -d --rm --name honks-test-db -e POSTGRES_PASSWORD=test -p 55432:5432 postgres:18-alpine
+TEST_DATABASE_URL=postgresql://postgres:test@localhost:55432/postgres npm run test:e2e
+docker stop honks-test-db
+```
+
+## Contribuer
+
+Une branche par tâche, une PR vers `develop`, une relecture par quelqu'un
+d'autre et la CI au vert avant de fusionner.
