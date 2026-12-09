@@ -3,7 +3,6 @@ import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, spacing } from '../design/tokens';
 import { HText } from '../components/atoms/HText';
-import { HBadge } from '../components/atoms/HBadge';
 import { HButton } from '../components/atoms/HButton';
 import { HSearchInput } from '../components/atoms/HSearchInput';
 import { HSectionHeader } from '../components/atoms/HSectionHeader';

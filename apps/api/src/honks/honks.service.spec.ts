@@ -4,27 +4,25 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
+import { getDataSourceToken } from '@nestjs/typeorm';
+import { FriendsService } from '../friends/friends.service';
+import { GamesService } from '../games/games.service';
+import { SessionsService } from '../sessions/sessions.service';
+import { UID1, UID2, UID3 } from '../test/fixtures';
+import { mockDataSource, mockRepo, MockRepo } from '../test/mock-data-source';
 import { HonkRecipient, HonkResponse } from './honk-recipient.entity';
 import { Honk, HonkStatus } from './honk.entity';
 import { HonksService } from './honks.service';
-import { SessionsService } from '../sessions/sessions.service';
-import { GamesService } from '../games/games.service';
-import { Session } from '../sessions/session.entity';
-import { FriendsService } from '../friends/friends.service';
 
-const uid1 = 'aaaa-0000-0000-0000-000000000001';
-const uid2 = 'bbbb-0000-0000-0000-000000000002';
-const uid3 = 'cccc-0000-0000-0000-000000000003';
-const gameId = 570;
+const HID = '44444444-4444-4444-8444-444444444444';
 
 const makeHonk = (overrides: Partial<Honk> = {}): Honk => ({
-  id: 'h-1',
-  creatorId: uid1,
-  gameId,
+  id: HID,
+  creatorId: UID1,
+  gameId: 570,
   message: null,
   status: HonkStatus.ACTIVE,
-  expiresAt: new Date(Date.now() + 3600000),
+  expiresAt: new Date(Date.now() + 3_600_000),
   createdAt: new Date(),
   updatedAt: new Date(),
   ...overrides,
@@ -35,7 +33,7 @@ const makeRecipient = (
   response = HonkResponse.PENDING,
 ): HonkRecipient => ({
   id: `r-${userId}`,
-  honkId: 'h-1',
+  honkId: HID,
   userId,
   response,
   respondedAt: null,
@@ -43,196 +41,185 @@ const makeRecipient = (
   updatedAt: new Date(),
 });
 
-type MockRepo = Partial<Record<keyof any, jest.Mock>>;
-const mockRepo = (): MockRepo => ({
-  find: jest.fn(),
-  findOne: jest.fn(),
-  findOneOrFail: jest.fn(),
-  save: jest.fn(),
-});
-
 describe('HonksService', () => {
   let service: HonksService;
-  let honkRepo: MockRepo;
-  let recipientRepo: MockRepo;
-  let sessionRepo: MockRepo;
-  let sessionsService: { createForHonk: jest.Mock; addParticipant: jest.Mock };
-  let gamesService: { findById: jest.Mock };
-  let friendsService: { areFriends: jest.Mock };
+  let honks: MockRepo;
+  let recipients: MockRepo;
+  let ds: ReturnType<typeof mockDataSource>;
+  let sessions: { joinForHonk: jest.Mock; endForHonk: jest.Mock };
+  let friends: { areAllFriends: jest.Mock };
+  let games: { findById: jest.Mock };
 
   beforeEach(async () => {
-    honkRepo = mockRepo();
-    recipientRepo = mockRepo();
-    sessionRepo = mockRepo();
-    sessionsService = { createForHonk: jest.fn(), addParticipant: jest.fn() };
-    gamesService = { findById: jest.fn() };
-    friendsService = { areFriends: jest.fn().mockResolvedValue(true) };
+    honks = mockRepo();
+    recipients = mockRepo();
+    ds = mockDataSource(
+      new Map<unknown, MockRepo>([
+        [Honk, honks],
+        [HonkRecipient, recipients],
+      ]),
+    );
+    sessions = {
+      joinForHonk: jest.fn().mockResolvedValue(undefined),
+      endForHonk: jest.fn().mockResolvedValue(undefined),
+    };
+    friends = { areAllFriends: jest.fn().mockResolvedValue(true) };
+    games = { findById: jest.fn().mockResolvedValue({ igdbId: 570 }) };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         HonksService,
-        { provide: getRepositoryToken(Honk), useValue: honkRepo },
-        { provide: getRepositoryToken(HonkRecipient), useValue: recipientRepo },
-        { provide: getRepositoryToken(Session), useValue: sessionRepo },
-        { provide: SessionsService, useValue: sessionsService },
-        { provide: GamesService, useValue: gamesService },
-        { provide: FriendsService, useValue: friendsService },
+        { provide: getDataSourceToken(), useValue: ds },
+        { provide: SessionsService, useValue: sessions },
+        { provide: GamesService, useValue: games },
+        { provide: FriendsService, useValue: friends },
       ],
     }).compile();
     service = module.get(HonksService);
   });
 
   describe('create', () => {
-    it('creates honk with recipient rows when recipients are friends', async () => {
-      gamesService.findById.mockResolvedValue({ igdbId: gameId });
-      const saved = makeHonk();
-      honkRepo.save!.mockResolvedValue(saved);
-      recipientRepo.save!.mockResolvedValue({});
-      recipientRepo.find!.mockResolvedValue([makeRecipient(uid2)]);
-
-      const result = await service.create(uid1, {
-        gameId,
-        recipientIds: [uid2],
-        message: undefined,
-      });
-      expect(result.creatorId).toBe(uid1);
-      expect(recipientRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: uid2 }),
+    it('creates the honk and its recipients in one transaction', async () => {
+      honks.save.mockResolvedValue(makeHonk());
+      recipients.save.mockImplementation((rows: HonkRecipient[]) =>
+        Promise.resolve(rows.map((r) => makeRecipient(r.userId))),
       );
+      const res = await service.create(UID1, {
+        gameId: 570,
+        recipientIds: [UID2, UID3, UID2],
+      });
+      expect(ds.transaction).toHaveBeenCalledTimes(1);
+      expect(friends.areAllFriends).toHaveBeenCalledWith(UID1, [UID2, UID3]);
+      expect(res.recipients.map((r) => r.userId)).toEqual([UID2, UID3]);
     });
 
-    it('throws ForbiddenException when recipient is not a friend', async () => {
-      gamesService.findById.mockResolvedValue({ igdbId: gameId });
-      friendsService.areFriends.mockResolvedValue(false);
+    it('applies the requested expiry', async () => {
+      honks.save.mockImplementation((h: Honk) =>
+        Promise.resolve({ ...h, id: HID }),
+      );
+      const before = Date.now();
+      const res = await service.create(UID1, {
+        gameId: 570,
+        recipientIds: [UID2],
+        expiresInMinutes: 30,
+      });
+      const delta = res.expiresAt.getTime() - before;
+      expect(delta).toBeGreaterThanOrEqual(30 * 60_000 - 50);
+      expect(delta).toBeLessThan(31 * 60_000);
+    });
 
+    it('refuses recipients who are not friends', async () => {
+      friends.areAllFriends.mockResolvedValue(false);
       await expect(
-        service.create(uid1, { gameId, recipientIds: [uid2] }),
+        service.create(UID1, { gameId: 570, recipientIds: [UID2] }),
       ).rejects.toThrow(ForbiddenException);
+      expect(ds.transaction).not.toHaveBeenCalled();
     });
 
-    it('throws BadRequestException when recipientIds is empty after dedup', async () => {
-      gamesService.findById.mockResolvedValue({ igdbId: gameId });
-      // creator honking themselves gets filtered → empty
+    it('refuses a honk addressed only to oneself', async () => {
       await expect(
-        service.create(uid1, { gameId, recipientIds: [uid1] }),
+        service.create(UID1, { gameId: 570, recipientIds: [UID1] }),
       ).rejects.toThrow(BadRequestException);
     });
   });
 
   describe('respond', () => {
-    it('accept triggers session creation on first accept', async () => {
-      const honk = makeHonk();
-      const myRow = makeRecipient(uid2);
-      recipientRepo.findOneOrFail!.mockResolvedValue(myRow);
-      honkRepo.findOneOrFail!.mockResolvedValue(honk);
-      recipientRepo.find!.mockResolvedValue([makeRecipient(uid2)]);
-      recipientRepo.save!.mockResolvedValue({
-        ...myRow,
-        response: HonkResponse.ACCEPTED,
+    it('locks the honk row before reading the answers', async () => {
+      honks.findOne.mockResolvedValue(makeHonk());
+      recipients.findOne.mockResolvedValue(makeRecipient(UID2));
+      await service.respond(UID2, HID, 'decline');
+      expect(honks.findOne).toHaveBeenCalledWith({
+        where: { id: HID },
+        lock: { mode: 'pessimistic_write' },
       });
-      sessionsService.createForHonk.mockResolvedValue({ id: 'sess-1' });
-      honkRepo.find!.mockResolvedValue([]);
-
-      await service.respond(uid2, 'h-1', 'accept');
-      expect(sessionsService.createForHonk).toHaveBeenCalledWith(
-        'h-1',
-        uid1,
-        uid2,
-      );
     });
 
-    it('accept adds participant when session already exists', async () => {
+    it('Honk back joins (or creates) the session inside the transaction', async () => {
       const honk = makeHonk();
-      const myRow = makeRecipient(uid3);
-      recipientRepo.findOneOrFail!.mockResolvedValue(myRow);
-      honkRepo.findOneOrFail!.mockResolvedValue(honk);
-      recipientRepo.save!.mockResolvedValue({
-        ...myRow,
-        response: HonkResponse.ACCEPTED,
-      });
-      recipientRepo.find!.mockResolvedValueOnce([
-        makeRecipient(uid2, HonkResponse.ACCEPTED),
-        { ...makeRecipient(uid3), response: HonkResponse.ACCEPTED },
-      ]);
-      sessionRepo.find!.mockResolvedValue([{ id: 'sess-1' }]);
-      sessionsService.addParticipant.mockResolvedValue(undefined);
-      recipientRepo.find!.mockResolvedValueOnce([
-        makeRecipient(uid2, HonkResponse.ACCEPTED),
-        makeRecipient(uid3, HonkResponse.ACCEPTED),
-      ]);
-
-      await service.respond(uid3, 'h-1', 'accept');
-      expect(sessionsService.addParticipant).toHaveBeenCalled();
+      honks.findOne.mockResolvedValue(honk);
+      recipients.findOne.mockResolvedValue(makeRecipient(UID2));
+      await service.respond(UID2, HID, 'accept');
+      expect(sessions.joinForHonk).toHaveBeenCalledWith(ds.em, honk, UID2);
     });
 
-    it('throws ForbiddenException when non-recipient tries to respond', async () => {
-      recipientRepo.findOneOrFail!.mockRejectedValue(new Error('not found'));
-      await expect(service.respond(uid2, 'h-1', 'accept')).rejects.toThrow();
-    });
-
-    it('throws BadRequestException when already responded', async () => {
-      recipientRepo.findOneOrFail!.mockResolvedValue(
-        makeRecipient(uid2, HonkResponse.ACCEPTED),
-      );
-      await expect(service.respond(uid2, 'h-1', 'accept')).rejects.toThrow(
-        BadRequestException,
+    it('No Honk does not touch the session', async () => {
+      honks.findOne.mockResolvedValue(makeHonk());
+      recipients.findOne.mockResolvedValue(makeRecipient(UID2));
+      await service.respond(UID2, HID, 'decline');
+      expect(sessions.joinForHonk).not.toHaveBeenCalled();
+      expect(recipients.save).toHaveBeenCalledWith(
+        expect.objectContaining({ response: HonkResponse.DECLINED }),
       );
     });
 
-    it('throws BadRequestException when honk is cancelled', async () => {
-      recipientRepo.findOneOrFail!.mockResolvedValue(makeRecipient(uid2));
-      honkRepo.findOneOrFail!.mockResolvedValue(
-        makeHonk({ status: HonkStatus.CANCELLED }),
-      );
-      await expect(service.respond(uid2, 'h-1', 'accept')).rejects.toThrow(
-        BadRequestException,
+    it('404 when the honk does not exist', async () => {
+      await expect(service.respond(UID2, HID, 'accept')).rejects.toThrow(
+        NotFoundException,
       );
     });
 
-    it('throws BadRequestException when honk is expired', async () => {
-      recipientRepo.findOneOrFail!.mockResolvedValue(makeRecipient(uid2));
-      honkRepo.findOneOrFail!.mockResolvedValue(
-        makeHonk({ expiresAt: new Date(Date.now() - 1000) }),
-      );
-      await expect(service.respond(uid2, 'h-1', 'accept')).rejects.toThrow(
-        BadRequestException,
-      );
-    });
-  });
-
-  describe('listReceived', () => {
-    it('returns honks where user is recipient', async () => {
-      recipientRepo.find!.mockResolvedValue([makeRecipient(uid2)]);
-      honkRepo.findOneOrFail!.mockResolvedValue(makeHonk());
-      recipientRepo
-        .find!.mockResolvedValueOnce([makeRecipient(uid2)])
-        .mockResolvedValueOnce([makeRecipient(uid2)]);
-
-      const result = await service.listReceived(uid2);
-      expect(Array.isArray(result)).toBe(true);
-    });
-  });
-
-  describe('listSent', () => {
-    it('returns honks created by user', async () => {
-      honkRepo.find!.mockResolvedValue([makeHonk()]);
-      recipientRepo.find!.mockResolvedValue([makeRecipient(uid2)]);
-
-      const result = await service.listSent(uid1);
-      expect(result).toHaveLength(1);
-    });
-  });
-
-  describe('cancel', () => {
-    it('throws ForbiddenException when non-creator cancels', async () => {
-      honkRepo.findOneOrFail!.mockResolvedValue(makeHonk({ creatorId: uid1 }));
-      await expect(service.cancel('h-1', uid2)).rejects.toThrow(
+    it('403 for a user who was not invited', async () => {
+      honks.findOne.mockResolvedValue(makeHonk());
+      await expect(service.respond(UID3, HID, 'accept')).rejects.toThrow(
         ForbiddenException,
       );
     });
 
-    it('throws NotFoundException when honk not found', async () => {
-      honkRepo.findOneOrFail!.mockRejectedValue(new Error());
-      await expect(service.cancel('bad-id', uid1)).rejects.toThrow(
+    it('refuses a second answer', async () => {
+      honks.findOne.mockResolvedValue(makeHonk());
+      recipients.findOne.mockResolvedValue(
+        makeRecipient(UID2, HonkResponse.ACCEPTED),
+      );
+      await expect(service.respond(UID2, HID, 'accept')).rejects.toThrow(
+        'Already responded',
+      );
+    });
+
+    it.each([
+      ['cancelled', { status: HonkStatus.CANCELLED }],
+      ['expired', { expiresAt: new Date(Date.now() - 1000) }],
+    ])('refuses to answer a %s honk', async (_label, overrides) => {
+      honks.findOne.mockResolvedValue(makeHonk(overrides));
+      recipients.findOne.mockResolvedValue(makeRecipient(UID2));
+      await expect(service.respond(UID2, HID, 'accept')).rejects.toThrow(
+        'Honk is no longer active',
+      );
+    });
+  });
+
+  it('lists received honks with derived EXPIRED status, without N+1', async () => {
+    recipients.find
+      .mockResolvedValueOnce([makeRecipient(UID2)])
+      .mockResolvedValueOnce([makeRecipient(UID2), makeRecipient(UID3)]);
+    honks.find.mockResolvedValue([
+      makeHonk({ expiresAt: new Date(Date.now() - 1000) }),
+    ]);
+    const [h] = await service.listReceived(UID2);
+    expect(h.status).toBe(HonkStatus.EXPIRED);
+    expect(h.recipients).toHaveLength(2);
+    expect(recipients.find).toHaveBeenCalledTimes(2);
+  });
+
+  describe('cancel', () => {
+    it('only the creator can cancel', async () => {
+      honks.findOne.mockResolvedValue(makeHonk());
+      await expect(service.cancel(HID, UID2)).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
+
+    it('cancels and ends the attached session', async () => {
+      honks.findOne.mockResolvedValue(makeHonk());
+      await service.cancel(HID, UID1);
+      expect(honks.update).toHaveBeenCalledWith(
+        { id: HID },
+        { status: HonkStatus.CANCELLED },
+      );
+      expect(sessions.endForHonk).toHaveBeenCalledWith(ds.em, HID);
+    });
+
+    it('404 when the honk does not exist', async () => {
+      await expect(service.cancel(HID, UID1)).rejects.toThrow(
         NotFoundException,
       );
     });

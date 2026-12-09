@@ -1,34 +1,18 @@
-import { Body, Controller, Get, Param, Patch, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Query,
+} from '@nestjs/common';
 import { CurrentUserId } from '../common/decorators/current-user-id.decorator';
+import { SearchUsersDto } from './dto/search-users.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { UserDto } from './dto/user.dto';
-import { User } from './user.entity';
+import { PublicUserDto, UserDto } from './dto/user.dto';
+import { toPublicUserDto, toUserDto } from './dto/user.mapper';
 import { UsersService } from './users.service';
-
-type PublicUserDto = Pick<UserDto, 'id' | 'username' | 'avatarUrl' | 'status'>;
-
-function toDto(u: User): UserDto {
-  return {
-    id: u.id,
-    email: u.email,
-    username: u.username,
-    firstName: u.firstName,
-    lastName: u.lastName,
-    avatarUrl: u.avatarUrl,
-    status: u.status,
-    role: u.role,
-    createdAt: u.createdAt,
-  };
-}
-
-function toPublicDto(u: User): PublicUserDto {
-  return {
-    id: u.id,
-    username: u.username,
-    avatarUrl: u.avatarUrl,
-    status: u.status,
-  };
-}
 
 @Controller('users')
 export class UsersController {
@@ -36,7 +20,7 @@ export class UsersController {
 
   @Get('me')
   async getMe(@CurrentUserId() id: string): Promise<UserDto> {
-    return toDto(await this.usersService.findById(id));
+    return toUserDto(await this.usersService.findById(id));
   }
 
   @Patch('me')
@@ -44,16 +28,21 @@ export class UsersController {
     @CurrentUserId() id: string,
     @Body() dto: UpdateUserDto,
   ): Promise<UserDto> {
-    return toDto(await this.usersService.update(id, dto));
+    return toUserDto(await this.usersService.update(id, dto));
   }
 
   @Get('search')
-  async search(@Query('q') q = ''): Promise<PublicUserDto[]> {
-    return (await this.usersService.search(q)).map(toPublicDto);
+  async search(
+    @CurrentUserId() id: string,
+    @Query() { q }: SearchUsersDto,
+  ): Promise<PublicUserDto[]> {
+    return (await this.usersService.search(id, q)).map(toPublicUserDto);
   }
 
   @Get(':id')
-  async findOne(@Param('id') id: string): Promise<PublicUserDto> {
-    return toPublicDto(await this.usersService.findById(id));
+  async findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<PublicUserDto> {
+    return toPublicUserDto(await this.usersService.findById(id));
   }
 }

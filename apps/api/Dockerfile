@@ -1,35 +1,41 @@
-# Build context: repo root (to access shared/ packages)
-# Build stages use node:22-alpine (shell required for npm).
-# Final runner uses Docker Hardened Image (no shell needed at runtime).
-FROM node:22-alpine AS build-base
+# syntax=docker/dockerfile:1
+# context repo root
+ARG NODE_IMAGE=node:22-alpine
+ARG RUNTIME_IMAGE=dhi.io/node:22-alpine
+
+FROM ${NODE_IMAGE} AS base
 WORKDIR /app
+COPY package.json package-lock.json ./
+COPY apps/api/package.json apps/api/
+# no git hooks
+RUN npm pkg delete scripts.prepare
 
-FROM build-base AS dev
-COPY package*.json ./
-COPY apps/api/package*.json ./apps/api/
-RUN npm install
-COPY shared ./shared
-COPY apps/api ./apps/api
-EXPOSE 3000
-
-FROM build-base AS deps
-COPY package*.json ./
-COPY apps/api/package*.json ./apps/api/
+FROM base AS dev
 RUN npm ci --workspace=apps/api
-
-FROM build-base AS build
-COPY --from=deps /app/node_modules ./node_modules
-COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules
-COPY shared ./shared
-COPY apps/api ./apps/api
+COPY apps/api apps/api
 WORKDIR /app/apps/api
-RUN npm run build
-
-FROM dhi.io/node:22-alpine AS runner
-ENV NODE_ENV=production
-WORKDIR /app/apps/api
-COPY --from=build /app/apps/api/dist ./dist
-COPY --from=deps /app/node_modules /app/node_modules
-COPY --from=deps /app/apps/api/node_modules ./node_modules
 EXPOSE 3000
-CMD ["node", "dist/main"]
+CMD ["npm", "run", "start:dev"]
+
+FROM base AS build
+RUN npm ci --workspace=apps/api
+COPY apps/api apps/api
+RUN npm run build --workspace=apps/api
+
+FROM base AS prod-deps
+RUN npm ci --workspace=apps/api --omit=dev && mkdir -p apps/api/node_modules
+
+FROM ${RUNTIME_IMAGE} AS runner
+ENV NODE_ENV=production \
+    PORT=3000
+WORKDIR /app
+COPY --from=prod-deps /app/node_modules ./node_modules
+COPY --from=prod-deps /app/apps/api/node_modules ./apps/api/node_modules
+COPY --from=build /app/apps/api/package.json ./apps/api/package.json
+COPY --from=build /app/apps/api/dist ./apps/api/dist
+WORKDIR /app/apps/api
+EXPOSE 3000
+# no shell in image
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+CMD ["node", "dist/main.js"]

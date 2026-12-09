@@ -1,13 +1,13 @@
 import {
+  CallHandler,
+  ExecutionContext,
   Injectable,
   NestInterceptor,
-  ExecutionContext,
-  CallHandler,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { Counter, Histogram, register } from 'prom-client';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
-import { Counter, Histogram, register } from 'prom-client';
 
 const httpRequestsTotal = new Counter({
   name: 'http_requests_total',
@@ -27,29 +27,24 @@ const httpRequestDurationSeconds = new Histogram({
 @Injectable()
 export class HttpMetricsInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
-    const req = context.switchToHttp().getRequest<Request>();
+    const http = context.switchToHttp();
+    const req = http.getRequest<Request>();
     const { method } = req;
-
-    /* eslint-disable @typescript-eslint/no-unsafe-member-access */
-    const route: string =
-      ((req as any).route?.path as string | undefined) ?? req.url;
-    /* eslint-enable @typescript-eslint/no-unsafe-member-access */
+    // avoid label cardinality explosion
+    const route =
+      (req.route as { path?: string } | undefined)?.path ?? 'unmatched';
     const end = httpRequestDurationSeconds.startTimer();
+
+    const record = (status: number) => {
+      const labels = { method, route, status: String(status) };
+      httpRequestsTotal.inc(labels);
+      end(labels);
+    };
 
     return next.handle().pipe(
       tap({
-        next: () => {
-          const status = String(
-            context.switchToHttp().getResponse<Response>().statusCode,
-          );
-          httpRequestsTotal.inc({ method, route, status });
-          end({ method, route, status });
-        },
-        error: (err: { status?: number }) => {
-          const status = String(err.status ?? 500);
-          httpRequestsTotal.inc({ method, route, status });
-          end({ method, route, status });
-        },
+        next: () => record(http.getResponse<Response>().statusCode),
+        error: (err: { status?: number }) => record(err.status ?? 500),
       }),
     );
   }

@@ -1,13 +1,16 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-    name: honks-config
-    namespace: honks-app
+  name: honks-config
+  namespace: honks-app
 data:
-    NODE_ENV: "production"
-    DB_HOST: "honks-db-rw.honks-db.svc.cluster.local" # natif CloudNativePG
-    DB_PORT: "5432"
-    DB_NAME: "honks"
-    DB_USER: "honks"
-    PROMETHEUS_URL: "http://prometheus.honks-monitoring.svc.cluster.local:9090"
-    LOKI_URL: "http://loki.honks-monitoring.svc.cluster.local:3100"
+  NODE_ENV: production
+  PORT: "3000"
+  DB_HOST: honks-db-rw.honks-db.svc.cluster.local
+  DB_PORT: "5432"
+  DB_NAME: honks
+  DB_USER: honks
+  CORS_ORIGINS: https://honks.fr,https://www.honks.fr
+  JWT_EXPIRES_IN: 15m
+  JWT_REFRESH_EXPIRES_IN: 7d
+  TRUST_PROXY: "1"

@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing } from '../design/tokens';
+import { api } from '../lib/api';
+import { toApiStatus, toUiStatus, UI_STATUSES, type UiUserStatus } from '../lib/user-status';
 import { HText } from '../components/atoms/HText';
 import { HBadge } from '../components/atoms/HBadge';
 import { HToggle } from '../components/atoms/HToggle';
-import { HStatusChip, UserStatus } from '../components/atoms/HStatusChip';
+import { HStatusChip } from '../components/atoms/HStatusChip';
 import { HScreenHeader } from '../components/molecules/HScreenHeader';
 import { HSettingsCard } from '../components/molecules/HSettingsCard';
 import { HSettingsRow } from '../components/molecules/HSettingsRow';
@@ -14,14 +17,31 @@ import { BottomNavBar } from '../components/molecules/BottomNavBar';
 import { StatusDot } from '../components/atoms/StatusDot';
 import { useAuthStore } from '../store/auth';
 
-const ALL_STATUSES: UserStatus[] = ['online', 'away', 'dnd', 'offline'];
-
 type Notifs = { honks: boolean; sessions: boolean; friendRequests: boolean; invitations: boolean };
 
 export function SettingsScreen() {
   const user     = useAuthStore((s) => s.user);
-  const logout   = useAuthStore((s) => s.logout);
-  const [status, setStatus]  = useState<UserStatus>('online');
+  const storeLogout = useAuthStore((s) => s.logout);
+
+  const logout = async () => {
+    await api.post('/auth/logout').catch(() => undefined);
+    storeLogout();
+  };
+  const setUser = useAuthStore((s) => s.setUser);
+  const [status, setStatus] = useState<UiUserStatus>(toUiStatus(user?.status));
+  const [statusError, setStatusError] = useState<string | null>(null);
+
+  const updateStatus = async (next: UiUserStatus) => {
+    const previous = status;
+    setStatus(next); // optimistic
+    setStatusError(null);
+    try {
+      setUser(await api.patch<NonNullable<typeof user>>('/users/me', { status: toApiStatus(next) }));
+    } catch (e) {
+      setStatus(previous);
+      setStatusError(e instanceof Error ? e.message : 'Statut non mis à jour');
+    }
+  };
   const [notifs, setNotifs]  = useState<Notifs>({
     honks: true, sessions: true, friendRequests: true, invitations: false,
   });
@@ -48,7 +68,7 @@ export function SettingsScreen() {
           </View>
           <View style={styles.userInfo}>
             <HText variant="body" color={colors.textPrimary} style={styles.userName}>
-              {user?.name ?? ''}
+              {user ? `${user.firstName} ${user.lastName}` : ''}
             </HText>
             <HText variant="label" color={colors.textMuted}>{user?.email ?? ''}</HText>
           </View>
@@ -59,15 +79,20 @@ export function SettingsScreen() {
         <View style={styles.section}>
           <HText variant="label" color={colors.textMuted} style={styles.sectionLabel}>MON STATUT</HText>
           <View style={styles.statusGrid}>
-            {ALL_STATUSES.map((s) => (
+            {UI_STATUSES.map((s) => (
               <HStatusChip
                 key={s}
                 status={s}
                 active={status === s}
-                onPress={() => setStatus(s)}
+                onPress={() => updateStatus(s)}
               />
             ))}
           </View>
+          {statusError && (
+            <HText variant="label" color={colors.error} accessibilityRole="alert">
+              {statusError}
+            </HText>
+          )}
         </View>
 
         {/* Notifications */}
@@ -101,7 +126,7 @@ export function SettingsScreen() {
         <View style={styles.section}>
           <HText variant="label" color={colors.textMuted} style={styles.sectionLabel}>COMPTE</HText>
           <HSettingsCard>
-            <HSettingsRow label="Modifier le profil" chevron onPress={() => {}} />
+            <HSettingsRow label="Modifier le profil" chevron onPress={() => router.push('/(app)/edit-profile' as any)} />
             <HSettingsRow label="Changer le mot de passe" chevron onPress={() => {}} />
             <HSettingsRow
               label="Comptes liés"

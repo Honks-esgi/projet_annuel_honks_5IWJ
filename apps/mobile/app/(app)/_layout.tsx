@@ -1,11 +1,20 @@
+import { useEffect } from 'react';
 import { Redirect, Stack } from 'expo-router';
-import { useAuthStore } from '@/src/store/auth';
+import { api } from '@/src/lib/api';
 import { colors } from '@/src/design/tokens';
+import { useAuthStore, type AuthUser } from '@/src/store/auth';
 
 export default function AppLayout() {
-  const user = useAuthStore((s) => s.user);
-  if (!user) return <Redirect href={'/(auth)' as any} />;
-  return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
-  );
+  const userId = useAuthStore((s) => s.user?.id);
+  const setUser = useAuthStore((s) => s.setUser);
+
+  useEffect(() => {
+    if (!userId) return;
+    api.get<AuthUser>('/users/me').then(setUser).catch(() => {
+      // handled by api client
+    });
+  }, [userId, setUser]);
+
+  if (!userId) return <Redirect href="/(auth)" />;
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />;
 }

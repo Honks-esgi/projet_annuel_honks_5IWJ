@@ -1,8 +1,4 @@
 {
-  "testCredentials": {
-    "email": "alex.dupont@example.com",
-    "password": "honks123"
-  },
   "platformFilters": ["TOUS", "PC", "PS5", "XBOX", "MOBILE"],
 
   "User": [

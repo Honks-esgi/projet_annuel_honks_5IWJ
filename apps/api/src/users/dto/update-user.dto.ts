@@ -1,27 +1,43 @@
 import {
+  IsDateString,
   IsEnum,
   IsOptional,
   IsString,
   IsUrl,
-  IsDateString,
+  Matches,
+  MaxLength,
+  MinLength,
 } from 'class-validator';
 import { UserStatus } from '../user.entity';
+import {
+  NAME_MAX_LENGTH,
+  USERNAME_MESSAGE,
+  USERNAME_PATTERN,
+} from './user-fields';
 
 export class UpdateUserDto {
   @IsOptional()
-  @IsString()
+  @Matches(USERNAME_PATTERN, { message: USERNAME_MESSAGE })
   username?: string;
 
   @IsOptional()
   @IsString()
+  @MinLength(1)
+  @MaxLength(NAME_MAX_LENGTH)
   firstName?: string;
 
   @IsOptional()
   @IsString()
+  @MinLength(1)
+  @MaxLength(NAME_MAX_LENGTH)
   lastName?: string;
 
   @IsOptional()
-  @IsUrl({}, { message: 'avatarUrl must be a valid URL' })
+  @IsUrl(
+    { protocols: ['https'], require_protocol: true, require_tld: true },
+    { message: 'avatarUrl must be a valid https URL' },
+  )
+  @MaxLength(2048)
   avatarUrl?: string;
 
   @IsOptional()

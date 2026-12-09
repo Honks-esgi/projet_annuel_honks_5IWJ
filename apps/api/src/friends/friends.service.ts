@@ -6,9 +6,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
+import { toPublicUserDto } from '../users/dto/user.mapper';
 import { UsersService } from '../users/users.service';
-import { FriendDto, FriendshipDto } from './dto/friend.dto';
+import { FriendDto, FriendRequestDto, FriendshipDto } from './dto/friend.dto';
 import { Friendship, FriendshipStatus } from './friendship.entity';
 
 @Injectable()
@@ -23,26 +24,45 @@ export class FriendsService {
     currentUserId: string,
     targetUserId: string,
   ): Promise<FriendshipDto> {
+    if (currentUserId === targetUserId) {
+      throw new BadRequestException('Cannot send a friend request to yourself');
+    }
     await this.usersService.findById(targetUserId);
-    const existing = await this.repo.findOne({
-      where: [
-        { requesterId: currentUserId, receiverId: targetUserId },
-        { requesterId: targetUserId, receiverId: currentUserId },
-      ],
-    });
-    if (existing) throw new ConflictException('Friendship already exists');
+    const existing = await this.findPair(currentUserId, targetUserId);
+    if (existing?.status === FriendshipStatus.BLOCKED) {
+      throw new ForbiddenException('Friend request not allowed');
+    }
+    if (existing && existing.status !== FriendshipStatus.DECLINED) {
+      throw new ConflictException('Friendship already exists');
+    }
     const saved = await this.repo.save({
+      ...(existing ?? {}),
       requesterId: currentUserId,
       receiverId: targetUserId,
+      status: FriendshipStatus.PENDING,
     } as Friendship);
     return this.toFriendshipDto(saved);
   }
 
-  async listReceived(currentUserId: string): Promise<FriendshipDto[]> {
+  async listReceived(currentUserId: string): Promise<FriendRequestDto[]> {
     const rows = await this.repo.find({
       where: { receiverId: currentUserId, status: FriendshipStatus.PENDING },
+      order: { createdAt: 'DESC' },
     });
-    return rows.map((r) => this.toFriendshipDto(r));
+    const requesters = await this.usersService.findManyByIds(
+      rows.map((r) => r.requesterId),
+    );
+    return rows.flatMap((r) => {
+      const requester = requesters.find((u) => u.id === r.requesterId);
+      return requester
+        ? [
+            {
+              ...this.toFriendshipDto(r),
+              requester: toPublicUserDto(requester),
+            },
+          ]
+        : [];
+    });
   }
 
   async listFriends(currentUserId: string): Promise<FriendDto[]> {
@@ -52,21 +72,24 @@ export class FriendsService {
         { receiverId: currentUserId, status: FriendshipStatus.ACCEPTED },
       ],
     });
-    return Promise.all(
-      rows.map(async (f) => {
-        const otherId =
-          f.requesterId === currentUserId ? f.receiverId : f.requesterId;
-        const user = await this.usersService.findById(otherId);
-        return {
-          friendshipId: f.id,
-          userId: user.id,
-          username: user.username,
-          firstName: user.firstName,
-          lastName: user.lastName,
-          avatarUrl: user.avatarUrl,
-        };
-      }),
-    );
+    const otherId = (f: Friendship) =>
+      f.requesterId === currentUserId ? f.receiverId : f.requesterId;
+    const users = await this.usersService.findManyByIds(rows.map(otherId));
+    return rows.flatMap((f) => {
+      const user = users.find((u) => u.id === otherId(f));
+      return user
+        ? [
+            {
+              friendshipId: f.id,
+              userId: user.id,
+              username: user.username,
+              firstName: user.firstName,
+              lastName: user.lastName,
+              avatarUrl: user.avatarUrl,
+            },
+          ]
+        : [];
+    });
   }
 
   async respond(
@@ -74,9 +97,7 @@ export class FriendsService {
     id: string,
     action: 'accept' | 'decline',
   ): Promise<FriendshipDto> {
-    const f = await this.repo.findOneOrFail({ where: { id } }).catch(() => {
-      throw new NotFoundException(`Friendship ${id} not found`);
-    });
+    const f = await this.findOneOrThrow(id);
     if (f.receiverId !== currentUserId)
       throw new ForbiddenException('Only receiver can respond');
     if (f.status !== FriendshipStatus.PENDING)
@@ -85,15 +106,11 @@ export class FriendsService {
       action === 'accept'
         ? FriendshipStatus.ACCEPTED
         : FriendshipStatus.DECLINED;
-    await this.repo.save(f);
-    const updated = await this.repo.findOneOrFail({ where: { id } });
-    return this.toFriendshipDto(updated);
+    return this.toFriendshipDto(await this.repo.save(f));
   }
 
   async removeFriend(currentUserId: string, id: string): Promise<void> {
-    const f = await this.repo.findOneOrFail({ where: { id } }).catch(() => {
-      throw new NotFoundException(`Friendship ${id} not found`);
-    });
+    const f = await this.findOneOrThrow(id);
     if (f.requesterId !== currentUserId && f.receiverId !== currentUserId) {
       throw new ForbiddenException('Not your friendship');
     }
@@ -103,22 +120,38 @@ export class FriendsService {
     await this.repo.delete(id);
   }
 
-  async areFriends(userA: string, userB: string): Promise<boolean> {
-    const f = await this.repo.findOne({
+  async areAllFriends(userId: string, others: string[]): Promise<boolean> {
+    if (!others.length) return true;
+    const count = await this.repo.count({
       where: [
         {
-          requesterId: userA,
-          receiverId: userB,
+          requesterId: userId,
+          receiverId: In(others),
           status: FriendshipStatus.ACCEPTED,
         },
         {
-          requesterId: userB,
-          receiverId: userA,
+          requesterId: In(others),
+          receiverId: userId,
           status: FriendshipStatus.ACCEPTED,
         },
       ],
     });
-    return !!f;
+    return count === others.length;
+  }
+
+  private findPair(a: string, b: string): Promise<Friendship | null> {
+    return this.repo.findOne({
+      where: [
+        { requesterId: a, receiverId: b },
+        { requesterId: b, receiverId: a },
+      ],
+    });
+  }
+
+  private async findOneOrThrow(id: string): Promise<Friendship> {
+    const f = await this.repo.findOne({ where: { id } });
+    if (!f) throw new NotFoundException(`Friendship ${id} not found`);
+    return f;
   }
 
   private toFriendshipDto(f: Friendship): FriendshipDto {

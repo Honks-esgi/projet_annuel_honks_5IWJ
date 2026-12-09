@@ -1,4 +1,12 @@
-import { Controller, Delete, Get, HttpCode, Param } from '@nestjs/common';
+import {
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+} from '@nestjs/common';
 import { CurrentUserId } from '../common/decorators/current-user-id.decorator';
 import { SessionDto } from './dto/session.dto';
 import { SessionsService } from './sessions.service';
@@ -13,19 +21,19 @@ export class SessionsController {
   }
 
   @Delete(':id/leave')
-  @HttpCode(204)
+  @HttpCode(HttpStatus.NO_CONTENT)
   leave(
     @CurrentUserId() userId: string,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ): Promise<void> {
     return this.sessionsService.leave(id, userId);
   }
 
   @Delete(':id/disband')
-  @HttpCode(204)
+  @HttpCode(HttpStatus.NO_CONTENT)
   disband(
     @CurrentUserId() userId: string,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ): Promise<void> {
     return this.sessionsService.disband(id, userId);
   }

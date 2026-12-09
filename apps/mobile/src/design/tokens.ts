@@ -8,9 +8,9 @@ export const colors = {
   accent:          '#fde400',
   error:           '#ef4444',
   textPrimary:     '#ffffff',
-  textMuted:       '#5a5c72',
+  textMuted:       '#9093a8', // wcag aa contrast
   textLabel:       '#c6c5d8',
-  textPlaceholder: '#6b7280',
+  textPlaceholder: '#9093a8',
   textOnAccent:    '#12131a',
   accentSubtle:    'rgba(253,228,0,0.08)',
   online:          '#4ade80',

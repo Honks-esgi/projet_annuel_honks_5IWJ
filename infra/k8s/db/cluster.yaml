@@ -4,30 +4,27 @@ metadata:
   name: honks-db
   namespace: honks-db
 spec:
-  instances: 3               # 1 primary + 2 replicas
-  imageName: ghcr.io/cloudnative-pg/postgresql:16
-
-  postgresql:
-    parameters:
-      max_connections: "200"
+  # set 1 single node
+  instances: 2
+  imageName: ghcr.io/cloudnative-pg/postgresql:18
 
   bootstrap:
     initdb:
-      database: honks         # Nom de la BDD créée automatiquement
+      database: honks
       owner: honks
       secret:
         name: honks-db-credentials
 
   storage:
-    size: 5Gi               # PVC de 5 Go par pod (via local-path-provisioner)
+    size: 5Gi
 
   resources:
     requests:
-      memory: "256Mi"
-      cpu: "100m"
+      memory: 256Mi
+      cpu: 100m
     limits:
-      memory: "512Mi"
-      cpu: "500m"
+      memory: 512Mi
+      cpu: 500m
 
   affinity:
     nodeAffinity:

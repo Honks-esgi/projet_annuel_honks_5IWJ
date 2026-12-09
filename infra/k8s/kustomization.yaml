@@ -1,0 +1,26 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespaces.yaml
+  - config/configmap.yaml
+  - db/cluster.yaml
+  - apps/api/deployment.yaml
+  - apps/api/service.yaml
+  - apps/web/deployment.yaml
+  - apps/web/service.yaml
+  - networking/cluster-issuer.yaml
+  - networking/ingress.yaml
+  - monitoring/configmap-prometheus.yaml
+  - monitoring/deployment-prometheus.yaml
+  - monitoring/service-prometheus.yaml
+  - monitoring/deployment-grafana.yaml
+  - monitoring/service-grafana.yaml
+
+images:
+  - name: honks-api
+    newName: docker.io/jsankare/honks-api
+    newTag: latest
+  - name: honks-web
+    newName: docker.io/jsankare/honks-web
+    newTag: latest

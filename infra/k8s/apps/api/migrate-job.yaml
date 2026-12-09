@@ -1,0 +1,31 @@
+# recreated each deploy
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: honks-migrate
+  namespace: honks-app
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: IMAGE_PLACEHOLDER
+          command: [node, dist/database/migrate.js]
+          envFrom:
+            - configMapRef:
+                name: honks-config
+            - secretRef:
+                name: honks-secrets
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL

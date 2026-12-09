@@ -1,0 +1,70 @@
+name: Mobile APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'mobile-v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Android APK (EAS preview profile)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write # github release
+    steps:
+      - name: Require the EXPO_TOKEN secret
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_TOKEN secret is missing (see docs/DEPLOIEMENT.md, section Mobile)"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+
+      - uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # v9.0.2
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build APK (EXPO_PUBLIC_API_URL comes from eas.json, profile "preview")
+        id: build
+        working-directory: apps/mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_JSON=$(eas build --platform android --profile preview --non-interactive --wait --json)
+          DOWNLOAD_URL=$(echo "$BUILD_JSON" | jq -r '.[0].artifacts.buildUrl // empty')
+          if [ -z "$DOWNLOAD_URL" ]; then
+            echo "::error::EAS build finished without an APK URL"
+            echo "$BUILD_JSON"
+            exit 1
+          fi
+          echo "download_url=$DOWNLOAD_URL" >> "$GITHUB_OUTPUT"
+
+      - name: Download APK
+        run: curl --fail -L "${{ steps.build.outputs.download_url }}" -o honks.apk
+
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || format('mobile-build-{0}', github.run_number) }}
+        run: |
+          gh release create "$TAG" honks.apk --prerelease \
+            --title "Honks Android — $TAG" \
+            --notes "APK de test (profil EAS preview, API https://api.dev.honks.fr). Commit ${GITHUB_SHA}."

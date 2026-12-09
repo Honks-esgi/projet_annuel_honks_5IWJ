@@ -1,14 +1,40 @@
-import { IsArray, IsInt, IsOptional, IsString, IsUUID } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  ArrayUnique,
+  IsArray,
+  IsInt,
+  IsOptional,
+  IsPositive,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+
+export const MAX_RECIPIENTS = 50;
 
 export class CreateHonkDto {
   @IsInt()
-  gameId: number;
+  @IsPositive()
+  gameId!: number;
 
   @IsArray()
-  @IsUUID('4', { each: true })
-  recipientIds: string[];
+  @ArrayNotEmpty()
+  @ArrayMaxSize(MAX_RECIPIENTS)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  recipientIds!: string[];
 
   @IsOptional()
   @IsString()
+  @MaxLength(280)
   message?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(5)
+  @Max(24 * 60)
+  expiresInMinutes?: number;
 }

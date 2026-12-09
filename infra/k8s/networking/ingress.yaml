@@ -1,16 +1,43 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: honks-ingress
+  name: honks
   namespace: honks-app
   annotations:
-    traefik.ingress.kubernetes.io/router.tls: "true"
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
 spec:
+  ingressClassName: traefik
   tls:
-    - hosts: [honks.local]
-      secretName: honks-tls
+    - hosts:
+        - honks.fr
+        - www.honks.fr
+      secretName: honks-web-tls
+    - hosts:
+        - api.honks.fr
+      secretName: honks-api-tls
   rules:
-    - host: honks.local
+    - host: honks.fr
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: honks-web
+                port:
+                  name: http
+    - host: www.honks.fr
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: honks-web
+                port:
+                  name: http
+    - host: api.honks.fr
       http:
         paths:
           - path: /api
@@ -19,11 +46,11 @@ spec:
               service:
                 name: honks-api
                 port:
-                  number: 3000
-          - path: /
-            pathType: Prefix
+                  name: http
+          - path: /health
+            pathType: Exact
             backend:
               service:
-                name: honks-web
+                name: honks-api
                 port:
-                  number: 3001
+                  name: http

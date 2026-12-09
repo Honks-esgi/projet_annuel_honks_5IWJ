@@ -1,6 +1,8 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
+import { getDataSourceToken } from '@nestjs/typeorm';
+import { UID1, UID2, UID3 } from '../test/fixtures';
+import { mockDataSource, mockRepo, MockRepo } from '../test/mock-data-source';
 import {
   ParticipantRole,
   SessionParticipant,
@@ -8,15 +10,13 @@ import {
 import { Session, SessionStatus } from './session.entity';
 import { SessionsService } from './sessions.service';
 
-const sid = 'sess-0000-0000-0000-000000000001';
-const uid1 = 'aaaa-0000-0000-0000-000000000001';
-const uid2 = 'bbbb-0000-0000-0000-000000000002';
-const honkId = 'honk-0000-0000-0000-000000000001';
+const SID = '55555555-5555-4555-8555-555555555555';
+const HID = '44444444-4444-4444-8444-444444444444';
 
 const makeSession = (overrides: Partial<Session> = {}): Session => ({
-  id: sid,
-  honkId,
-  creatorId: uid1,
+  id: SID,
+  honkId: HID,
+  creatorId: UID1,
   status: SessionStatus.ACTIVE,
   startedAt: new Date(),
   endedAt: null,
@@ -27,13 +27,12 @@ const makeSession = (overrides: Partial<Session> = {}): Session => ({
 
 const makeParticipant = (
   userId: string,
-  role: ParticipantRole,
   overrides: Partial<SessionParticipant> = {},
 ): SessionParticipant => ({
   id: `p-${userId}`,
-  sessionId: sid,
+  sessionId: SID,
   userId,
-  role,
+  role: userId === UID1 ? ParticipantRole.HOST : ParticipantRole.MEMBER,
   joinedAt: new Date(),
   leftAt: null,
   createdAt: new Date(),
@@ -41,167 +40,144 @@ const makeParticipant = (
   ...overrides,
 });
 
-type MockRepo = Partial<Record<keyof any, jest.Mock>>;
-const mockRepo = (): MockRepo => ({
-  find: jest.fn(),
-  findOne: jest.fn(),
-  findOneOrFail: jest.fn(),
-  save: jest.fn(),
-  update: jest.fn(),
-});
-
 describe('SessionsService', () => {
   let service: SessionsService;
-  let sessionRepo: MockRepo;
-  let participantRepo: MockRepo;
+  let sessions: MockRepo;
+  let participants: MockRepo;
+  let ds: ReturnType<typeof mockDataSource>;
 
   beforeEach(async () => {
-    sessionRepo = mockRepo();
-    participantRepo = mockRepo();
+    sessions = mockRepo();
+    participants = mockRepo();
+    ds = mockDataSource(
+      new Map<unknown, MockRepo>([
+        [Session, sessions],
+        [SessionParticipant, participants],
+      ]),
+    );
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         SessionsService,
-        { provide: getRepositoryToken(Session), useValue: sessionRepo },
-        {
-          provide: getRepositoryToken(SessionParticipant),
-          useValue: participantRepo,
-        },
+        { provide: getDataSourceToken(), useValue: ds },
       ],
     }).compile();
     service = module.get(SessionsService);
   });
 
-  describe('createForHonk', () => {
-    it('creates session with HOST and MEMBER participants', async () => {
-      const session = makeSession();
-      sessionRepo.save!.mockResolvedValue(session);
-      participantRepo.save!.mockResolvedValue({});
-      participantRepo.find!.mockResolvedValue([
-        makeParticipant(uid1, ParticipantRole.HOST),
-        makeParticipant(uid2, ParticipantRole.MEMBER),
-      ]);
-
-      const result = await service.createForHonk(honkId, uid1, uid2);
-      expect(result.id).toBe(sid);
-      expect(result.participants).toHaveLength(2);
-      expect(sessionRepo.save).toHaveBeenCalledTimes(1);
-      expect(participantRepo.save).toHaveBeenCalledTimes(2);
-    });
-  });
-
-  describe('addParticipant', () => {
-    it('adds MEMBER when not already in session', async () => {
-      const session = makeSession();
-      sessionRepo.findOneOrFail!.mockResolvedValue(session);
-      participantRepo.findOne!.mockResolvedValue(null);
-      participantRepo.save!.mockResolvedValue({});
-
-      await service.addParticipant(sid, uid2);
-      expect(participantRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: uid2, role: ParticipantRole.MEMBER }),
+  describe('joinForHonk', () => {
+    it('creates the session with the creator as HOST on first acceptance', async () => {
+      sessions.save.mockImplementation((s: Session) =>
+        Promise.resolve({ ...makeSession(), ...s, id: SID }),
+      );
+      await service.joinForHonk(
+        ds.em as never,
+        { id: HID, creatorId: UID1 },
+        UID2,
+      );
+      expect(sessions.save).toHaveBeenCalledTimes(1);
+      expect(participants.save).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: UID1, role: ParticipantRole.HOST }),
+      );
+      expect(participants.save).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: UID2, role: ParticipantRole.MEMBER }),
       );
     });
 
-    it('no-op when user already participant', async () => {
-      const session = makeSession();
-      sessionRepo.findOneOrFail!.mockResolvedValue(session);
-      participantRepo.findOne!.mockResolvedValue(
-        makeParticipant(uid2, ParticipantRole.MEMBER),
+    it('adds the acceptor to the existing session', async () => {
+      sessions.findOne.mockResolvedValue(makeSession());
+      await service.joinForHonk(
+        ds.em as never,
+        { id: HID, creatorId: UID1 },
+        UID3,
       );
+      expect(sessions.save).not.toHaveBeenCalled();
+      expect(participants.save).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: UID3 }),
+      );
+    });
 
-      await service.addParticipant(sid, uid2);
-      expect(participantRepo.save).not.toHaveBeenCalled();
+    it('brings back a participant who had left', async () => {
+      sessions.findOne.mockResolvedValue(makeSession());
+      participants.findOne.mockResolvedValue(
+        makeParticipant(UID3, { leftAt: new Date() }),
+      );
+      await service.joinForHonk(
+        ds.em as never,
+        { id: HID, creatorId: UID1 },
+        UID3,
+      );
+      expect(participants.save).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: UID3, leftAt: null }),
+      );
+    });
+
+    it('refuses to join an ended session', async () => {
+      sessions.findOne.mockResolvedValue(
+        makeSession({ status: SessionStatus.ENDED }),
+      );
+      await expect(
+        service.joinForHonk(ds.em as never, { id: HID, creatorId: UID1 }, UID3),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
   describe('leave', () => {
-    it('HOST leaving disbands session and sets leftAt on all participants', async () => {
-      const session = makeSession({ creatorId: uid1 });
-      const participants = [
-        makeParticipant(uid1, ParticipantRole.HOST),
-        makeParticipant(uid2, ParticipantRole.MEMBER),
-      ];
-      sessionRepo.findOneOrFail!.mockResolvedValue(session);
-      participantRepo.find!.mockResolvedValue(participants);
-      participantRepo.save!.mockResolvedValue({});
-      sessionRepo.save!.mockResolvedValue({});
-
-      await service.leave(sid, uid1);
-      expect(sessionRepo.save).toHaveBeenCalledWith(
+    it('the host leaving ends the session for everybody', async () => {
+      sessions.findOne.mockResolvedValue(makeSession());
+      await service.leave(SID, UID1);
+      expect(sessions.update).toHaveBeenCalledWith(
+        { id: SID },
         expect.objectContaining({ status: SessionStatus.ENDED }),
       );
+      expect(participants.update).toHaveBeenCalled();
     });
 
-    it('MEMBER leaving only sets their leftAt, session stays ACTIVE', async () => {
-      const session = makeSession({ creatorId: uid1 });
-      const myParticipant = makeParticipant(uid2, ParticipantRole.MEMBER);
-      sessionRepo.findOneOrFail!.mockResolvedValue(session);
-      participantRepo.find!.mockResolvedValue([
-        makeParticipant(uid1, ParticipantRole.HOST),
-        myParticipant,
-      ]);
-      participantRepo.save!.mockResolvedValue({});
-      sessionRepo.save!.mockResolvedValue({});
-
-      await service.leave(sid, uid2);
-
-      expect(participantRepo.save).toHaveBeenCalledWith(
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-        expect.objectContaining({ userId: uid2, leftAt: expect.any(Date) }),
+    it('a member leaving only sets their own leftAt', async () => {
+      sessions.findOne.mockResolvedValue(makeSession());
+      participants.findOne.mockResolvedValue(makeParticipant(UID2));
+      await service.leave(SID, UID2);
+      expect(participants.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: UID2,
+          leftAt: expect.any(Date) as unknown,
+        }),
       );
-      expect(sessionRepo.save).not.toHaveBeenCalled();
+      expect(sessions.update).not.toHaveBeenCalled();
     });
 
-    it('throws ForbiddenException when non-participant tries to leave', async () => {
-      const session = makeSession({ creatorId: uid1 });
-      sessionRepo.findOneOrFail!.mockResolvedValue(session);
-      participantRepo.find!.mockResolvedValue([
-        makeParticipant(uid1, ParticipantRole.HOST),
-      ]);
-
-      await expect(service.leave(sid, uid2)).rejects.toThrow(
+    it('forbids non participants', async () => {
+      sessions.findOne.mockResolvedValue(makeSession());
+      await expect(service.leave(SID, UID3)).rejects.toThrow(
         ForbiddenException,
       );
     });
 
-    it('throws BadRequestException when session already ended', async () => {
-      const session = makeSession({ status: SessionStatus.ENDED });
-      sessionRepo.findOneOrFail!.mockResolvedValue(session);
-
-      await expect(service.leave(sid, uid1)).rejects.toThrow(
+    it('refuses an ended session', async () => {
+      sessions.findOne.mockResolvedValue(
+        makeSession({ status: SessionStatus.ENDED }),
+      );
+      await expect(service.leave(SID, UID2)).rejects.toThrow(
         BadRequestException,
       );
     });
   });
 
-  describe('disband', () => {
-    it('throws ForbiddenException when non-host tries to disband', async () => {
-      const session = makeSession({ creatorId: uid1 });
-      sessionRepo.findOneOrFail!.mockResolvedValue(session);
-
-      await expect(service.disband(sid, uid2)).rejects.toThrow(
-        ForbiddenException,
-      );
-    });
+  it('only the host can disband', async () => {
+    sessions.findOne.mockResolvedValue(makeSession());
+    await expect(service.disband(SID, UID2)).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 
-  describe('listActive', () => {
-    it('returns sessions where user is active participant', async () => {
-      participantRepo.find!.mockResolvedValue([
-        makeParticipant(uid1, ParticipantRole.HOST),
-      ]);
-      sessionRepo.find!.mockResolvedValue([makeSession()]);
-      participantRepo
-        .find!.mockResolvedValueOnce([
-          makeParticipant(uid1, ParticipantRole.HOST),
-        ])
-        .mockResolvedValueOnce([
-          makeParticipant(uid1, ParticipantRole.HOST),
-          makeParticipant(uid2, ParticipantRole.MEMBER),
-        ]);
-
-      const result = await service.listActive(uid1);
-      expect(Array.isArray(result)).toBe(true);
+  it('listActive only returns present participants', async () => {
+    participants.find
+      .mockResolvedValueOnce([makeParticipant(UID2)])
+      .mockResolvedValueOnce([makeParticipant(UID1), makeParticipant(UID2)]);
+    sessions.find.mockResolvedValue([makeSession()]);
+    const [s] = await service.listActive(UID2);
+    expect(s.participants.map((p) => p.userId)).toEqual([UID1, UID2]);
+    expect(participants.find.mock.calls[1][0]).toMatchObject({
+      where: { leftAt: expect.anything() as unknown },
     });
   });
 });

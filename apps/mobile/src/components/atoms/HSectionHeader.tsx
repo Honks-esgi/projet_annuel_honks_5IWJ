@@ -1,5 +1,5 @@
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
-import { colors, spacing } from '../../design/tokens';
+import { colors } from '../../design/tokens';
 import { HText } from './HText';
 
 type Props = {

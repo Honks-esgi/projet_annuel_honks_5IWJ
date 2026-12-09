@@ -11,3 +11,8 @@ export class UserDto {
   role: UserRole;
   createdAt: Date;
 }
+
+export type PublicUserDto = Pick<
+  UserDto,
+  'id' | 'username' | 'firstName' | 'lastName' | 'avatarUrl' | 'status'
+>;

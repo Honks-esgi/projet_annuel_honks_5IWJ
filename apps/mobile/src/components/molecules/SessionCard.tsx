@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import { colors, spacing, radii } from '../../design/tokens';
+import { colors, radii } from '../../design/tokens';
 import { HText } from '../atoms/HText';
 
 export type SessionData = {

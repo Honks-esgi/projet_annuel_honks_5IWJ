@@ -1,0 +1,128 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  quality:
+    name: Lint, format & typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: ESLint (api, web, mobile — zero warning)
+        run: npm run lint
+      - name: Prettier (api)
+        run: npm run format:check --workspace apps/api
+      - name: TypeScript (api, web, mobile)
+        run: npm run typecheck
+
+  unit-tests:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: API (with coverage)
+        run: npm run test:cov --workspace apps/api -- --ci
+      - name: Mobile
+        run: npm test --workspace apps/mobile -- --ci
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-coverage
+          path: apps/api/coverage
+          retention-days: 7
+
+  e2e-tests:
+    name: API e2e (PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: honks
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: honks_test
+        ports:
+          - '5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U honks -d honks_test" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://honks:ci-only-password@localhost:5432/honks_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: e2e tests (auth, security, Honk → session, concurrency, rate limit)
+        run: npm run test:e2e
+      - name: Entities and migrations are in sync
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+        run: npm run migration:check --workspace apps/api
+
+  build:
+    name: Build api, web & mobile bundle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Mobile JS bundle (Android)
+        working-directory: apps/mobile
+        run: npx expo export --platform android --output-dir /tmp/expo-export
+
+  infra:
+    name: Validate Compose, Swarm & K3s manifests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: docker compose (local)
+        run: cp .env.example .env && docker compose --profile observability --profile tools config -q
+      - name: Swarm stacks (staging)
+        env:
+          REGISTRY: docker.io/example
+          TAG: ci
+          DOMAIN: dev.example.org
+          ACME_EMAIL: ci@example.org
+        run: |
+          docker stack config -c infra/swarm/stack-proxy.yml > /dev/null
+          docker stack config -c infra/swarm/stack-app.yml > /dev/null
+      - name: K3s manifests (production)
+        run: |
+          docker run --rm -v "$PWD/infra/k8s:/k8s:ro" registry.k8s.io/kustomize/kustomize:v5.7.1 build /k8s > rendered.yaml
+          docker run --rm -i ghcr.io/yannh/kubeconform:v0.7.0 -strict -summary -ignore-missing-schemas < rendered.yaml
+          docker run --rm -i ghcr.io/yannh/kubeconform:v0.7.0 -strict -summary < infra/k8s/apps/api/migrate-job.yaml
+      - name: Shell scripts
+        run: docker run --rm -v "$PWD:/mnt:ro" koalaman/shellcheck:v0.10.0 /mnt/infra/k8s/setup.sh

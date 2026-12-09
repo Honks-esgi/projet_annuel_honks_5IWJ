@@ -8,16 +8,43 @@ import { HText } from '../components/atoms/HText';
 import { HTextInput } from '../components/atoms/HTextInput';
 import { colors, spacing } from '../design/tokens';
 import { RegisterFormData, registerSchema } from '../lib/validation';
+import { api, ApiError } from '../lib/api';
+import { useAuthStore } from '../store/auth';
+import type { AuthUser } from '../store/auth';
 
 export function RegisterScreen() {
   const {
     control,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<RegisterFormData>({ resolver: zodResolver(registerSchema) });
 
-  const onSubmit = async (_data: RegisterFormData) => {
-    // TODO: wire to auth API
+  const { login } = useAuthStore();
+
+  const onSubmit = async (data: RegisterFormData) => {
+    try {
+      const res = await api.post<{
+        access_token: string;
+        refresh_token: string;
+        user: AuthUser;
+      }>('/auth/register', {
+        firstName: data.firstName,
+        lastName: data.lastName,
+        username: data.username,
+        email: data.email,
+        password: data.password,
+      });
+      login(res.user, res.access_token, res.refresh_token);
+      router.replace('/(app)' as any);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'Inscription impossible';
+      if (e instanceof ApiError && e.status === 409) {
+        setError(/email/i.test(message) ? 'email' : 'username', { message });
+      } else {
+        setError('root', { message });
+      }
+    }
   };
 
   return (
@@ -30,6 +57,38 @@ export function RegisterScreen() {
         <AuthHeader subtitle="Créer un compte" />
 
         <View style={styles.form}>
+          <Controller
+            control={control}
+            name="firstName"
+            render={({ field: { onChange, value } }) => (
+              <HTextInput
+                label="PRÉNOM"
+                placeholder="Ton prénom"
+                autoCapitalize="words"
+                autoComplete="given-name"
+                value={value}
+                onChangeText={onChange}
+                error={errors.firstName?.message}
+              />
+            )}
+          />
+
+          <Controller
+            control={control}
+            name="lastName"
+            render={({ field: { onChange, value } }) => (
+              <HTextInput
+                label="NOM"
+                placeholder="Ton nom"
+                autoCapitalize="words"
+                autoComplete="family-name"
+                value={value}
+                onChangeText={onChange}
+                error={errors.lastName?.message}
+              />
+            )}
+          />
+
           <Controller
             control={control}
             name="username"

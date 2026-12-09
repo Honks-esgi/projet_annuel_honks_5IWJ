@@ -4,8 +4,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource, EntityManager, In, IsNull } from 'typeorm';
 import { SessionDto, SessionParticipantDto } from './dto/session.dto';
 import {
   ParticipantRole,
@@ -15,113 +15,148 @@ import { Session, SessionStatus } from './session.entity';
 
 @Injectable()
 export class SessionsService {
-  constructor(
-    @InjectRepository(Session)
-    private readonly sessionRepo: Repository<Session>,
-    @InjectRepository(SessionParticipant)
-    private readonly participantRepo: Repository<SessionParticipant>,
-  ) {}
+  constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
-  async createForHonk(
-    honkId: string,
-    creatorId: string,
-    firstAcceptorId: string,
-  ): Promise<SessionDto> {
-    const session = await this.sessionRepo.save({
-      honkId,
-      creatorId,
-      status: SessionStatus.ACTIVE,
-      startedAt: new Date(),
-    } as Session);
-    await this.participantRepo.save({
-      sessionId: session.id,
-      userId: creatorId,
-      role: ParticipantRole.HOST,
-    } as SessionParticipant);
-    await this.participantRepo.save({
-      sessionId: session.id,
-      userId: firstAcceptorId,
-      role: ParticipantRole.MEMBER,
-    } as SessionParticipant);
-    const participants = await this.participantRepo.find({
-      where: { sessionId: session.id },
-    });
-    return this.toDto(session, participants);
+  // runs inside honk transaction
+  async joinForHonk(
+    em: EntityManager,
+    honk: { id: string; creatorId: string },
+    userId: string,
+  ): Promise<void> {
+    const sessions = em.getRepository(Session);
+    let session = await sessions.findOne({ where: { honkId: honk.id } });
+    if (!session) {
+      session = await sessions.save(
+        sessions.create({
+          honkId: honk.id,
+          creatorId: honk.creatorId,
+          status: SessionStatus.ACTIVE,
+          startedAt: new Date(),
+        }),
+      );
+      await this.upsertParticipant(
+        em,
+        session.id,
+        honk.creatorId,
+        ParticipantRole.HOST,
+      );
+    }
+    if (session.status !== SessionStatus.ACTIVE) {
+      throw new BadRequestException('Session is already ended');
+    }
+    await this.upsertParticipant(
+      em,
+      session.id,
+      userId,
+      ParticipantRole.MEMBER,
+    );
   }
 
-  async addParticipant(sessionId: string, userId: string): Promise<void> {
-    const session = await this.sessionRepo
-      .findOneOrFail({ where: { id: sessionId } })
-      .catch(() => {
-        throw new NotFoundException(`Session ${sessionId} not found`);
-      });
-    const existing = await this.participantRepo.findOne({
-      where: { sessionId: session.id, userId },
-    });
-    if (existing) return;
-    await this.participantRepo.save({
-      sessionId,
-      userId,
-      role: ParticipantRole.MEMBER,
-    } as SessionParticipant);
+  async endForHonk(em: EntityManager, honkId: string): Promise<void> {
+    const session = await em
+      .getRepository(Session)
+      .findOne({ where: { honkId, status: SessionStatus.ACTIVE } });
+    if (session) await this.end(em, session);
   }
 
   async leave(sessionId: string, userId: string): Promise<void> {
-    const session = await this.sessionRepo
-      .findOneOrFail({ where: { id: sessionId } })
-      .catch(() => {
-        throw new NotFoundException(`Session ${sessionId} not found`);
-      });
-    if (session.status !== SessionStatus.ACTIVE)
-      throw new BadRequestException('Session is already ended');
-    const participants = await this.participantRepo.find({
-      where: { sessionId },
-    });
-    if (session.creatorId === userId) {
-      const now = new Date();
-      for (const p of participants) {
-        await this.participantRepo.save({ ...p, leftAt: now });
+    await this.dataSource.transaction(async (em) => {
+      const session = await this.findActiveForUpdate(em, sessionId);
+      if (session.creatorId === userId) {
+        await this.end(em, session);
+        return;
       }
-      await this.sessionRepo.save({
-        ...session,
-        status: SessionStatus.ENDED,
-        endedAt: now,
+      const participants = em.getRepository(SessionParticipant);
+      const mine = await participants.findOne({
+        where: { sessionId, userId, leftAt: IsNull() },
       });
-    } else {
-      const mine = participants.find((p) => p.userId === userId);
       if (!mine) throw new ForbiddenException('Not a participant');
-      await this.participantRepo.save({ ...mine, leftAt: new Date() });
-    }
+      mine.leftAt = new Date();
+      await participants.save(mine);
+    });
   }
 
   async disband(sessionId: string, userId: string): Promise<void> {
-    const session = await this.sessionRepo
-      .findOneOrFail({ where: { id: sessionId } })
-      .catch(() => {
-        throw new NotFoundException(`Session ${sessionId} not found`);
-      });
-    if (session.creatorId !== userId)
-      throw new ForbiddenException('Only host can disband');
-    await this.leave(sessionId, userId);
+    await this.dataSource.transaction(async (em) => {
+      const session = await this.findActiveForUpdate(em, sessionId);
+      if (session.creatorId !== userId) {
+        throw new ForbiddenException('Only host can disband');
+      }
+      await this.end(em, session);
+    });
   }
 
   async listActive(userId: string): Promise<SessionDto[]> {
-    const myRows = await this.participantRepo.find({
+    const participants = this.dataSource.getRepository(SessionParticipant);
+    const mine = await participants.find({
       where: { userId, leftAt: IsNull() },
     });
-    const sessionIds = myRows.map((r) => r.sessionId);
-    if (!sessionIds.length) return [];
-    const sessions = await this.sessionRepo.find({
-      where: sessionIds.map((id) => ({ id, status: SessionStatus.ACTIVE })),
+    if (!mine.length) return [];
+    const sessions = await this.dataSource.getRepository(Session).find({
+      where: {
+        id: In(mine.map((p) => p.sessionId)),
+        status: SessionStatus.ACTIVE,
+      },
+      order: { startedAt: 'DESC' },
     });
-    return Promise.all(
-      sessions.map(async (s) => {
-        const participants = await this.participantRepo.find({
-          where: { sessionId: s.id },
-        });
-        return this.toDto(s, participants);
-      }),
+    if (!sessions.length) return [];
+    const present = await participants.find({
+      where: { sessionId: In(sessions.map((s) => s.id)), leftAt: IsNull() },
+      order: { joinedAt: 'ASC' },
+    });
+    return sessions.map((s) =>
+      this.toDto(
+        s,
+        present.filter((p) => p.sessionId === s.id),
+      ),
     );
+  }
+
+  private async findActiveForUpdate(
+    em: EntityManager,
+    sessionId: string,
+  ): Promise<Session> {
+    const session = await em.getRepository(Session).findOne({
+      where: { id: sessionId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!session) throw new NotFoundException(`Session ${sessionId} not found`);
+    if (session.status !== SessionStatus.ACTIVE) {
+      throw new BadRequestException('Session is already ended');
+    }
+    return session;
+  }
+
+  private async end(em: EntityManager, session: Session): Promise<void> {
+    const now = new Date();
+    await em
+      .getRepository(SessionParticipant)
+      .update({ sessionId: session.id, leftAt: IsNull() }, { leftAt: now });
+    await em
+      .getRepository(Session)
+      .update(
+        { id: session.id },
+        { status: SessionStatus.ENDED, endedAt: now },
+      );
+  }
+
+  private async upsertParticipant(
+    em: EntityManager,
+    sessionId: string,
+    userId: string,
+    role: ParticipantRole,
+  ): Promise<void> {
+    const repo = em.getRepository(SessionParticipant);
+    const existing = await repo.findOne({ where: { sessionId, userId } });
+    if (!existing) {
+      await repo.save(repo.create({ sessionId, userId, role }));
+      return;
+    }
+    if (existing.leftAt) {
+      existing.leftAt = null;
+      existing.joinedAt = new Date();
+      await repo.save(existing);
+    }
   }
 
   private toDto(

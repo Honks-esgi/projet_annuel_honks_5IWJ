@@ -2,9 +2,14 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { Honk } from '../honks/honk.entity';
+import { User } from '../users/user.entity';
 
 export enum SessionStatus {
   ACTIVE = 'ACTIVE',
@@ -12,6 +17,7 @@ export enum SessionStatus {
 }
 
 @Entity('session')
+@Index('UQ_session_honkId', ['honkId'], { unique: true })
 export class Session {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -19,8 +25,19 @@ export class Session {
   @Column({ type: 'uuid' })
   honkId: string;
 
+  @ManyToOne(() => Honk, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'honkId', foreignKeyConstraintName: 'FK_session_honk' })
+  honk?: Honk;
+
   @Column({ type: 'uuid' })
   creatorId: string;
+
+  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @JoinColumn({
+    name: 'creatorId',
+    foreignKeyConstraintName: 'FK_session_creator',
+  })
+  creator?: User;
 
   @Column({ type: 'enum', enum: SessionStatus, default: SessionStatus.ACTIVE })
   status: SessionStatus;

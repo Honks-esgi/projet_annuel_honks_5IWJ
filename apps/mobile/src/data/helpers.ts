@@ -1,11 +1,9 @@
 import mock from './mock.json';
-import type { AuthUser } from '../store/auth';
 import type { GameItem } from '../components/molecules/GameCard';
 import type { FriendListItem } from '../components/molecules/FriendRow';
 import type { FriendRequest } from '../components/molecules/FriendRequestCard';
 
 type RawUser      = typeof mock.User[number];
-type RawGame      = typeof mock.Game[number];
 type RawFriendship = typeof mock.Friendship[number];
 
 function fullName(u: RawUser) {
@@ -37,13 +35,6 @@ function currentGameForUser(userId: string): string | null {
   if (!honk) return null;
   const game = mock.Game.find((g) => g.igdbId === honk.gameId);
   return game?.name ?? null;
-}
-
-// — Auth —
-
-export function getAuthUser(): AuthUser {
-  const u = mock.User[0];
-  return { id: u.id, name: fullName(u), username: u.username, email: u.email };
 }
 
 // — Dashboard —

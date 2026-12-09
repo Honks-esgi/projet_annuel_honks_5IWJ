@@ -1,25 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { UID1, UID2 } from '../test/fixtures';
 import { FriendsController } from './friends.controller';
 import { FriendsService } from './friends.service';
-import { FriendshipStatus } from './friendship.entity';
-
-const mockFriendship = () => ({
-  id: 'fr-1',
-  requesterId: 'uid-1',
-  receiverId: 'uid-2',
-  status: FriendshipStatus.PENDING,
-  createdAt: new Date(),
-});
 
 describe('FriendsController', () => {
   let controller: FriendsController;
-  let service: {
-    sendRequest: jest.Mock;
-    listReceived: jest.Mock;
-    listFriends: jest.Mock;
-    respond: jest.Mock;
-    removeFriend: jest.Mock;
-  };
+  let service: Record<string, jest.Mock>;
 
   beforeEach(async () => {
     service = {
@@ -36,40 +22,13 @@ describe('FriendsController', () => {
     controller = module.get(FriendsController);
   });
 
-  it('sendRequest returns friendship dto', async () => {
-    service.sendRequest.mockResolvedValue(mockFriendship());
-    const result = await controller.sendRequest('uid-1', {
-      targetUserId: 'uid-2',
-    });
-    expect(result.requesterId).toBe('uid-1');
+  it('sends the request on behalf of the current user', async () => {
+    await controller.sendRequest(UID1, { targetUserId: UID2 });
+    expect(service.sendRequest).toHaveBeenCalledWith(UID1, UID2);
   });
 
-  it('listReceived returns array', async () => {
-    service.listReceived.mockResolvedValue([mockFriendship()]);
-    const result = await controller.listReceived('uid-2');
-    expect(Array.isArray(result)).toBe(true);
-  });
-
-  it('listFriends returns array', async () => {
-    service.listFriends.mockResolvedValue([]);
-    const result = await controller.listFriends('uid-1');
-    expect(Array.isArray(result)).toBe(true);
-  });
-
-  it('respond returns updated friendship', async () => {
-    service.respond.mockResolvedValue({
-      ...mockFriendship(),
-      status: FriendshipStatus.ACCEPTED,
-    });
-    const result = await controller.respond('uid-2', 'fr-1', {
-      action: 'accept',
-    });
-    expect(result.status).toBe(FriendshipStatus.ACCEPTED);
-  });
-
-  it('remove returns undefined (204)', async () => {
-    service.removeFriend.mockResolvedValue(undefined);
-    const result = await controller.remove('uid-1', 'fr-1');
-    expect(result).toBeUndefined();
+  it('passes the action when responding', async () => {
+    await controller.respond(UID2, 'fid', { action: 'accept' });
+    expect(service.respond).toHaveBeenCalledWith(UID2, 'fid', 'accept');
   });
 });

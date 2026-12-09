@@ -28,12 +28,16 @@ export function HTextInput({ label, error, secureTextEntry = false, style, ...pr
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           secureTextEntry={secureTextEntry && !revealed}
+          accessibilityLabel={label}
+          accessibilityHint={error}
           {...props}
         />
         {secureTextEntry && (
           <TouchableOpacity
             onPress={() => setRevealed((v) => !v)}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel={revealed ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
           >
             <Ionicons
               name={revealed ? 'eye-off-outline' : 'eye-outline'}
@@ -44,7 +48,7 @@ export function HTextInput({ label, error, secureTextEntry = false, style, ...pr
         )}
       </View>
       {error && (
-        <HText variant="label" color={colors.error} style={styles.errorText}>
+        <HText variant="label" color={colors.error} style={styles.errorText} accessibilityRole="alert">
           {error}
         </HText>
       )}

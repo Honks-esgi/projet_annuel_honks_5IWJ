@@ -1,3 +1,4 @@
+import { Exclude } from 'class-transformer';
 import {
   Column,
   CreateDateColumn,
@@ -46,9 +47,11 @@ export class User {
   @Column({ type: 'enum', enum: UserRole, default: UserRole.USER })
   role: UserRole;
 
+  @Exclude()
   @Column({ select: false })
   password: string;
 
+  @Exclude()
   @Column({ type: 'varchar', nullable: true, select: false })
   refreshTokenHash: string | null;
 

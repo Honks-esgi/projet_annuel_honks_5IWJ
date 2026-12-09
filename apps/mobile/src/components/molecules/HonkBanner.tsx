@@ -1,6 +1,6 @@
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, spacing, radii } from '../../design/tokens';
+import { colors, spacing } from '../../design/tokens';
 import { HText } from '../atoms/HText';
 
 type Props = { onPress: () => void };
