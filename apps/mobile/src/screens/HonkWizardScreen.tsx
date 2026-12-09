@@ -19,20 +19,12 @@ import { FriendRow, type FriendListItem } from '../components/molecules/FriendRo
 import { HHonkRecapCard } from '../components/molecules/HHonkRecapCard';
 import { api } from '../lib/api';
 import type { ApiGameDto, ApiFriendDto } from '../lib/api-types';
+import { filterGames, PLATFORM_FILTERS, toGameItem } from '../lib/games';
+import { toUiStatus, type ApiUserStatus } from '../lib/user-status';
 
-const PLATFORM_TABS  = ['TOUS', 'PC', 'PS5', 'XBOX', 'MOBILE'];
 const FRIEND_TABS    = ['AMIS', 'FLOCKS', 'AUTRE'];
 const EXPIRY_TABS    = ['15MN', '30MN', '60MN'];
 const EXPIRY_VALUES  = [15, 30, 60] as const;
-
-function matchesPlatform(platform: string, filter: string): boolean {
-  const p = platform.toUpperCase();
-  if (filter === 'PC')     return p === 'PC';
-  if (filter === 'PS5')    return p === 'PS5' || p === 'PS4';
-  if (filter === 'XBOX')   return p.startsWith('XBOX');
-  if (filter === 'MOBILE') return p === 'MOBILE';
-  return true;
-}
 
 type Step = 1 | 2 | 3 | 4;
 
@@ -43,6 +35,7 @@ export function HonkWizardScreen() {
   const [allGames, setAllGames]     = useState<GameItem[]>([]);
   const [allFriends, setAllFriends] = useState<FriendListItem[]>([]);
   const [sending, setSending]       = useState(false);
+  const [error, setError]           = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -53,17 +46,11 @@ export function HonkWizardScreen() {
           api.get<ApiFriendDto[]>('/friends'),
         ]);
         if (cancelled) return;
-        const mappedGames: GameItem[] = games.map((g) => ({
-          id: String(g.igdbId),
-          name: g.name,
-          coverUrl: g.coverUrl,
-          isFavorite: false,
-          platforms: g.platforms,
-        }));
+        const mappedGames = games.map(toGameItem);
         const mappedFriends: FriendListItem[] = friends.map((f) => ({
           id: f.userId,
           name: `${f.firstName} ${f.lastName}`,
-          status: f.status === 'ONLINE' ? 'online' : f.status === 'AWAY' ? 'away' : 'offline',
+          status: toUiStatus(f.status as ApiUserStatus),
           avatarUrl: f.avatarUrl,
           currentGame: null,
         }));
@@ -76,8 +63,8 @@ export function HonkWizardScreen() {
             setStep(2);
           }
         }
-      } catch {
-        // keep empty arrays
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : 'Chargement impossible');
       }
     }
     void loadData();
@@ -96,13 +83,7 @@ export function HonkWizardScreen() {
   const [expiryIdx, setExpiryIdx]       = useState(0);
 
   // Derived
-  const platformFilter  = PLATFORM_TABS[platformIdx];
-  const filteredGames   = allGames.filter((g) => {
-    const matchPlatform = platformFilter === 'TOUS' ||
-      g.platforms.some((p) => matchesPlatform(p, platformFilter));
-    const matchQuery    = !gameQuery || g.name.toLowerCase().includes(gameQuery.toLowerCase());
-    return matchPlatform && matchQuery;
-  });
+  const filteredGames   = filterGames(allGames, PLATFORM_FILTERS[platformIdx], gameQuery);
   const favoriteGames   = filteredGames.filter((g) => g.isFavorite);
   const catalogueGames  = filteredGames.filter((g) => !g.isFavorite);
 
@@ -151,7 +132,9 @@ export function HonkWizardScreen() {
               HONK{'\n'}ENVOYÉ!
             </HText>
             <HText variant="label" color={colors.textMuted} style={styles.confirmSub}>
-              {selectedFriends.length} PERSONNE{selectedFriends.length > 1 ? 'S' : ''} ONT ÉTÉ NOTIFIÉE{selectedFriends.length > 1 ? 'S' : ''}
+              {selectedFriends.length > 1
+                ? `${selectedFriends.length} PERSONNES ONT ÉTÉ NOTIFIÉES`
+                : '1 PERSONNE A ÉTÉ NOTIFIÉE'}
             </HText>
           </View>
 
@@ -226,14 +209,18 @@ export function HonkWizardScreen() {
               onChangeText={setGameQuery}
             />
             <HSegmentedControl
-              tabs={PLATFORM_TABS}
+              tabs={[...PLATFORM_FILTERS]}
               activeIndex={platformIdx}
               onSelect={setPlatformIdx}
             />
 
-            {favoriteGames.length > 0 && (
-              <View style={styles.section}>
-                <HSectionHeader title="MES FAVORIS" />
+            <View style={styles.section}>
+              <HSectionHeader title="MES FAVORIS" />
+              {favoriteGames.length === 0 ? (
+                <HText variant="label" color={colors.textMuted} style={styles.favoritesEmpty}>
+                  {'Aucun favori pour l’instant'}
+                </HText>
+              ) : (
                 <View style={styles.grid}>
                   {favoriteGames.map((g) => (
                     <GameCard
@@ -245,8 +232,8 @@ export function HonkWizardScreen() {
                     />
                   ))}
                 </View>
-              </View>
-            )}
+              )}
+            </View>
 
             {catalogueGames.length > 0 && (
               <View style={styles.section}>
@@ -380,6 +367,11 @@ export function HonkWizardScreen() {
           </ScrollView>
 
           <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.xl) }]}>
+            {error && (
+              <HText variant="label" color={colors.danger} accessibilityRole="alert" style={styles.errorText}>
+                {error}
+              </HText>
+            )}
             <HButton
               variant="primary"
               label={sending ? 'ENVOI...' : 'ENVOYER LE HONK'}
@@ -388,6 +380,7 @@ export function HonkWizardScreen() {
               onPress={async () => {
                 if (!selectedGame || sending) return;
                 setSending(true);
+                setError(null);
                 try {
                   await api.post('/honks', {
                     gameId: Number(selectedGame.id),
@@ -396,7 +389,8 @@ export function HonkWizardScreen() {
                     expiresInMinutes: expiryMin,
                   });
                   setStep(4);
-                } catch {
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : 'Honk non envoyé, réessaie');
                   setSending(false);
                 }
               }}
@@ -447,6 +441,8 @@ const styles = StyleSheet.create({
     gap:               spacing.sm,
   },
   emptyText: { textAlign: 'center', paddingTop: spacing.xxl },
+  errorText: { textAlign: 'center', paddingBottom: spacing.md },
+  favoritesEmpty: { textAlign: 'center', paddingVertical: spacing.lg },
 
   // Step 3
   messageSection: { gap: spacing.sm },

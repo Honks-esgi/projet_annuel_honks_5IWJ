@@ -13,15 +13,10 @@ import { FriendProfileSheet } from '../components/molecules/FriendProfileSheet';
 import { BottomNavBar } from '../components/molecules/BottomNavBar';
 import { api } from '../lib/api';
 import type { ApiFriendDto, ApiFriendRequestDto, ApiPublicUserDto } from '../lib/api-types';
+import { toUiStatus, type ApiUserStatus } from '../lib/user-status';
 
 function friendName(f: ApiFriendDto | ApiFriendRequestDto['requester']) {
   return `${f.firstName} ${f.lastName}`;
-}
-
-function apiStatusToLocal(s: string): 'online' | 'away' | 'offline' {
-  if (s === 'ONLINE') return 'online';
-  if (s === 'AWAY') return 'away';
-  return 'offline';
 }
 
 export function FriendsScreen() {
@@ -49,7 +44,7 @@ export function FriendsScreen() {
         const toListItem = (f: ApiFriendDto): FriendListItem => ({
           id: f.userId,
           name: friendName(f),
-          status: apiStatusToLocal(f.status),
+          status: toUiStatus(f.status as ApiUserStatus),
           avatarUrl: f.avatarUrl,
           currentGame: null,
         });
