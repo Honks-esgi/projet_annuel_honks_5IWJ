@@ -1,0 +1,75 @@
+import { useCallback, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { api } from '../lib/api';
+import type { ApiFriendDto, ApiGameDto, ApiHonkDto } from '../lib/api-types';
+import { toReceivedHonks, type ReceivedHonk } from '../lib/honks';
+import { useAuthStore } from '../store/auth';
+
+export type HonkAction = 'accept' | 'decline';
+
+function message(e: unknown, fallback: string): string {
+  return e instanceof Error && e.message ? e.message : fallback;
+}
+
+export function useReceivedHonks() {
+  const userId = useAuthStore((s) => s.user?.id);
+  const [honks, setHonks]           = useState<ReceivedHonk[]>([]);
+  const [loading, setLoading]       = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError]           = useState<string | null>(null);
+  const [pendingId, setPendingId]   = useState<string | null>(null);
+  const focused = useRef(true);
+
+  const load = useCallback(async () => {
+    if (!userId) return;
+    try {
+      const [received, friends, games] = await Promise.all([
+        api.get<ApiHonkDto[]>('/honks/received'),
+        api.get<ApiFriendDto[]>('/friends'),
+        api.get<ApiGameDto[]>('/games'),
+      ]);
+      if (!focused.current) return;
+      setHonks(toReceivedHonks(received, userId, { friends, games }));
+      setError(null);
+    } catch (e) {
+      if (focused.current) setError(message(e, 'Impossible de charger les Honks'));
+    } finally {
+      if (focused.current) setLoading(false);
+    }
+  }, [userId]);
+
+  // reload on focus
+  useFocusEffect(
+    useCallback(() => {
+      focused.current = true;
+      void load();
+      return () => { focused.current = false; };
+    }, [load]),
+  );
+
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    await load();
+    if (focused.current) setRefreshing(false);
+  }, [load]);
+
+  const respond = useCallback(async (honkId: string, action: HonkAction) => {
+    setPendingId(honkId);
+    setError(null);
+    try {
+      await api.patch(`/honks/${honkId}/respond`, { action });
+      setHonks((prev) => prev.map((h) =>
+        h.id === honkId ? { ...h, response: action === 'accept' ? 'ACCEPTED' : 'DECLINED' } : h,
+      ));
+    } catch (e) {
+      const msg = message(e, 'Réponse non envoyée, réessaie');
+      // server state may have changed
+      await load();
+      if (focused.current) setError(msg);
+    } finally {
+      setPendingId(null);
+    }
+  }, [load]);
+
+  return { honks, loading, refreshing, error, pendingId, refresh, respond };
+}

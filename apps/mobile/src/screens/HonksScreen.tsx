@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,34 +8,19 @@ import { HText } from '../components/atoms/HText';
 import { HSegmentedControl } from '../components/atoms/HSegmentedControl';
 import { HonkCard } from '../components/molecules/HonkCard';
 import { BottomNavBar } from '../components/molecules/BottomNavBar';
-import { useAuthStore } from '../store/auth';
-import { getAllReceivedHonks } from '../data/helpers';
-import type { AllReceivedHonk } from '../data/helpers';
+import { useReceivedHonks } from '../hooks/useReceivedHonks';
 
 const TABS = ['EN ATTENTE', 'ACCEPTÉS', 'REFUSÉS'];
+const EMPTY_LABELS = ['en attente', 'accepté', 'refusé'];
 
 export function HonksScreen() {
-  const currentUserId = useAuthStore((s) => s.user?.id ?? '');
   const [tabIdx, setTabIdx] = useState(0);
+  const { honks, loading, refreshing, error, pendingId, refresh, respond } = useReceivedHonks();
 
-  // Local response overrides — simulates API mutation
-  const [responses, setResponses] = useState<Record<string, 'ACCEPTED' | 'DECLINED'>>({});
-
-  const allHonks: AllReceivedHonk[] = getAllReceivedHonks(currentUserId).map((h) => ({
-    ...h,
-    response: (responses[h.id] ?? h.response) as AllReceivedHonk['response'],
-  }));
-
-  const pending  = allHonks.filter((h) => h.response === 'PENDING');
-  const accepted = allHonks.filter((h) => h.response === 'ACCEPTED');
-  const declined = allHonks.filter((h) => h.response === 'DECLINED');
+  const pending  = honks.filter((h) => h.response === 'PENDING');
+  const accepted = honks.filter((h) => h.response === 'ACCEPTED');
+  const declined = honks.filter((h) => h.response === 'DECLINED');
   const lists    = [pending, accepted, declined];
-
-  const respond = (honkId: string, response: 'ACCEPTED' | 'DECLINED') => {
-    setResponses((prev) => ({ ...prev, [honkId]: response }));
-  };
-
-  const EMPTY_LABELS = ['en attente', 'accepté', 'refusé'];
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
@@ -69,8 +54,18 @@ export function HonksScreen() {
         style={styles.scroll}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />
+        }
       >
-        {lists[tabIdx].length === 0 ? (
+        {error && (
+          <HText variant="label" color={colors.danger} accessibilityRole="alert" style={styles.errorText}>
+            {error}
+          </HText>
+        )}
+        {loading ? (
+          <ActivityIndicator color={colors.accent} style={styles.loader} accessibilityLabel="Chargement des Honks" />
+        ) : lists[tabIdx].length === 0 ? (
           <View style={styles.emptyWrap}>
             <Ionicons name="megaphone-outline" size={36} color={colors.textMuted} />
             <HText variant="label" color={colors.textMuted} style={styles.emptyText}>
@@ -82,8 +77,9 @@ export function HonksScreen() {
             <HonkCard
               key={honk.id}
               honk={honk}
-              onAccept={()  => respond(honk.id, 'ACCEPTED')}
-              onDecline={() => respond(honk.id, 'DECLINED')}
+              disabled={pendingId === honk.id}
+              onAccept={()  => void respond(honk.id, 'accept')}
+              onDecline={() => void respond(honk.id, 'decline')}
             />
           ))
         )}
@@ -152,4 +148,6 @@ const styles = StyleSheet.create({
     gap:         spacing.md,
   },
   emptyText: { textAlign: 'center', letterSpacing: 0.24, textTransform: 'uppercase' },
+  errorText: { textAlign: 'center' },
+  loader:    { paddingTop: 60 },
 });

@@ -34,6 +34,18 @@ const secureStorage: StateStorage = {
   removeItem: (key) => SecureStore.deleteItemAsync(key),
 };
 
+// static web render runs in node
+const noopStorage: StateStorage = {
+  getItem: () => null,
+  setItem: () => undefined,
+  removeItem: () => undefined,
+};
+
+function pickStorage(): StateStorage {
+  if (Platform.OS !== 'web') return secureStorage;
+  return typeof window === 'undefined' ? noopStorage : AsyncStorage;
+}
+
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
@@ -48,7 +60,7 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: 'honks-auth',
-      storage: createJSONStorage(() => (Platform.OS === 'web' ? AsyncStorage : secureStorage)),
+      storage: createJSONStorage(pickStorage),
       partialize: ({ user, accessToken, refreshToken }) => ({ user, accessToken, refreshToken }),
       onRehydrateStorage: () => () => useAuthStore.setState({ hasHydrated: true }),
     },

@@ -4,10 +4,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing } from '../../design/tokens';
 import { HText } from '../atoms/HText';
 import { StatusDot } from '../atoms/StatusDot';
-import type { AllReceivedHonk } from '../../data/helpers';
+import type { ReceivedHonk } from '../../lib/honks';
 
 type Props = {
-  honk:       AllReceivedHonk;
+  honk:       ReceivedHonk;
+  disabled?:  boolean;
   onAccept?:  () => void;
   onDecline?: () => void;
 };
@@ -16,7 +17,7 @@ const URGENT_MIN = 5;
 
 type Variant = 'pending' | 'urgent' | 'accepted' | 'declined';
 
-function resolveVariant(honk: AllReceivedHonk): Variant {
+function resolveVariant(honk: ReceivedHonk): Variant {
   if (honk.response === 'ACCEPTED') return 'accepted';
   if (honk.response === 'DECLINED') return 'declined';
   return honk.expiresInMin <= URGENT_MIN ? 'urgent' : 'pending';
@@ -36,7 +37,7 @@ const ACCENT: Record<Variant, string> = {
   declined: colors.danger,
 };
 
-export function HonkCard({ honk, onAccept, onDecline }: Props) {
+export function HonkCard({ honk, onAccept, onDecline, disabled = false }: Props) {
   const variant = resolveVariant(honk);
   const accent  = ACCENT[variant];
   const initial = honk.from.name.charAt(0).toUpperCase();
@@ -92,16 +93,24 @@ export function HonkCard({ honk, onAccept, onDecline }: Props) {
         {(variant === 'pending' || variant === 'urgent') ? (
           <>
             <TouchableOpacity
-              style={[styles.btn, { backgroundColor: accent }]}
+              style={[styles.btn, { backgroundColor: accent }, disabled && styles.btnDisabled]}
               onPress={onAccept}
+              disabled={disabled}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={`Honk back à ${honk.from.name} pour ${honk.game}`}
+              accessibilityState={{ disabled }}
             >
               <HText variant="label" color={colors.textOnAccent} style={styles.btnText}>HONK !</HText>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.btn, styles.btnNoHonk]}
+              style={[styles.btn, styles.btnNoHonk, disabled && styles.btnDisabled]}
               onPress={onDecline}
+              disabled={disabled}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel={`No Honk à ${honk.from.name} pour ${honk.game}`}
+              accessibilityState={{ disabled }}
             >
               <HText variant="label" color={colors.textMuted} style={styles.btnText}>NO HONK</HText>
             </TouchableOpacity>
@@ -179,6 +188,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   btnNoHonk: { backgroundColor: colors.bg },
+  btnDisabled: { opacity: 0.5 },
   btnFull:   {},
   btnText: {
     fontFamily:    'IBMPlexMono_400Regular',
