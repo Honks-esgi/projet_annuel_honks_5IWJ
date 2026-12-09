@@ -10,7 +10,9 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { CurrentUserId } from '../common/decorators/current-user-id.decorator';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { SearchUsersDto } from './dto/search-users.dto';
@@ -38,6 +40,7 @@ export class UsersController {
 
   @Post('me/password')
   @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(ThrottlerGuard)
   async changePassword(
     @CurrentUserId() id: string,
     @Body() dto: ChangePasswordDto,

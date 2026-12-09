@@ -1,4 +1,4 @@
-import { IsString, Matches } from 'class-validator';
+import { IsNotEmpty, IsString, Matches } from 'class-validator';
 import {
   PASSWORD_MESSAGE,
   PASSWORD_PATTERN,
@@ -6,6 +6,7 @@ import {
 
 export class ChangePasswordDto {
   @IsString()
+  @IsNotEmpty()
   currentPassword: string;
 
   @IsString()

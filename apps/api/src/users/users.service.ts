@@ -114,6 +114,8 @@ export class UsersService {
   ): Promise<void> {
     const user = await this.withSecrets().where('u.id = :id', { id }).getOne();
     if (!user) throw new NotFoundException(`User ${id} not found`);
+    if (newPassword === currentPassword)
+      throw new BadRequestException('New password must differ from current');
     const valid = await bcrypt.compare(currentPassword, user.password);
     if (!valid) throw new BadRequestException('Current password is incorrect');
     await this.repo.update(

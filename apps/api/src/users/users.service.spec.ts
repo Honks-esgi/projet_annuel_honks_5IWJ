@@ -100,6 +100,14 @@ describe('UsersService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
+    it('throws BadRequest when new password equals current', async () => {
+      const hash = await bcrypt.hash('OldPass1!', 1);
+      qb.getOne.mockResolvedValue(makeUser({ password: hash }));
+      await expect(
+        service.changePassword(UID1, 'OldPass1!', 'OldPass1!'),
+      ).rejects.toThrow('New password must differ from current');
+    });
+
     it('throws BadRequest when current password is wrong', async () => {
       const hash = await bcrypt.hash('correct', 1);
       qb.getOne.mockResolvedValue(makeUser({ password: hash }));

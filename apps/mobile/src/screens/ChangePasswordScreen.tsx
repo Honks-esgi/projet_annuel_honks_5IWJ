@@ -9,6 +9,9 @@ import { HTextInput } from '../components/atoms/HTextInput';
 import { HScreenHeader } from '../components/molecules/HScreenHeader';
 import { api } from '../lib/api';
 
+const PASSWORD_PATTERN = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{12,72}$/;
+const PASSWORD_HINT = '12-72 caractères, maj, min, chiffre et symbole';
+
 export function ChangePasswordScreen() {
   const [current, setCurrent]   = useState('');
   const [next, setNext]         = useState('');
@@ -16,7 +19,8 @@ export function ChangePasswordScreen() {
   const [loading, setLoading]   = useState(false);
   const [error, setError]       = useState<string | null>(null);
 
-  const valid = current.length > 0 && next.length > 0 && next === confirm;
+  const nextInvalid = next.length > 0 && !PASSWORD_PATTERN.test(next);
+  const valid = current.length > 0 && next.length > 0 && !nextInvalid && next === confirm;
 
   const submit = async () => {
     if (!valid || loading) return;
@@ -53,6 +57,7 @@ export function ChangePasswordScreen() {
           onChangeText={setNext}
           secureTextEntry
           autoCapitalize="none"
+          error={nextInvalid ? PASSWORD_HINT : undefined}
         />
         <HTextInput
           label="CONFIRMER LE NOUVEAU MOT DE PASSE"
