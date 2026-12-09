@@ -54,7 +54,7 @@
     "eslint": "^9.25.0",
     "eslint-config-expo": "~10.0.0",
     "jest-expo": "~54.0.18",
-    "typescript": "~5.9.2"
+    "typescript": "~7.0.2"
   },
   "jest": {
     "preset": "jest-expo",
