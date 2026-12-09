@@ -10,6 +10,7 @@ export class SessionParticipantDto {
 export class SessionDto {
   id: string;
   honkId: string;
+  gameId: number;
   creatorId: string;
   status: SessionStatus;
   startedAt: Date | null;

@@ -20,4 +20,5 @@ export class FriendDto {
   firstName: string;
   lastName: string;
   avatarUrl: string | null;
+  status: string;
 }

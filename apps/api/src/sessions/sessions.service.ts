@@ -12,6 +12,7 @@ import {
   SessionParticipant,
 } from './session-participant.entity';
 import { Session, SessionStatus } from './session.entity';
+import { Honk } from '../honks/honk.entity';
 
 @Injectable()
 export class SessionsService {
@@ -104,10 +105,15 @@ export class SessionsService {
       where: { sessionId: In(sessions.map((s) => s.id)), leftAt: IsNull() },
       order: { joinedAt: 'ASC' },
     });
+    const honks = await this.dataSource.getRepository(Honk).findBy({
+      id: In(sessions.map((s) => s.honkId)),
+    });
+    const honkMap = new Map(honks.map((h) => [h.id, h]));
     return sessions.map((s) =>
       this.toDto(
         s,
         present.filter((p) => p.sessionId === s.id),
+        honkMap.get(s.honkId)?.gameId ?? 0,
       ),
     );
   }
@@ -162,10 +168,12 @@ export class SessionsService {
   private toDto(
     session: Session,
     participants: SessionParticipant[],
+    gameId = 0,
   ): SessionDto {
     return {
       id: session.id,
       honkId: session.honkId,
+      gameId,
       creatorId: session.creatorId,
       status: session.status,
       startedAt: session.startedAt,

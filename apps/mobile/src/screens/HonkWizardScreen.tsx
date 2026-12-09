@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ScrollView, StyleSheet, TextInput, View,
 } from 'react-native';
@@ -14,14 +14,13 @@ import { HProgressBar } from '../components/atoms/HProgressBar';
 import { HSegmentedControl } from '../components/atoms/HSegmentedControl';
 import { HRecipientTag } from '../components/atoms/HRecipientTag';
 import { HWizardHeader } from '../components/molecules/HWizardHeader';
-import { GameCard, GameItem } from '../components/molecules/GameCard';
-import { FriendRow } from '../components/molecules/FriendRow';
+import { GameCard, type GameItem } from '../components/molecules/GameCard';
+import { FriendRow, type FriendListItem } from '../components/molecules/FriendRow';
 import { HHonkRecapCard } from '../components/molecules/HHonkRecapCard';
-import { useAuthStore } from '../store/auth';
-import { getGames, getAllFriends } from '../data/helpers';
-import mock from '../data/mock.json';
+import { api } from '../lib/api';
+import type { ApiGameDto, ApiFriendDto } from '../lib/api-types';
 
-const PLATFORM_TABS  = mock.platformFilters;           // ["TOUS","PC","PS5","XBOX","MOBILE"]
+const PLATFORM_TABS  = ['TOUS', 'PC', 'PS5', 'XBOX', 'MOBILE'];
 const FRIEND_TABS    = ['AMIS', 'FLOCKS', 'AUTRE'];
 const EXPIRY_TABS    = ['15MN', '30MN', '60MN'];
 const EXPIRY_VALUES  = [15, 30, 60] as const;
@@ -39,18 +38,55 @@ type Step = 1 | 2 | 3 | 4;
 
 export function HonkWizardScreen() {
   const insets        = useSafeAreaInsets();
-  const currentUserId = useAuthStore((s) => s.user?.id ?? '');
   const { gameId }    = useLocalSearchParams<{ gameId?: string }>();
 
-  // Data (declared early so we can resolve the pre-selected game)
-  const allGames   = getGames();
-  const allFriends = getAllFriends(currentUserId);
+  const [allGames, setAllGames]     = useState<GameItem[]>([]);
+  const [allFriends, setAllFriends] = useState<FriendListItem[]>([]);
+  const [sending, setSending]       = useState(false);
 
-  const preSelectedGame = gameId ? (allGames.find((g) => g.id === gameId) ?? null) : null;
+  useEffect(() => {
+    let cancelled = false;
+    async function loadData() {
+      try {
+        const [games, friends] = await Promise.all([
+          api.get<ApiGameDto[]>('/games'),
+          api.get<ApiFriendDto[]>('/friends'),
+        ]);
+        if (cancelled) return;
+        const mappedGames: GameItem[] = games.map((g) => ({
+          id: String(g.igdbId),
+          name: g.name,
+          coverUrl: g.coverUrl,
+          isFavorite: false,
+          platforms: g.platforms,
+        }));
+        const mappedFriends: FriendListItem[] = friends.map((f) => ({
+          id: f.userId,
+          name: `${f.firstName} ${f.lastName}`,
+          status: f.status === 'ONLINE' ? 'online' : f.status === 'AWAY' ? 'away' : 'offline',
+          avatarUrl: f.avatarUrl,
+          currentGame: null,
+        }));
+        setAllGames(mappedGames);
+        setAllFriends(mappedFriends);
+        if (gameId) {
+          const pre = mappedGames.find((g) => g.id === gameId) ?? null;
+          if (pre) {
+            setSelectedGame(pre);
+            setStep(2);
+          }
+        }
+      } catch {
+        // keep empty arrays
+      }
+    }
+    void loadData();
+    return () => { cancelled = true; };
+  }, [gameId]);
 
   // Wizard state
-  const [step, setStep]                 = useState<Step>(preSelectedGame ? 2 : 1);
-  const [selectedGame, setSelectedGame] = useState<GameItem | null>(preSelectedGame);
+  const [step, setStep]                 = useState<Step>(1);
+  const [selectedGame, setSelectedGame] = useState<GameItem | null>(null);
   const [platformIdx, setPlatformIdx]   = useState(0);
   const [gameQuery, setGameQuery]       = useState('');
   const [friendTabIdx, setFriendTabIdx] = useState(0);
@@ -346,9 +382,24 @@ export function HonkWizardScreen() {
           <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.xl) }]}>
             <HButton
               variant="primary"
-              label="ENVOYER LE HONK"
+              label={sending ? 'ENVOI...' : 'ENVOYER LE HONK'}
               size="full"
-              onPress={() => setStep(4)}
+              disabled={sending}
+              onPress={async () => {
+                if (!selectedGame || sending) return;
+                setSending(true);
+                try {
+                  await api.post('/honks', {
+                    gameId: Number(selectedGame.id),
+                    recipientIds: [...selectedIds],
+                    message: message.trim() || undefined,
+                    expiresInMinutes: expiryMin,
+                  });
+                  setStep(4);
+                } catch {
+                  setSending(false);
+                }
+              }}
             />
           </View>
         </>
