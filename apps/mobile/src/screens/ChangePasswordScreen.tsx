@@ -20,10 +20,6 @@ export function ChangePasswordScreen() {
 
   const submit = async () => {
     if (!valid || loading) return;
-    if (next !== confirm) {
-      setError('Les mots de passe ne correspondent pas');
-      return;
-    }
     setLoading(true);
     setError(null);
     try {

@@ -118,7 +118,10 @@ export class UsersService {
     if (!valid) throw new BadRequestException('Current password is incorrect');
     await this.repo.update(
       { id },
-      { password: await bcrypt.hash(newPassword, BCRYPT_ROUNDS) },
+      {
+        password: await bcrypt.hash(newPassword, BCRYPT_ROUNDS),
+        refreshTokenHash: null,
+      },
     );
   }
 
