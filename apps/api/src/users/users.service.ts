@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -104,6 +105,25 @@ export class UsersService {
       .orderBy('u.username', 'ASC')
       .take(SEARCH_LIMIT)
       .getMany();
+  }
+
+  async changePassword(
+    id: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    const user = await this.withSecrets().where('u.id = :id', { id }).getOne();
+    if (!user) throw new NotFoundException(`User ${id} not found`);
+    const valid = await bcrypt.compare(currentPassword, user.password);
+    if (!valid) throw new BadRequestException('Current password is incorrect');
+    await this.repo.update(
+      { id },
+      { password: await bcrypt.hash(newPassword, BCRYPT_ROUNDS) },
+    );
+  }
+
+  async deleteAccount(id: string): Promise<void> {
+    await this.repo.delete({ id });
   }
 
   private withSecrets() {

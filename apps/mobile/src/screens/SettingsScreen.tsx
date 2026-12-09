@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,6 +26,28 @@ export function SettingsScreen() {
   const logout = async () => {
     await api.post('/auth/logout').catch(() => undefined);
     storeLogout();
+  };
+
+  const confirmDeleteAccount = () => {
+    Alert.alert(
+      'Supprimer le compte',
+      'Cette action est irréversible. Toutes vos données seront supprimées.',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Supprimer',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await api.delete('/users/me');
+              storeLogout();
+            } catch {
+              Alert.alert('Erreur', 'Impossible de supprimer le compte.');
+            }
+          },
+        },
+      ],
+    );
   };
   const setUser = useAuthStore((s) => s.setUser);
   const [status, setStatus] = useState<UiUserStatus>(toUiStatus(user?.status));
@@ -127,7 +149,7 @@ export function SettingsScreen() {
           <HText variant="label" color={colors.textMuted} style={styles.sectionLabel}>COMPTE</HText>
           <HSettingsCard>
             <HSettingsRow label="Modifier le profil" chevron onPress={() => router.push('/(app)/edit-profile' as any)} />
-            <HSettingsRow label="Changer le mot de passe" chevron onPress={() => {}} />
+            <HSettingsRow label="Changer le mot de passe" chevron onPress={() => router.push('/(app)/change-password' as any)} />
             <HSettingsRow
               label="Comptes liés"
               right={
@@ -178,7 +200,7 @@ export function SettingsScreen() {
                 <Ionicons name="trash-outline" size={16} color={colors.danger} />
               </View>
             }
-            onPress={() => {}}
+            onPress={confirmDeleteAccount}
           />
         </HSettingsCard>
       </ScrollView>

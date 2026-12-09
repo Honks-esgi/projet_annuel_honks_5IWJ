@@ -1,13 +1,18 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
+  Post,
   Query,
 } from '@nestjs/common';
 import { CurrentUserId } from '../common/decorators/current-user-id.decorator';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { SearchUsersDto } from './dto/search-users.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { PublicUserDto, UserDto } from './dto/user.dto';
@@ -29,6 +34,25 @@ export class UsersController {
     @Body() dto: UpdateUserDto,
   ): Promise<UserDto> {
     return toUserDto(await this.usersService.update(id, dto));
+  }
+
+  @Post('me/password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async changePassword(
+    @CurrentUserId() id: string,
+    @Body() dto: ChangePasswordDto,
+  ): Promise<void> {
+    await this.usersService.changePassword(
+      id,
+      dto.currentPassword,
+      dto.newPassword,
+    );
+  }
+
+  @Delete('me')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deleteMe(@CurrentUserId() id: string): Promise<void> {
+    await this.usersService.deleteAccount(id);
   }
 
   @Get('search')
