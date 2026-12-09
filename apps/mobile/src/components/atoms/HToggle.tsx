@@ -20,7 +20,7 @@ export function HToggle({ value, onValueChange }: Props) {
       damping:         18,
       stiffness:       200,
     }).start();
-  }, [value]);
+  }, [value, anim]);
 
   const translateX = anim.interpolate({ inputRange: [0, 1], outputRange: [PADDING, PADDING + TRAVEL] });
   const trackBg    = anim.interpolate({ inputRange: [0, 1], outputRange: [colors.card, colors.accent] });

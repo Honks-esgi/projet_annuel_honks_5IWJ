@@ -11,24 +11,23 @@ export class GamesService {
     private readonly repo: Repository<Game>,
   ) {}
 
-  async findAll(filter: GameFilterDto): Promise<Game[]> {
-    if (!filter.platform) {
-      return this.repo.find({ where: { active: true } });
-    }
-    return this.repo
+  findAll(filter: GameFilterDto): Promise<Game[]> {
+    const qb = this.repo
       .createQueryBuilder('g')
       .where('g.active = true')
-      .andWhere(":platform = ANY(string_to_array(g.platforms, ','))", {
-        platform: filter.platform,
-      })
-      .getMany();
+      .orderBy('g.name', 'ASC');
+    if (filter.platform) {
+      qb.andWhere(
+        "EXISTS (SELECT 1 FROM unnest(string_to_array(g.platforms, ',')) p WHERE lower(p) = lower(:platform))",
+        { platform: filter.platform },
+      );
+    }
+    return qb.getMany();
   }
 
   async findById(igdbId: number): Promise<Game> {
-    try {
-      return await this.repo.findOneOrFail({ where: { igdbId } });
-    } catch {
-      throw new NotFoundException(`Game ${igdbId} not found`);
-    }
+    const game = await this.repo.findOne({ where: { igdbId, active: true } });
+    if (!game) throw new NotFoundException(`Game ${igdbId} not found`);
+    return game;
   }
 }

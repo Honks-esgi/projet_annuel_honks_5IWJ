@@ -1,18 +1,20 @@
-import {
-  ConflictException,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
-import { createHash } from 'node:crypto';
-import { User } from 'src/users/user.entity';
-import { UsersService } from 'src/users/users.service';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { toUserDto } from '../users/dto/user.mapper';
+import { User } from '../users/user.entity';
+import { BCRYPT_ROUNDS, UsersService } from '../users/users.service';
+import { AuthResponseDto, TokensDto } from './dto/auth-response.dto';
 import { RegisterDto } from './dto/register.dto';
 
 type JwtPayload = { sub: string; username: string };
-export type SafeUser = Omit<User, 'password' | 'refreshTokenHash'>;
+
+export type AuthUser = Pick<User, 'id' | 'username' | 'role'>;
+
+// timing attack mitigation
+const DUMMY_HASH = bcrypt.hashSync('timing-attack-mitigation', BCRYPT_ROUNDS);
 
 @Injectable()
 export class AuthService {
@@ -22,29 +24,25 @@ export class AuthService {
     private readonly config: ConfigService,
   ) {}
 
-  async validateUser(username: string, pass: string): Promise<SafeUser | null> {
-    const user = await this.usersService.findByUsername(username);
-    if (!user) return null;
-    const valid = await bcrypt.compare(pass, user.password);
-    if (!valid) return null;
+  async validateUser(username: string, pass: string): Promise<User | null> {
+    const user = await this.usersService.findWithSecretsByUsername(username);
+    const valid = await bcrypt.compare(pass, user?.password ?? DUMMY_HASH);
+    if (!user || !valid || !user.isActive) return null;
     return user;
   }
 
-  async register(dto: RegisterDto) {
-    const existing = await this.usersService.findByUsername(dto.username);
-    if (existing) throw new ConflictException('Username already taken');
-    const { id } = await this.usersService.create(dto);
-    const user = await this.usersService.findById(id);
-    const tokens = await this.generateTokens(user);
-    return { user, ...tokens };
+  async register(dto: RegisterDto): Promise<AuthResponseDto> {
+    await this.usersService.assertAvailable(dto.email, dto.username);
+    const user = await this.usersService.create(dto);
+    return this.authenticate(user);
   }
 
-  async login(user: SafeUser) {
-    const tokens = await this.generateTokens(user);
-    return { user, ...tokens };
+  async login(user: User): Promise<AuthResponseDto> {
+    await this.usersService.markLogin(user.id);
+    return this.authenticate(user);
   }
 
-  async refresh(refreshToken: string) {
+  async refresh(refreshToken: string): Promise<TokensDto> {
     let payload: JwtPayload;
     try {
       payload = await this.jwtService.verifyAsync<JwtPayload>(refreshToken, {
@@ -53,8 +51,13 @@ export class AuthService {
     } catch {
       throw new UnauthorizedException('Invalid refresh token');
     }
-    const user = await this.usersService.findByUsername(payload.username);
-    if (!user || user.refreshTokenHash !== this.hashToken(refreshToken)) {
+    // username may change
+    const user = await this.usersService.findWithSecretsById(payload.sub);
+    if (
+      !user?.isActive ||
+      !user.refreshTokenHash ||
+      !this.sameHash(user.refreshTokenHash, this.hashToken(refreshToken))
+    ) {
       throw new UnauthorizedException('Invalid refresh token');
     }
     return this.generateTokens(user);
@@ -64,10 +67,19 @@ export class AuthService {
     await this.usersService.setRefreshTokenHash(userId, null);
   }
 
-  private async generateTokens(user: SafeUser) {
+  private async authenticate(user: User): Promise<AuthResponseDto> {
+    const tokens = await this.generateTokens(user);
+    return { user: toUserDto(user), ...tokens };
+  }
+
+  private async generateTokens(
+    user: Pick<User, 'id' | 'username'>,
+  ): Promise<TokensDto> {
     const payload: JwtPayload = { sub: user.id, username: user.username };
     const accessToken = this.jwtService.sign(payload);
+    // unique refresh token
     const refreshToken = this.jwtService.sign(payload, {
+      jwtid: randomUUID(),
       secret: this.config.getOrThrow<string>('JWT_REFRESH_SECRET'),
       expiresIn: this.config.getOrThrow<string>('JWT_REFRESH_EXPIRES_IN'),
     } as JwtSignOptions);
@@ -80,5 +92,11 @@ export class AuthService {
 
   private hashToken(token: string): string {
     return createHash('sha256').update(token).digest('hex');
+  }
+
+  private sameHash(a: string, b: string): boolean {
+    const bufA = Buffer.from(a, 'hex');
+    const bufB = Buffer.from(b, 'hex');
+    return bufA.length === bufB.length && timingSafeEqual(bufA, bufB);
   }
 }

@@ -44,7 +44,7 @@ export function FriendProfileSheet({ friend, visible, onClose }: Props) {
     } else {
       slideAnim.setValue(500);
     }
-  }, [visible]);
+  }, [visible, slideAnim]);
 
   const handleClose = () => {
     Animated.timing(slideAnim, {

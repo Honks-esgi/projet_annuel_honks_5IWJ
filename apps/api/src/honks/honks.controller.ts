@@ -4,7 +4,9 @@ import {
   Delete,
   Get,
   HttpCode,
+  HttpStatus,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
 } from '@nestjs/common';
@@ -19,7 +21,7 @@ export class HonksController {
   constructor(private readonly honksService: HonksService) {}
 
   @Post()
-  @HttpCode(201)
+  @HttpCode(HttpStatus.CREATED)
   create(
     @CurrentUserId() id: string,
     @Body() dto: CreateHonkDto,
@@ -37,20 +39,21 @@ export class HonksController {
     return this.honksService.listSent(id);
   }
 
+  // honk back no honk
   @Patch(':id/respond')
   respond(
     @CurrentUserId() userId: string,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RespondHonkDto,
   ): Promise<HonkDto> {
     return this.honksService.respond(userId, id, dto.action);
   }
 
   @Delete(':id')
-  @HttpCode(204)
+  @HttpCode(HttpStatus.NO_CONTENT)
   cancel(
     @CurrentUserId() userId: string,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ): Promise<void> {
     return this.honksService.cancel(id, userId);
   }

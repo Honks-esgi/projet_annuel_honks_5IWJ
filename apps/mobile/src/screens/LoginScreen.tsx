@@ -4,8 +4,6 @@ import { router } from 'expo-router';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AuthHeader } from '../components/molecules/AuthHeader';
 import { HButton } from '../components/atoms/HButton';
-import { HDivider } from '../components/atoms/HDivider';
-import { HOAuthButton } from '../components/atoms/HOAuthButton';
 import { HText } from '../components/atoms/HText';
 import { HTextInput } from '../components/atoms/HTextInput';
 import { colors, spacing } from '../design/tokens';
@@ -34,7 +32,7 @@ export function LoginScreen() {
       login(res.user, res.access_token, res.refresh_token);
       router.replace('/(app)' as any);
     } catch (e) {
-      setError('username', { message: (e as Error).message ?? 'Identifiants incorrects' });
+      setError('root', { message: e instanceof Error ? e.message : 'Connexion impossible' });
     }
   };
 
@@ -47,14 +45,13 @@ export function LoginScreen() {
       >
         <AuthHeader subtitle="Qui est dispo ce soir ?" />
 
-        {/* DEV — mock credentials: test@honks.app / honks123 */}
         <View style={styles.form}>
           <Controller
             control={control}
             name="username"
             render={({ field: { onChange, value } }) => (
               <HTextInput
-                label="USERNAME"
+                label="NOM D'UTILISATEUR"
                 placeholder="Ton pseudo"
                 autoCapitalize="none"
                 autoComplete="username"
@@ -81,11 +78,11 @@ export function LoginScreen() {
             )}
           />
 
-          <TouchableOpacity onPress={() => {}} style={styles.forgotLink}>
-            <HText variant="body" color={colors.accent}>
-              Mot de passe oublié ?
+          {errors.root && (
+            <HText variant="label" color={colors.error} accessibilityRole="alert">
+              {errors.root.message}
             </HText>
-          </TouchableOpacity>
+          )}
 
           <HButton
             variant="primary"
@@ -93,15 +90,6 @@ export function LoginScreen() {
             onPress={handleSubmit(onSubmit)}
             loading={isSubmitting}
           />
-        </View>
-
-        <View style={styles.divider}>
-          <HDivider label="OU CONTINUER AVEC" />
-        </View>
-
-        <View style={styles.oauthRow}>
-          <HOAuthButton provider="google"  onPress={() => {}} />
-          <HOAuthButton provider="discord" onPress={() => {}} />
         </View>
 
         <View style={styles.footer}>

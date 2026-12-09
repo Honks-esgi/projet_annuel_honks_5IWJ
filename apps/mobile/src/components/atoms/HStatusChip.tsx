@@ -1,17 +1,16 @@
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { colors } from '../../design/tokens';
+import type { UiUserStatus } from '../../lib/user-status';
 import { HText } from './HText';
 
-export type UserStatus = 'online' | 'away' | 'dnd' | 'offline';
 
-const STATUS_CONFIG: Record<UserStatus, { dot: string; activeText: string; activeBg: string; activeBorder: string; label: string }> = {
+const STATUS_CONFIG: Record<UiUserStatus, { dot: string; activeText: string; activeBg: string; activeBorder: string; label: string }> = {
   online:  { dot: colors.online,  activeText: colors.online,  activeBg: colors.onlineSubtle, activeBorder: colors.online,  label: 'EN LIGNE' },
   away:    { dot: colors.away,    activeText: colors.away,    activeBg: 'rgba(251,146,60,0.13)', activeBorder: colors.away,    label: 'ABSENT' },
-  dnd:     { dot: colors.danger,  activeText: colors.danger,  activeBg: colors.dangerSubtle, activeBorder: colors.danger,  label: 'NE PAS DÉRANGER' },
   offline: { dot: colors.textMuted, activeText: colors.textMuted, activeBg: colors.surface, activeBorder: colors.border, label: 'HORS LIGNE' },
 };
 
-type Props = { status: UserStatus; active: boolean; onPress: () => void };
+type Props = { status: UiUserStatus; active: boolean; onPress: () => void };
 
 export function HStatusChip({ status, active, onPress }: Props) {
   const cfg = STATUS_CONFIG[status];
@@ -25,6 +24,9 @@ export function HStatusChip({ status, active, onPress }: Props) {
       ]}
       onPress={onPress}
       activeOpacity={0.75}
+      accessibilityRole="radio"
+      accessibilityLabel={cfg.label.toLowerCase()}
+      accessibilityState={{ checked: active }}
     >
       <View style={[styles.dot, { backgroundColor: cfg.dot }]} />
       <HText

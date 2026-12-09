@@ -1,3 +1,4 @@
+import { PublicUserDto } from '../../users/dto/user.dto';
 import { FriendshipStatus } from '../friendship.entity';
 
 export class FriendshipDto {
@@ -6,6 +7,10 @@ export class FriendshipDto {
   receiverId: string;
   status: FriendshipStatus;
   createdAt: Date;
+}
+
+export class FriendRequestDto extends FriendshipDto {
+  requester: PublicUserDto;
 }
 
 export class FriendDto {

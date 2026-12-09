@@ -1,4 +1,7 @@
+import 'reflect-metadata';
+// preload esm before cjs
+import '@nestjs/common';
+import '@nestjs/core';
 import { jest } from '@jest/globals';
 
-// Make jest global available in ESM test modules
 Object.assign(globalThis, { jest });

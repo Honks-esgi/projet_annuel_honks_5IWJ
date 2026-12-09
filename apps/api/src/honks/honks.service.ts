@@ -4,28 +4,22 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { FriendsService } from '../friends/friends.service';
 import { GamesService } from '../games/games.service';
-import { Session } from '../sessions/session.entity';
 import { SessionsService } from '../sessions/sessions.service';
 import { CreateHonkDto } from './dto/create-honk.dto';
 import { HonkDto, HonkRecipientDto } from './dto/honk.dto';
 import { HonkRecipient, HonkResponse } from './honk-recipient.entity';
 import { Honk, HonkStatus } from './honk.entity';
 
-const TTL_MS = 24 * 60 * 60 * 1000;
+export const DEFAULT_TTL_MINUTES = 24 * 60;
 
 @Injectable()
 export class HonksService {
   constructor(
-    @InjectRepository(Honk)
-    private readonly honkRepo: Repository<Honk>,
-    @InjectRepository(HonkRecipient)
-    private readonly recipientRepo: Repository<HonkRecipient>,
-    @InjectRepository(Session)
-    private readonly sessionRepo: Repository<Session>,
+    @InjectDataSource() private readonly dataSource: DataSource,
     private readonly sessionsService: SessionsService,
     private readonly gamesService: GamesService,
     private readonly friendsService: FriendsService,
@@ -33,32 +27,32 @@ export class HonksService {
 
   async create(creatorId: string, dto: CreateHonkDto): Promise<HonkDto> {
     await this.gamesService.findById(dto.gameId);
-    const uniqueIds = [...new Set(dto.recipientIds)].filter(
+    const recipientIds = [...new Set(dto.recipientIds)].filter(
       (id) => id !== creatorId,
     );
-    if (!uniqueIds.length) throw new BadRequestException('No valid recipients');
-    for (const rid of uniqueIds) {
-      if (!(await this.friendsService.areFriends(creatorId, rid))) {
-        throw new ForbiddenException('Recipients must be friends');
-      }
+    if (!recipientIds.length) {
+      throw new BadRequestException('No valid recipients');
     }
-    const honk = await this.honkRepo.save({
-      creatorId,
-      gameId: dto.gameId,
-      message: dto.message ?? null,
-      status: HonkStatus.ACTIVE,
-      expiresAt: new Date(Date.now() + TTL_MS),
-    } as Honk);
-    for (const userId of uniqueIds) {
-      await this.recipientRepo.save({
-        honkId: honk.id,
-        userId,
-      } as HonkRecipient);
+    if (!(await this.friendsService.areAllFriends(creatorId, recipientIds))) {
+      throw new ForbiddenException('Recipients must be friends');
     }
-    const recipients = await this.recipientRepo.find({
-      where: { honkId: honk.id },
+    const ttl = dto.expiresInMinutes ?? DEFAULT_TTL_MINUTES;
+
+    return this.dataSource.transaction(async (em) => {
+      const honk = await em.getRepository(Honk).save(
+        em.getRepository(Honk).create({
+          creatorId,
+          gameId: dto.gameId,
+          message: dto.message?.trim() || null,
+          status: HonkStatus.ACTIVE,
+          expiresAt: new Date(Date.now() + ttl * 60_000),
+        }),
+      );
+      const recipients = await em
+        .getRepository(HonkRecipient)
+        .save(recipientIds.map((userId) => ({ honkId: honk.id, userId })));
+      return this.toDto(honk, recipients);
     });
-    return this.toDto(honk, recipients);
   }
 
   async respond(
@@ -66,88 +60,90 @@ export class HonksService {
     honkId: string,
     action: 'accept' | 'decline',
   ): Promise<HonkDto> {
-    const myRow = await this.recipientRepo
-      .findOneOrFail({ where: { honkId, userId } })
-      .catch(() => {
-        throw new ForbiddenException('Not a recipient of this honk');
+    return this.dataSource.transaction(async (em) => {
+      // serialize concurrent answers
+      const honk = await em.getRepository(Honk).findOne({
+        where: { id: honkId },
+        lock: { mode: 'pessimistic_write' },
       });
-    if (myRow.response !== HonkResponse.PENDING)
-      throw new BadRequestException('Already responded');
+      if (!honk) throw new NotFoundException(`Honk ${honkId} not found`);
 
-    const honk = await this.honkRepo
-      .findOneOrFail({ where: { id: honkId } })
-      .catch(() => {
-        throw new NotFoundException(`Honk ${honkId} not found`);
-      });
-    if (honk.status !== HonkStatus.ACTIVE || honk.expiresAt < new Date()) {
-      throw new BadRequestException('Honk is no longer active');
-    }
-
-    myRow.response =
-      action === 'accept' ? HonkResponse.ACCEPTED : HonkResponse.DECLINED;
-    myRow.respondedAt = new Date();
-    await this.recipientRepo.save(myRow);
-
-    if (action === 'accept') {
-      const accepted = await this.recipientRepo.find({
-        where: { honkId, response: HonkResponse.ACCEPTED },
-      });
-      if (accepted.length === 1) {
-        await this.sessionsService.createForHonk(
-          honkId,
-          honk.creatorId,
-          userId,
-        );
-      } else {
-        const sessions = await this.sessionRepo.find({
-          where: { honkId },
-        });
-        if (sessions.length > 0) {
-          await this.sessionsService.addParticipant(sessions[0].id, userId);
-        }
+      const recipients = em.getRepository(HonkRecipient);
+      const myRow = await recipients.findOne({ where: { honkId, userId } });
+      if (!myRow) throw new ForbiddenException('Not a recipient of this honk');
+      if (myRow.response !== HonkResponse.PENDING) {
+        throw new BadRequestException('Already responded');
       }
-    }
+      if (this.effectiveStatus(honk) !== HonkStatus.ACTIVE) {
+        throw new BadRequestException('Honk is no longer active');
+      }
 
-    const recipients = await this.recipientRepo.find({ where: { honkId } });
-    return this.toDto(honk, recipients);
+      myRow.response =
+        action === 'accept' ? HonkResponse.ACCEPTED : HonkResponse.DECLINED;
+      myRow.respondedAt = new Date();
+      await recipients.save(myRow);
+
+      if (action === 'accept') {
+        await this.sessionsService.joinForHonk(em, honk, userId);
+      }
+      return this.toDto(honk, await recipients.find({ where: { honkId } }));
+    });
   }
 
   async listReceived(userId: string): Promise<HonkDto[]> {
-    const rows = await this.recipientRepo.find({ where: { userId } });
-    return Promise.all(
-      rows.map(async (r) => {
-        const honk = await this.honkRepo.findOneOrFail({
-          where: { id: r.honkId },
-        });
-        const recipients = await this.recipientRepo.find({
-          where: { honkId: r.honkId },
-        });
-        return this.toDto(honk, recipients);
-      }),
-    );
+    const mine = await this.dataSource
+      .getRepository(HonkRecipient)
+      .find({ where: { userId } });
+    const honks = await this.dataSource.getRepository(Honk).find({
+      where: { id: In(mine.map((r) => r.honkId)) },
+      order: { createdAt: 'DESC' },
+    });
+    return this.withRecipients(honks);
   }
 
   async listSent(userId: string): Promise<HonkDto[]> {
-    const honks = await this.honkRepo.find({ where: { creatorId: userId } });
-    return Promise.all(
-      honks.map(async (h) => {
-        const recipients = await this.recipientRepo.find({
-          where: { honkId: h.id },
-        });
-        return this.toDto(h, recipients);
-      }),
-    );
+    const honks = await this.dataSource.getRepository(Honk).find({
+      where: { creatorId: userId },
+      order: { createdAt: 'DESC' },
+    });
+    return this.withRecipients(honks);
   }
 
   async cancel(honkId: string, userId: string): Promise<void> {
-    const honk = await this.honkRepo
-      .findOneOrFail({ where: { id: honkId } })
-      .catch(() => {
-        throw new NotFoundException(`Honk ${honkId} not found`);
+    await this.dataSource.transaction(async (em: EntityManager) => {
+      const repo = em.getRepository(Honk);
+      const honk = await repo.findOne({
+        where: { id: honkId },
+        lock: { mode: 'pessimistic_write' },
       });
-    if (honk.creatorId !== userId)
-      throw new ForbiddenException('Only creator can cancel');
-    await this.honkRepo.save({ ...honk, status: HonkStatus.CANCELLED });
+      if (!honk) throw new NotFoundException(`Honk ${honkId} not found`);
+      if (honk.creatorId !== userId) {
+        throw new ForbiddenException('Only creator can cancel');
+      }
+      if (honk.status === HonkStatus.CANCELLED) return;
+      await repo.update({ id: honkId }, { status: HonkStatus.CANCELLED });
+      await this.sessionsService.endForHonk(em, honkId);
+    });
+  }
+
+  private async withRecipients(honks: Honk[]): Promise<HonkDto[]> {
+    if (!honks.length) return [];
+    const all = await this.dataSource.getRepository(HonkRecipient).find({
+      where: { honkId: In(honks.map((h) => h.id)) },
+    });
+    return honks.map((h) =>
+      this.toDto(
+        h,
+        all.filter((r) => r.honkId === h.id),
+      ),
+    );
+  }
+
+  private effectiveStatus(honk: Honk): HonkStatus {
+    if (honk.status === HonkStatus.ACTIVE && honk.expiresAt <= new Date()) {
+      return HonkStatus.EXPIRED;
+    }
+    return honk.status;
   }
 
   private toDto(honk: Honk, recipients: HonkRecipient[]): HonkDto {
@@ -156,7 +152,7 @@ export class HonksService {
       creatorId: honk.creatorId,
       gameId: honk.gameId,
       message: honk.message,
-      status: honk.status,
+      status: this.effectiveStatus(honk),
       expiresAt: honk.expiresAt,
       createdAt: honk.createdAt,
       recipients: recipients.map((r): HonkRecipientDto => ({

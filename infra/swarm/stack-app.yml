@@ -1,18 +1,51 @@
-version: '3.8'
+x-api-env: &api-env
+  NODE_ENV: production
+  PORT: 3000
+  DB_HOST: postgres
+  DB_PORT: 5432
+  DB_USER: honks
+  DB_NAME: honks
+  DB_PASSWORD_FILE: /run/secrets/postgres_password
+  JWT_SECRET_FILE: /run/secrets/jwt_secret
+  JWT_REFRESH_SECRET_FILE: /run/secrets/jwt_refresh_secret
+  JWT_EXPIRES_IN: 15m
+  JWT_REFRESH_EXPIRES_IN: 7d
+  # reserved socketio adapter
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+  REDIS_PASSWORD_FILE: /run/secrets/redis_password
+
+x-api-secrets: &api-secrets
+  - postgres_password
+  - jwt_secret
+  - jwt_refresh_secret
+  - redis_password
 
 services:
+  migrate:
+    image: ${REGISTRY:?REGISTRY is required}/honks-api:${TAG:?TAG is required}
+    command: ['node', 'dist/database/migrate.js']
+    environment: *api-env
+    secrets: *api-secrets
+    networks:
+      - backend
+    deploy:
+      mode: replicated-job
+      restart_policy:
+        condition: on-failure
+        max_attempts: 3
+
   api:
-    image: ${REGISTRY}/honks-api:${TAG:-latest}
+    image: ${REGISTRY}/honks-api:${TAG}
     environment:
-      NODE_ENV: production
-      PORT: 3000
-      CORS_ORIGINS: https://${DOMAIN}
-      # visible via inspect
-      DATABASE_URL: postgresql://honks:${POSTGRES_PASSWORD}@postgres:5432/honks
-      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      <<: *api-env
+      CORS_ORIGINS: https://${DOMAIN:?DOMAIN is required}
+      TRUST_PROXY: '1'
+    secrets: *api-secrets
     networks:
       - proxy_public
       - backend
+    # healthcheck from image
     deploy:
       replicas: 2
       update_config:
@@ -36,20 +69,27 @@ services:
           memory: 128M
       labels:
         - traefik.enable=true
-        - traefik.http.routers.api.rule=Host(`api.${DOMAIN}`)
+        # metrics stays internal
+        - traefik.http.routers.api.rule=Host(`api.${DOMAIN}`) && (PathPrefix(`/api`) || Path(`/health`))
         - traefik.http.routers.api.entrypoints=websecure
         - traefik.http.routers.api.tls.certresolver=letsencrypt
         - traefik.http.routers.api.middlewares=secure-headers@swarm
         - traefik.http.services.api.loadbalancer.server.port=3000
+        # needs enabled service
+        - traefik.http.middlewares.secure-headers.headers.stsSeconds=31536000
+        - traefik.http.middlewares.secure-headers.headers.stsIncludeSubdomains=true
+        - traefik.http.middlewares.secure-headers.headers.contentTypeNosniff=true
+        - traefik.http.middlewares.secure-headers.headers.frameDeny=true
+        - traefik.http.middlewares.secure-headers.headers.referrerPolicy=strict-origin-when-cross-origin
 
   web:
-    image: ${REGISTRY}/honks-web:${TAG:-latest}
+    image: ${REGISTRY}/honks-web:${TAG}
     environment:
       NODE_ENV: production
     networks:
       - proxy_public
     deploy:
-      replicas: 3
+      replicas: 2
       update_config:
         parallelism: 1
         order: start-first
@@ -75,10 +115,10 @@ services:
         - traefik.http.routers.web.entrypoints=websecure
         - traefik.http.routers.web.tls.certresolver=letsencrypt
         - traefik.http.routers.web.middlewares=secure-headers@swarm
-        - traefik.http.services.web.loadbalancer.server.port=3000
+        - traefik.http.services.web.loadbalancer.server.port=3001
 
   postgres:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       POSTGRES_USER: honks
       POSTGRES_DB: honks
@@ -86,7 +126,7 @@ services:
     secrets:
       - postgres_password
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
     networks:
       - backend
     healthcheck:
@@ -110,7 +150,6 @@ services:
 
   redis:
     image: redis:7-alpine
-    # auth even internal
     command:
       - sh
       - -c
@@ -157,6 +196,10 @@ volumes:
 
 secrets:
   postgres_password:
+    external: true
+  jwt_secret:
+    external: true
+  jwt_refresh_secret:
     external: true
   redis_password:
     external: true

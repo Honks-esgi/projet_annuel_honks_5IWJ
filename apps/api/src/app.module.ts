@@ -1,17 +1,18 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { TypeOrmModule } from '@nestjs/typeorm';
-import { PrometheusModule } from '@willsoto/nestjs-prometheus';
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
-import { HttpMetricsInterceptor } from './http-metrics.interceptor';
-import { HealthModule } from './health/health.module';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './auth/auth.module';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
+import { databaseConnectionOptions } from './config/database.config';
+import { validateEnv } from './config/env.validation';
 import { FriendsModule } from './friends/friends.module';
 import { GamesModule } from './games/games.module';
+import { HealthModule } from './health/health.module';
 import { HonksModule } from './honks/honks.module';
+import { HttpMetricsInterceptor } from './http-metrics.interceptor';
+import { MetricsModule } from './metrics/metrics.module';
 import { SessionsModule } from './sessions/sessions.module';
 import { UsersModule } from './users/users.module';
 
@@ -20,13 +21,31 @@ import { UsersModule } from './users/users.module';
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: ['../../.env', '.env'],
+      validate: validateEnv,
     }),
-    PrometheusModule.register(),
+    ThrottlerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => [
+        {
+          name: 'auth',
+          ttl: config.getOrThrow<number>('THROTTLE_AUTH_TTL_MS'),
+          limit: config.getOrThrow<number>('THROTTLE_AUTH_LIMIT'),
+        },
+      ],
+    }),
+    MetricsModule,
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         type: 'postgres',
-        url: config.getOrThrow<string>('DATABASE_URL'),
+        ...databaseConnectionOptions({
+          DATABASE_URL: config.get('DATABASE_URL'),
+          DB_HOST: config.get('DB_HOST'),
+          DB_PORT: config.get('DB_PORT'),
+          DB_USER: config.get('DB_USER'),
+          DB_PASSWORD: config.get('DB_PASSWORD'),
+          DB_NAME: config.get('DB_NAME'),
+        }),
         autoLoadEntities: true,
         synchronize: false,
       }),
@@ -39,9 +58,7 @@ import { UsersModule } from './users/users.module';
     SessionsModule,
     HonksModule,
   ],
-  controllers: [AppController],
   providers: [
-    AppService,
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_INTERCEPTOR, useClass: HttpMetricsInterceptor },
   ],

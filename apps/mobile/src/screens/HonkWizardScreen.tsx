@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import {
-  ScrollView, StyleSheet, TextInput, TouchableOpacity, View,
+  ScrollView, StyleSheet, TextInput, View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { colors, spacing, typography } from '../design/tokens';
+import { colors, spacing } from '../design/tokens';
 import { HText } from '../components/atoms/HText';
 import { HButton } from '../components/atoms/HButton';
 import { HSearchInput } from '../components/atoms/HSearchInput';
@@ -16,7 +15,7 @@ import { HSegmentedControl } from '../components/atoms/HSegmentedControl';
 import { HRecipientTag } from '../components/atoms/HRecipientTag';
 import { HWizardHeader } from '../components/molecules/HWizardHeader';
 import { GameCard, GameItem } from '../components/molecules/GameCard';
-import { FriendRow, FriendListItem } from '../components/molecules/FriendRow';
+import { FriendRow } from '../components/molecules/FriendRow';
 import { HHonkRecapCard } from '../components/molecules/HHonkRecapCard';
 import { useAuthStore } from '../store/auth';
 import { getGames, getAllFriends } from '../data/helpers';
@@ -80,7 +79,8 @@ export function HonkWizardScreen() {
   const toggleFriend = (id: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   };

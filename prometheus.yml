@@ -3,13 +3,13 @@ global:
   evaluation_interval: 15s
 
 scrape_configs:
-  - job_name: 'prometheus'
+  - job_name: prometheus
     static_configs:
-      - targets: ['localhost:9090']
+      - targets:
+          - 'localhost:9090'
 
-  - job_name: 'api'
-    # main.ts: setGlobalPrefix('api') + URI versioning (defaultVersion '1') apply to
-    # the PrometheusController too, so the real route is /api/v1/metrics, not /metrics.
-    metrics_path: /api/v1/metrics
+  - job_name: api
+    metrics_path: /metrics
     static_configs:
-      - targets: ['api:3000']
+      - targets:
+          - 'api:3000'

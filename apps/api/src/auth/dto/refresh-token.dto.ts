@@ -1,8 +1,6 @@
-// import { ApiProperty } from '@nestjs/swagger';
-import { IsString } from 'class-validator';
+import { IsJWT } from 'class-validator';
 
 export class RefreshTokenDto {
-  // @ApiProperty({ example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...' })
-  @IsString()
+  @IsJWT()
   refreshToken!: string;
 }

@@ -6,22 +6,21 @@ import { IBMPlexMono_400Regular, IBMPlexMono_600SemiBold } from '@expo-google-fo
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { colors } from '../src/design/tokens';
+import { useAuthStore } from '../src/store/auth';
 
-SplashScreen.preventAutoHideAsync();
+void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const [loaded] = useFonts({ Syne_400Regular, Syne_700Bold, Syne_800ExtraBold, IBMPlexMono_400Regular, IBMPlexMono_600SemiBold });
+  const [fontsLoaded] = useFonts({ Syne_400Regular, Syne_700Bold, Syne_800ExtraBold, IBMPlexMono_400Regular, IBMPlexMono_600SemiBold });
+  // avoid login screen flash
+  const hydrated = useAuthStore((s) => s.hasHydrated);
+  const ready = fontsLoaded && hydrated;
 
   useEffect(() => {
-    if (loaded) SplashScreen.hideAsync();
-  }, [loaded]);
+    if (ready) void SplashScreen.hideAsync();
+  }, [ready]);
 
-  useEffect(() => {
-    const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000';
-    fetch(`${apiUrl}/?source=honks-mobile`).catch(() => {});
-  }, []);
-
-  if (!loaded) return null;
+  if (!ready) return null;
 
   return (
     <SafeAreaProvider>

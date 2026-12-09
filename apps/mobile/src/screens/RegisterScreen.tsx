@@ -8,7 +8,7 @@ import { HText } from '../components/atoms/HText';
 import { HTextInput } from '../components/atoms/HTextInput';
 import { colors, spacing } from '../design/tokens';
 import { RegisterFormData, registerSchema } from '../lib/validation';
-import { api } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 import { useAuthStore } from '../store/auth';
 import type { AuthUser } from '../store/auth';
 
@@ -38,7 +38,12 @@ export function RegisterScreen() {
       login(res.user, res.access_token, res.refresh_token);
       router.replace('/(app)' as any);
     } catch (e) {
-      setError('username', { message: (e as Error).message ?? 'Erreur lors de l\'inscription' });
+      const message = e instanceof Error ? e.message : 'Inscription impossible';
+      if (e instanceof ApiError && e.status === 409) {
+        setError(/email/i.test(message) ? 'email' : 'username', { message });
+      } else {
+        setError('root', { message });
+      }
     }
   };
 

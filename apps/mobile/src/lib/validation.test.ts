@@ -1,52 +1,53 @@
-import { loginSchema, registerSchema } from './validation';
+import { loginSchema, profileSchema, registerSchema } from './validation';
 
 describe('loginSchema', () => {
   it('rejects a username shorter than 3 characters', () => {
-    const result = loginSchema.safeParse({ username: 'ab', password: 'password123' });
+    const result = loginSchema.safeParse({ username: 'ab', password: 'x' });
     expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.issues[0].path).toContain('username');
-    }
   });
 
-  it('rejects a password shorter than 8 characters', () => {
-    const result = loginSchema.safeParse({ username: 'thomas_gg', password: '123' });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.issues[0].path).toContain('password');
-    }
-  });
-
-  it('accepts valid credentials', () => {
-    const result = loginSchema.safeParse({ username: 'thomas_gg', password: 'motdepasse123' });
-    expect(result.success).toBe(true);
+  it('does not apply the password policy at login', () => {
+    expect(loginSchema.safeParse({ username: 'alice', password: 'old' }).success).toBe(true);
   });
 });
 
-describe('registerSchema', () => {
+describe('registerSchema (CNIL policy, same rules as the API)', () => {
   const valid = {
-    firstName:       'Thomas',
-    lastName:        'Dupont',
-    username:        'thomas_gg',
-    email:           'test@test.com',
-    password:        'motdepasse123',
-    confirmPassword: 'motdepasse123',
+    firstName: 'Thomas',
+    lastName: 'Dupont',
+    username: 'thomas_gg',
+    email: 'test@test.com',
+    password: 'Str0ng-Password!',
+    confirmPassword: 'Str0ng-Password!',
   };
-
-  it('rejects a username shorter than 3 characters', () => {
-    const result = registerSchema.safeParse({ ...valid, username: 'ab' });
-    expect(result.success).toBe(false);
-  });
-
-  it('rejects mismatched passwords', () => {
-    const result = registerSchema.safeParse({ ...valid, confirmPassword: 'different' });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.issues[0].path).toContain('confirmPassword');
-    }
-  });
 
   it('accepts valid registration data', () => {
     expect(registerSchema.safeParse(valid).success).toBe(true);
+  });
+
+  it.each([
+    ['too short', 'Sh0rt-Pass!'],
+    ['without uppercase', 'str0ng-password!'],
+    ['without digit', 'Strong-Password!'],
+    ['without symbol', 'Str0ngPassword12'],
+  ])('rejects a password %s', (_label, password) => {
+    const result = registerSchema.safeParse({ ...valid, password, confirmPassword: password });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects mismatched passwords on confirmPassword', () => {
+    const result = registerSchema.safeParse({ ...valid, confirmPassword: 'Other-Passw0rd!' });
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.issues[0].path).toContain('confirmPassword');
+  });
+
+  it('rejects usernames the API would refuse', () => {
+    expect(registerSchema.safeParse({ ...valid, username: 'has space' }).success).toBe(false);
+  });
+});
+
+describe('profileSchema', () => {
+  it('requires first and last names', () => {
+    expect(profileSchema.safeParse({ firstName: '', lastName: 'D', username: 'abc' }).success).toBe(false);
   });
 });

@@ -1,13 +1,17 @@
-import { resolve } from 'path';
-import { DataSource } from 'typeorm';
+import { resolve } from 'node:path';
 import * as dotenv from 'dotenv';
+import { DataSource } from 'typeorm';
+import { databaseConnectionOptions } from '../config/database.config';
+import { loadFileSecrets } from '../config/file-secrets';
+
 dotenv.config({ path: resolve(__dirname, '../../../../.env') });
+loadFileSecrets();
 
 export const AppDataSource = new DataSource({
   type: 'postgres',
-  url: process.env.DATABASE_URL,
+  ...databaseConnectionOptions(process.env),
   entities: [__dirname + '/../**/*.entity{.ts,.js}'],
   migrations: [__dirname + '/migrations/*{.ts,.js}'],
   synchronize: false,
-  logging: false,
+  logging: ['error', 'migration'],
 });

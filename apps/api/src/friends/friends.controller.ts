@@ -4,13 +4,15 @@ import {
   Delete,
   Get,
   HttpCode,
+  HttpStatus,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
 } from '@nestjs/common';
 import { CurrentUserId } from '../common/decorators/current-user-id.decorator';
 import { CreateFriendRequestDto } from './dto/create-friend-request.dto';
-import { FriendDto, FriendshipDto } from './dto/friend.dto';
+import { FriendDto, FriendRequestDto, FriendshipDto } from './dto/friend.dto';
 import { RespondFriendRequestDto } from './dto/respond-friend-request.dto';
 import { FriendsService } from './friends.service';
 
@@ -19,7 +21,7 @@ export class FriendsController {
   constructor(private readonly friendsService: FriendsService) {}
 
   @Post('requests')
-  @HttpCode(201)
+  @HttpCode(HttpStatus.CREATED)
   sendRequest(
     @CurrentUserId() id: string,
     @Body() dto: CreateFriendRequestDto,
@@ -28,7 +30,7 @@ export class FriendsController {
   }
 
   @Get('requests/received')
-  listReceived(@CurrentUserId() id: string): Promise<FriendshipDto[]> {
+  listReceived(@CurrentUserId() id: string): Promise<FriendRequestDto[]> {
     return this.friendsService.listReceived(id);
   }
 
@@ -40,17 +42,17 @@ export class FriendsController {
   @Patch('requests/:id')
   respond(
     @CurrentUserId() currentUserId: string,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RespondFriendRequestDto,
   ): Promise<FriendshipDto> {
     return this.friendsService.respond(currentUserId, id, dto.action);
   }
 
   @Delete(':id')
-  @HttpCode(204)
+  @HttpCode(HttpStatus.NO_CONTENT)
   remove(
     @CurrentUserId() currentUserId: string,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ): Promise<void> {
     return this.friendsService.removeFriend(currentUserId, id);
   }

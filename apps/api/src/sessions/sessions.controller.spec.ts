@@ -1,20 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { UID1 } from '../test/fixtures';
 import { SessionsController } from './sessions.controller';
 import { SessionsService } from './sessions.service';
-import { SessionStatus } from './session.entity';
-
-const mockSession = () => ({
-  id: 's-1',
-  honkId: 'h-1',
-  creatorId: 'u-1',
-  status: SessionStatus.ACTIVE,
-  startedAt: new Date(),
-  participants: [],
-});
 
 describe('SessionsController', () => {
   let controller: SessionsController;
-  let service: { listActive: jest.Mock; leave: jest.Mock; disband: jest.Mock };
+  let service: Record<string, jest.Mock>;
 
   beforeEach(async () => {
     service = { listActive: jest.fn(), leave: jest.fn(), disband: jest.fn() };
@@ -25,18 +16,15 @@ describe('SessionsController', () => {
     controller = module.get(SessionsController);
   });
 
-  it('listActive returns array', async () => {
-    service.listActive.mockResolvedValue([mockSession()]);
-    expect(Array.isArray(await controller.listActive('u-1'))).toBe(true);
+  it('lists the sessions of the current user', async () => {
+    await controller.listActive(UID1);
+    expect(service.listActive).toHaveBeenCalledWith(UID1);
   });
 
-  it('leave returns undefined (204)', async () => {
-    service.leave.mockResolvedValue(undefined);
-    expect(await controller.leave('u-1', 's-1')).toBeUndefined();
-  });
-
-  it('disband returns undefined (204)', async () => {
-    service.disband.mockResolvedValue(undefined);
-    expect(await controller.disband('u-1', 's-1')).toBeUndefined();
+  it('leave and disband act as the current user', async () => {
+    await controller.leave(UID1, 'sid');
+    await controller.disband(UID1, 'sid');
+    expect(service.leave).toHaveBeenCalledWith('sid', UID1);
+    expect(service.disband).toHaveBeenCalledWith('sid', UID1);
   });
 });

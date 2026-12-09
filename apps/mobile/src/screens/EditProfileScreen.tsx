@@ -2,29 +2,22 @@ import { Controller, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { router } from 'expo-router';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { Ionicons } from '@expo/vector-icons';
 import { HButton } from '../components/atoms/HButton';
 import { HText } from '../components/atoms/HText';
 import { HTextInput } from '../components/atoms/HTextInput';
 import { HScreenHeader } from '../components/molecules/HScreenHeader';
 import { colors, spacing } from '../design/tokens';
-import { api } from '../lib/api';
-import { useAuthStore, AuthUser } from '../store/auth';
-
-const schema = z.object({
-  firstName: z.string().min(1),
-  lastName:  z.string().min(1),
-  username:  z.string().min(3),
-});
-type FormData = z.infer<typeof schema>;
+import { api, ApiError } from '../lib/api';
+import { ProfileFormData, profileSchema } from '../lib/validation';
+import { useAuthStore, type AuthUser } from '../store/auth';
 
 export function EditProfileScreen() {
   const user    = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
 
-  const { control, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<FormData>({
-    resolver: zodResolver(schema),
+  const { control, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<ProfileFormData>({
+    resolver: zodResolver(profileSchema),
     defaultValues: {
       firstName: user?.firstName ?? '',
       lastName:  user?.lastName ?? '',
@@ -32,14 +25,14 @@ export function EditProfileScreen() {
     },
   });
 
-  const onSubmit = async (data: FormData) => {
+  const onSubmit = async (data: ProfileFormData) => {
     try {
-      const updated = await api.patch<AuthUser>('/users/me', data);
-      setUser(updated);
+      setUser(await api.patch<AuthUser>('/users/me', data));
       router.back();
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : 'Erreur';
-      setError('root', { message: msg });
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'Erreur inconnue';
+      if (e instanceof ApiError && e.status === 409) setError('username', { message: 'Pseudo déjà utilisé' });
+      else setError('root', { message });
     }
   };
 
@@ -48,7 +41,12 @@ export function EditProfileScreen() {
       <HScreenHeader
         title="Modifier le profil"
         right={
-          <TouchableOpacity onPress={() => router.back()} hitSlop={8}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Fermer"
+          >
             <Ionicons name="close" size={22} color={colors.textPrimary} />
           </TouchableOpacity>
         }
@@ -58,14 +56,14 @@ export function EditProfileScreen() {
           control={control}
           name="firstName"
           render={({ field: { onChange, value } }) => (
-            <HTextInput label="Prénom" value={value} onChangeText={onChange} error={errors.firstName?.message} />
+            <HTextInput label="Prénom" value={value} onChangeText={onChange} autoComplete="given-name" error={errors.firstName?.message} />
           )}
         />
         <Controller
           control={control}
           name="lastName"
           render={({ field: { onChange, value } }) => (
-            <HTextInput label="Nom" value={value} onChangeText={onChange} error={errors.lastName?.message} />
+            <HTextInput label="Nom" value={value} onChangeText={onChange} autoComplete="family-name" error={errors.lastName?.message} />
           )}
         />
         <Controller
@@ -76,10 +74,12 @@ export function EditProfileScreen() {
           )}
         />
         {errors.root && (
-          <HText variant="label" color={colors.danger}>{errors.root.message}</HText>
+          <HText variant="label" color={colors.danger} accessibilityRole="alert">
+            {errors.root.message}
+          </HText>
         )}
         <View style={styles.actions}>
-          <HButton label="Enregistrer" onPress={handleSubmit(onSubmit)} loading={isSubmitting} />
+          <HButton variant="primary" label="Enregistrer" onPress={handleSubmit(onSubmit)} loading={isSubmitting} />
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
