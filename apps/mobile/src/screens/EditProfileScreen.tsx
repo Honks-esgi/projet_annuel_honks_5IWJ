@@ -27,7 +27,7 @@ export function EditProfileScreen() {
 
   const onSubmit = async (data: ProfileFormData) => {
     try {
-      setUser(await api.patch<AuthUser>('/users/me', data));
+      setUser(await api.patch<AuthUser & { createdAt: string }>('/users/me', data));
       router.back();
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Erreur inconnue';
