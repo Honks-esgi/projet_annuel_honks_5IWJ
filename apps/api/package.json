@@ -106,13 +106,20 @@
           "useESM": true,
           "tsconfig": {
             "module": "ESNext",
-            "moduleResolution": "bundler"
+            "moduleResolution": "bundler",
+            "rootDir": "./src",
+            "ignoreDeprecations": "6.0"
           }
         }
       ]
     },
+    "transformIgnorePatterns": [
+      "node_modules/(?!(@nestjs/throttler)/)"
+    ],
     "moduleNameMapper": {
-      "^(\\.{1,2}/.*)\\.js$": "$1"
+      "^@nestjs/throttler$": "<rootDir>/test/throttler.mock.ts",
+      "^(\\.{1,2}/.*)\\.js$": "$1",
+      "^src/(.*)$": "<rootDir>/$1"
     },
     "collectCoverageFrom": [
       "**/*.ts",
