@@ -105,8 +105,8 @@ export class SessionsService {
       where: { sessionId: In(sessions.map((s) => s.id)), leftAt: IsNull() },
       order: { joinedAt: 'ASC' },
     });
-    const honks = await this.dataSource.getRepository(Honk).findBy({
-      id: In(sessions.map((s) => s.honkId)),
+    const honks = await this.dataSource.getRepository(Honk).find({
+      where: { id: In(sessions.map((s) => s.honkId)) },
     });
     const honkMap = new Map(honks.map((h) => [h.id, h]));
     return sessions.map((s) =>

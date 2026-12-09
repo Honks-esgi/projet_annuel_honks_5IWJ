@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import { UID1, UID2, UID3 } from '../test/fixtures';
 import { mockDataSource, mockRepo, MockRepo } from '../test/mock-data-source';
+import { Honk } from '../honks/honk.entity';
 import {
   ParticipantRole,
   SessionParticipant,
@@ -44,15 +45,18 @@ describe('SessionsService', () => {
   let service: SessionsService;
   let sessions: MockRepo;
   let participants: MockRepo;
+  let honks: MockRepo;
   let ds: ReturnType<typeof mockDataSource>;
 
   beforeEach(async () => {
     sessions = mockRepo();
     participants = mockRepo();
+    honks = mockRepo();
     ds = mockDataSource(
       new Map<unknown, MockRepo>([
         [Session, sessions],
         [SessionParticipant, participants],
+        [Honk, honks],
       ]),
     );
     const module: TestingModule = await Test.createTestingModule({
