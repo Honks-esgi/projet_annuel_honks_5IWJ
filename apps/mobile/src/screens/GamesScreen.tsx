@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -8,19 +8,42 @@ import { HBadge } from '../components/atoms/HBadge';
 import { HSearchInput } from '../components/atoms/HSearchInput';
 import { HSectionHeader } from '../components/atoms/HSectionHeader';
 import { HScreenHeader } from '../components/molecules/HScreenHeader';
-import { GameCard } from '../components/molecules/GameCard';
+import { GameCard, type GameItem } from '../components/molecules/GameCard';
 import { BottomNavBar } from '../components/molecules/BottomNavBar';
-import mockData from '../data/mock.json';
-import { getGames } from '../data/helpers';
+import { api } from '../lib/api';
+import type { ApiGameDto } from '../lib/api-types';
 
-const FILTERS: string[] = mockData.platformFilters;
-const ALL_GAMES = getGames();
+const FILTERS = ['TOUS', 'PC', 'PS5', 'XBOX', 'MOBILE'];
 
 export function GamesScreen() {
+  const [games, setGames]           = useState<GameItem[]>([]);
   const [activeFilter, setActiveFilter] = useState(0);
   const [query, setQuery]               = useState('');
 
-  const filtered  = ALL_GAMES.filter((g) =>
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const data = await api.get<ApiGameDto[]>('/games');
+        if (cancelled) return;
+        setGames(
+          data.map((g) => ({
+            id: String(g.igdbId),
+            name: g.name,
+            coverUrl: g.coverUrl,
+            isFavorite: false,
+            platforms: g.platforms,
+          })),
+        );
+      } catch {
+        // keep empty
+      }
+    }
+    void load();
+    return () => { cancelled = true; };
+  }, []);
+
+  const filtered  = games.filter((g) =>
     !query || g.name.toLowerCase().includes(query.toLowerCase()),
   );
   const favorites = filtered.filter((g) => g.isFavorite);
@@ -30,9 +53,7 @@ export function GamesScreen() {
     <SafeAreaView style={styles.root} edges={['top']}>
       <HScreenHeader
         title="Jeux"
-        right={
-          <HBadge variant="pill" label={`${ALL_GAMES.length} JEUX`} />
-        }
+        right={<HBadge variant="pill" label={`${games.length} JEUX`} />}
       />
 
       <ScrollView
@@ -42,7 +63,6 @@ export function GamesScreen() {
       >
         <HSearchInput placeholder="Rechercher un jeu .." value={query} onChangeText={setQuery} />
 
-        {/* Platform filters */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -65,18 +85,20 @@ export function GamesScreen() {
           ))}
         </ScrollView>
 
-        <View style={styles.section}>
-          <HSectionHeader title="MES FAVORIS" />
-          <View style={styles.grid}>
-            {favorites.map((g) => (
-              <GameCard
-                key={g.id}
-                game={g}
-                onPress={() => router.push({ pathname: '/(app)/honk-wizard', params: { gameId: g.id } })}
-              />
-            ))}
+        {favorites.length > 0 && (
+          <View style={styles.section}>
+            <HSectionHeader title="MES FAVORIS" />
+            <View style={styles.grid}>
+              {favorites.map((g) => (
+                <GameCard
+                  key={g.id}
+                  game={g}
+                  onPress={() => router.push({ pathname: '/(app)/honk-wizard', params: { gameId: g.id } })}
+                />
+              ))}
+            </View>
           </View>
-        </View>
+        )}
 
         <View style={styles.section}>
           <HSectionHeader title="CATALOGUE" />

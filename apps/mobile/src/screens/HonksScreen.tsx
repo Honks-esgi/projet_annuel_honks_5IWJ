@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -9,37 +9,92 @@ import { HSegmentedControl } from '../components/atoms/HSegmentedControl';
 import { HonkCard } from '../components/molecules/HonkCard';
 import { BottomNavBar } from '../components/molecules/BottomNavBar';
 import { useAuthStore } from '../store/auth';
-import { getAllReceivedHonks } from '../data/helpers';
+import { api } from '../lib/api';
 import type { AllReceivedHonk } from '../data/helpers';
+import type { ApiGameDto, ApiFriendDto, ApiHonkDto } from '../lib/api-types';
 
 const TABS = ['EN ATTENTE', 'ACCEPTÉS', 'REFUSÉS'];
 
 export function HonksScreen() {
-  const currentUserId = useAuthStore((s) => s.user?.id ?? '');
+  const user = useAuthStore((s) => s.user);
   const [tabIdx, setTabIdx] = useState(0);
+  const [allHonks, setAllHonks] = useState<AllReceivedHonk[]>([]);
 
-  // Local response overrides — simulates API mutation
-  const [responses, setResponses] = useState<Record<string, 'ACCEPTED' | 'DECLINED'>>({});
+  useEffect(() => {
+    let cancelled = false;
 
-  const allHonks: AllReceivedHonk[] = getAllReceivedHonks(currentUserId).map((h) => ({
-    ...h,
-    response: (responses[h.id] ?? h.response) as AllReceivedHonk['response'],
-  }));
+    async function load() {
+      try {
+        const [friends, honks, games] = await Promise.all([
+          api.get<ApiFriendDto[]>('/friends'),
+          api.get<ApiHonkDto[]>('/honks/received'),
+          api.get<ApiGameDto[]>('/games'),
+        ]);
+        if (cancelled) return;
+
+        const gameMap  = new Map(games.map((g) => [g.igdbId, g]));
+        const friendMap = new Map(friends.map((f) => [f.userId, f]));
+
+        const mapped: AllReceivedHonk[] = honks.flatMap((honk) => {
+          const myRecipient = honk.recipients.find((r) => r.userId === user?.id);
+          if (!myRecipient) return [];
+          const creator = friendMap.get(honk.creatorId);
+          const game = gameMap.get(honk.gameId);
+          const createdMs = new Date(honk.createdAt).getTime();
+          const expiresMs = new Date(honk.expiresAt).getTime();
+          const agoMin = Math.max(0, Math.round((Date.now() - createdMs) / 60000));
+          const sentAt = agoMin < 60 ? `${agoMin} min` : `${Math.round(agoMin / 60)}h`;
+          const expiresInMin = Math.max(0, Math.round((expiresMs - Date.now()) / 60000));
+          return [{
+            id: honk.id,
+            from: {
+              id: honk.creatorId,
+              name: creator
+                ? `${creator.firstName} ${creator.lastName}`
+                : 'Utilisateur inconnu',
+              avatarUrl: creator?.avatarUrl ?? null,
+            },
+            game: game?.name ?? '?',
+            sentAt,
+            expiresInMin,
+            response: myRecipient.response as AllReceivedHonk['response'],
+          }];
+        });
+
+        setAllHonks(mapped);
+      } catch {
+        // keep empty
+      }
+    }
+
+    void load();
+    return () => { cancelled = true; };
+  }, [user?.id]);
+
+  const respond = async (honkId: string, action: 'accept' | 'decline') => {
+    try {
+      await api.patch(`/honks/${honkId}/respond`, { action });
+      setAllHonks((prev) =>
+        prev.map((h) =>
+          h.id === honkId
+            ? { ...h, response: action === 'accept' ? 'ACCEPTED' : 'DECLINED' }
+            : h,
+        ),
+      );
+    } catch {
+      // silent
+    }
+  };
 
   const pending  = allHonks.filter((h) => h.response === 'PENDING');
   const accepted = allHonks.filter((h) => h.response === 'ACCEPTED');
   const declined = allHonks.filter((h) => h.response === 'DECLINED');
   const lists    = [pending, accepted, declined];
 
-  const respond = (honkId: string, response: 'ACCEPTED' | 'DECLINED') => {
-    setResponses((prev) => ({ ...prev, [honkId]: response }));
-  };
-
   const EMPTY_LABELS = ['en attente', 'accepté', 'refusé'];
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
-      {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.menuBtn} activeOpacity={0.7}>
           <Ionicons name="menu" size={22} color={colors.textLabel} />
@@ -59,12 +114,10 @@ export function HonksScreen() {
 
       <View style={styles.headerDivider} />
 
-      {/* Filter tabs */}
       <View style={styles.tabsWrap}>
         <HSegmentedControl tabs={TABS} activeIndex={tabIdx} onSelect={setTabIdx} />
       </View>
 
-      {/* List */}
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
@@ -82,8 +135,8 @@ export function HonksScreen() {
             <HonkCard
               key={honk.id}
               honk={honk}
-              onAccept={()  => respond(honk.id, 'ACCEPTED')}
-              onDecline={() => respond(honk.id, 'DECLINED')}
+              onAccept={() => void respond(honk.id, 'accept')}
+              onDecline={() => void respond(honk.id, 'decline')}
             />
           ))
         )}
@@ -125,10 +178,10 @@ const styles = StyleSheet.create({
     paddingVertical:   4,
   },
   honkBtnText: {
-    fontFamily:    'IBMPlexMono_400Regular',
-    fontSize:      16,
-    lineHeight:    24,
-    color:         colors.textOnAccent,
+    fontFamily: 'IBMPlexMono_400Regular',
+    fontSize:   16,
+    lineHeight: 24,
+    color:      colors.textOnAccent,
   },
   headerDivider: {
     height:          1,
@@ -147,9 +200,9 @@ const styles = StyleSheet.create({
     gap:               spacing.xl,
   },
   emptyWrap: {
-    alignItems:  'center',
-    paddingTop:  60,
-    gap:         spacing.md,
+    alignItems: 'center',
+    paddingTop: 60,
+    gap:        spacing.md,
   },
   emptyText: { textAlign: 'center', letterSpacing: 0.24, textTransform: 'uppercase' },
 });
