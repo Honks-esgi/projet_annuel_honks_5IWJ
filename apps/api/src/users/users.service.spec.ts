@@ -1,6 +1,11 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import * as bcrypt from 'bcrypt';
 import { makeUser, UID1 } from '../test/fixtures';
 import { mockRepo, MockRepo } from '../test/mock-data-source';
 import { User } from './user.entity';
@@ -84,6 +89,43 @@ describe('UsersService', () => {
         expect.objectContaining({ firstName: 'Alicia' }),
       );
       expect(res.firstName).toBe('Alicia');
+    });
+  });
+
+  describe('changePassword', () => {
+    it('throws NotFound when user does not exist', async () => {
+      qb.getOne.mockResolvedValue(null);
+      await expect(
+        service.changePassword(UID1, 'old', 'NewPass1!'),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('throws BadRequest when current password is wrong', async () => {
+      const hash = await bcrypt.hash('correct', 1);
+      qb.getOne.mockResolvedValue(makeUser({ password: hash }));
+      await expect(
+        service.changePassword(UID1, 'wrong', 'NewPass1!'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('updates password hash and nullifies refreshTokenHash', async () => {
+      const hash = await bcrypt.hash('OldPass1!', 1);
+      qb.getOne.mockResolvedValue(makeUser({ password: hash }));
+      await service.changePassword(UID1, 'OldPass1!', 'NewPass2@');
+      const [where, fields] = repo.update.mock.calls[0] as [
+        unknown,
+        { password: string; refreshTokenHash: null },
+      ];
+      expect(where).toEqual({ id: UID1 });
+      expect(fields.refreshTokenHash).toBeNull();
+      expect(fields.password).toMatch(/^\$2[aby]\$/);
+    });
+  });
+
+  describe('deleteAccount', () => {
+    it('calls repo.delete with the user id', async () => {
+      await service.deleteAccount(UID1);
+      expect(repo.delete).toHaveBeenCalledWith({ id: UID1 });
     });
   });
 
