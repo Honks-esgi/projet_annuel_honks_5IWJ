@@ -1,0 +1,60 @@
+export type ApiGameDto = {
+  igdbId: number;
+  name: string;
+  coverUrl: string | null;
+  platforms: string[];
+};
+
+export type ApiFriendDto = {
+  friendshipId: string;
+  userId: string;
+  username: string;
+  firstName: string;
+  lastName: string;
+  avatarUrl: string | null;
+  status: string;
+};
+
+export type ApiHonkDto = {
+  id: string;
+  creatorId: string;
+  gameId: number;
+  message: string | null;
+  status: string;
+  expiresAt: string;
+  createdAt: string;
+  recipients: { id: string; userId: string; response: string }[];
+};
+
+export type ApiSessionDto = {
+  id: string;
+  honkId: string;
+  gameId: number;
+  creatorId: string;
+  status: string;
+  startedAt: string | null;
+  participants: { userId: string; role: string }[];
+};
+
+export type ApiFriendRequestDto = {
+  id: string;
+  requesterId: string;
+  status: string;
+  requester: {
+    id: string;
+    username: string;
+    firstName: string;
+    lastName: string;
+    avatarUrl: string | null;
+    status: string;
+  };
+};
+
+export type ApiPublicUserDto = {
+  id: string;
+  username: string;
+  firstName: string;
+  lastName: string;
+  avatarUrl: string | null;
+  status: string;
+};

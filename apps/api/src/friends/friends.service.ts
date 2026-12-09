@@ -86,6 +86,7 @@ export class FriendsService {
               firstName: user.firstName,
               lastName: user.lastName,
               avatarUrl: user.avatarUrl,
+              status: user.status,
             },
           ]
         : [];
