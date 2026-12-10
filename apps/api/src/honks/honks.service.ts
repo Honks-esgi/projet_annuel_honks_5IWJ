@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In } from 'typeorm';
+import { EventsGateway } from '../events/events.gateway';
 import { FriendsService } from '../friends/friends.service';
 import { GamesService } from '../games/games.service';
 import { SessionsService } from '../sessions/sessions.service';
@@ -23,6 +24,7 @@ export class HonksService {
     private readonly sessionsService: SessionsService,
     private readonly gamesService: GamesService,
     private readonly friendsService: FriendsService,
+    private readonly events: EventsGateway,
   ) {}
 
   async create(creatorId: string, dto: CreateHonkDto): Promise<HonkDto> {
@@ -51,7 +53,9 @@ export class HonksService {
       const recipients = await em
         .getRepository(HonkRecipient)
         .save(recipientIds.map((userId) => ({ honkId: honk.id, userId })));
-      return this.toDto(honk, recipients);
+      const created = this.toDto(honk, recipients);
+      this.events.emitToMany(recipientIds, 'honk:received', created);
+      return created;
     });
   }
 
@@ -86,7 +90,12 @@ export class HonksService {
       if (action === 'accept') {
         await this.sessionsService.joinForHonk(em, honk, userId);
       }
-      return this.toDto(honk, await recipients.find({ where: { honkId } }));
+      const dto = this.toDto(
+        honk,
+        await recipients.find({ where: { honkId } }),
+      );
+      this.events.emit(honk.creatorId, 'honk:responded', dto);
+      return dto;
     });
   }
 

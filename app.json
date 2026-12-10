@@ -1,0 +1,8 @@
+{
+  "android": {
+    "package": "com.anonymous.honks"
+  },
+  "ios": {
+    "bundleIdentifier": "com.anonymous.honks"
+  }
+}
