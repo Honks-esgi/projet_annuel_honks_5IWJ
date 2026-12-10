@@ -75,14 +75,10 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
 
-      - name: Short sha
-        id: sha
-        run: echo "short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
-
       - name: Trivy — fail on fixable CRITICAL vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ env.REGISTRY_NAMESPACE }}/honks-${{ matrix.app }}:sha-${{ steps.sha.outputs.short }}
+          image-ref: ${{ env.REGISTRY_NAMESPACE }}/honks-${{ matrix.app }}:${{ steps.meta.outputs.version }}
           format: sarif
           output: trivy-${{ matrix.app }}.sarif
           severity: CRITICAL,HIGH
@@ -101,7 +97,7 @@ jobs:
       - name: Trivy — gate
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ env.REGISTRY_NAMESPACE }}/honks-${{ matrix.app }}:sha-${{ steps.sha.outputs.short }}
+          image-ref: ${{ env.REGISTRY_NAMESPACE }}/honks-${{ matrix.app }}:${{ steps.meta.outputs.version }}
           format: table
           severity: CRITICAL
           ignore-unfixed: true
@@ -115,14 +111,10 @@ jobs:
     if: (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'releases' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.conclusion == 'success') || github.event_name == 'workflow_dispatch'
     environment: dev
     steps:
-      - name: Short sha
-        id: sha
-        run: echo "short=$(echo '${{ github.event.workflow_run.head_sha || github.sha }}' | cut -c1-7)" >> "$GITHUB_OUTPUT"
-
       - name: Deploy via SSH
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         env:
-          TAG: sha-${{ steps.sha.outputs.short }}
+          TAG: ${{ github.event.workflow_run.head_branch || 'releases' }}
           REGISTRY_NAMESPACE: ${{ env.REGISTRY_NAMESPACE }}
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
