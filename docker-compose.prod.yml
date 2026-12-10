@@ -1,0 +1,13 @@
+# Override for production: use pre-built images from DockerHub instead of local build
+services:
+  api:
+    image: ${REGISTRY_NAMESPACE:-jsankare}/honks-api:${TAG:-develop}
+    build:
+      target: runner
+    environment:
+      NODE_ENV: production
+    volumes: []
+
+  web:
+    image: ${REGISTRY_NAMESPACE:-jsankare}/honks-web:${TAG:-develop}
+    volumes: []
