@@ -14,6 +14,10 @@ export type AuthUser = {
   avatarUrl?: string | null;
   status?: ApiUserStatus;
   role?: 'ADMIN' | 'USER';
+  notifHonks?: boolean;
+  notifSessions?: boolean;
+  notifFriendRequests?: boolean;
+  notifInvitations?: boolean;
 };
 
 type AuthState = {

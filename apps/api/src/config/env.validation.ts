@@ -25,6 +25,10 @@ export class EnvironmentVariables {
   @IsString()
   CORS_ORIGINS?: string;
 
+  @IsOptional()
+  @IsString()
+  API_BASE_URL?: string;
+
   @ValidateIf((env: EnvironmentVariables) => !env.DB_HOST)
   @IsString()
   DATABASE_URL?: string;
