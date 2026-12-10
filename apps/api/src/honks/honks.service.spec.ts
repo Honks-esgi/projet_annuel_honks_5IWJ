@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getDataSourceToken } from '@nestjs/typeorm';
+import { EventsGateway } from '../events/events.gateway';
 import { FriendsService } from '../friends/friends.service';
 import { GamesService } from '../games/games.service';
 import { SessionsService } from '../sessions/sessions.service';
@@ -73,6 +74,10 @@ describe('HonksService', () => {
         { provide: SessionsService, useValue: sessions },
         { provide: GamesService, useValue: games },
         { provide: FriendsService, useValue: friends },
+        {
+          provide: EventsGateway,
+          useValue: { emit: jest.fn(), emitToMany: jest.fn() },
+        },
       ],
     }).compile();
     service = module.get(HonksService);

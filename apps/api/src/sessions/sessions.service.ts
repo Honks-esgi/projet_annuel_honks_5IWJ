@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull } from 'typeorm';
+import { EventsGateway } from '../events/events.gateway';
 import { SessionDto, SessionParticipantDto } from './dto/session.dto';
 import {
   ParticipantRole,
@@ -16,7 +17,10 @@ import { Honk } from '../honks/honk.entity';
 
 @Injectable()
 export class SessionsService {
-  constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly events: EventsGateway,
+  ) {}
 
   // runs inside honk transaction
   async joinForHonk(
@@ -51,6 +55,15 @@ export class SessionsService {
       userId,
       ParticipantRole.MEMBER,
     );
+    // notify all current participants (including joiner)
+    const present = await em.getRepository(SessionParticipant).find({
+      where: { sessionId: session.id, leftAt: IsNull() },
+    });
+    this.events.emitToMany(
+      present.map((p) => p.userId),
+      'session:updated',
+      { sessionId: session.id, joinedUserId: userId },
+    );
   }
 
   async endForHonk(em: EntityManager, honkId: string): Promise<void> {
@@ -61,30 +74,50 @@ export class SessionsService {
   }
 
   async leave(sessionId: string, userId: string): Promise<void> {
+    let participantIds: string[] = [];
+    let ended = false;
     await this.dataSource.transaction(async (em) => {
       const session = await this.findActiveForUpdate(em, sessionId);
+      const present = await em.getRepository(SessionParticipant).find({
+        where: { sessionId, leftAt: IsNull() },
+      });
+      participantIds = present.map((p) => p.userId);
       if (session.creatorId === userId) {
         await this.end(em, session);
+        ended = true;
         return;
       }
       const participants = em.getRepository(SessionParticipant);
-      const mine = await participants.findOne({
-        where: { sessionId, userId, leftAt: IsNull() },
-      });
+      const mine = present.find((p) => p.userId === userId);
       if (!mine) throw new ForbiddenException('Not a participant');
       mine.leftAt = new Date();
       await participants.save(mine);
     });
+    if (ended) {
+      this.events.emitToMany(participantIds, 'session:ended', { sessionId });
+    } else {
+      this.events.emitToMany(participantIds, 'session:updated', {
+        sessionId,
+        leftUserId: userId,
+      });
+    }
   }
 
   async disband(sessionId: string, userId: string): Promise<void> {
+    let participantIds: string[] = [];
     await this.dataSource.transaction(async (em) => {
       const session = await this.findActiveForUpdate(em, sessionId);
       if (session.creatorId !== userId) {
         throw new ForbiddenException('Only host can disband');
       }
+      participantIds = (
+        await em.getRepository(SessionParticipant).find({
+          where: { sessionId, leftAt: IsNull() },
+        })
+      ).map((p) => p.userId);
       await this.end(em, session);
     });
+    this.events.emitToMany(participantIds, 'session:ended', { sessionId });
   }
 
   async listActive(userId: string): Promise<SessionDto[]> {

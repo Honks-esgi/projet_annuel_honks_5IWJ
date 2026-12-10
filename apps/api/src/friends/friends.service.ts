@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
+import { EventsGateway } from '../events/events.gateway';
 import { toPublicUserDto } from '../users/dto/user.mapper';
 import { UsersService } from '../users/users.service';
 import { FriendDto, FriendRequestDto, FriendshipDto } from './dto/friend.dto';
@@ -18,6 +19,7 @@ export class FriendsService {
     @InjectRepository(Friendship)
     private readonly repo: Repository<Friendship>,
     private readonly usersService: UsersService,
+    private readonly events: EventsGateway,
   ) {}
 
   async sendRequest(
@@ -41,7 +43,9 @@ export class FriendsService {
       receiverId: targetUserId,
       status: FriendshipStatus.PENDING,
     } as Friendship);
-    return this.toFriendshipDto(saved);
+    const dto = this.toFriendshipDto(saved);
+    this.events.emit(targetUserId, 'friend_request:received', dto);
+    return dto;
   }
 
   async listReceived(currentUserId: string): Promise<FriendRequestDto[]> {
@@ -107,7 +111,11 @@ export class FriendsService {
       action === 'accept'
         ? FriendshipStatus.ACCEPTED
         : FriendshipStatus.DECLINED;
-    return this.toFriendshipDto(await this.repo.save(f));
+    const dto = this.toFriendshipDto(await this.repo.save(f));
+    if (action === 'accept') {
+      this.events.emit(f.requesterId, 'friend_request:accepted', dto);
+    }
+    return dto;
   }
 
   async removeFriend(currentUserId: string, id: string): Promise<void> {
