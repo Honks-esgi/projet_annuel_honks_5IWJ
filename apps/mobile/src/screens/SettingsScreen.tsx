@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Constants from 'expo-constants';
 import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,7 +8,6 @@ import { colors, spacing } from '../design/tokens';
 import { api } from '../lib/api';
 import { toApiStatus, toUiStatus, UI_STATUSES, type UiUserStatus } from '../lib/user-status';
 import { HText } from '../components/atoms/HText';
-import { HBadge } from '../components/atoms/HBadge';
 import { HToggle } from '../components/atoms/HToggle';
 import { HStatusChip } from '../components/atoms/HStatusChip';
 import { HScreenHeader } from '../components/molecules/HScreenHeader';
@@ -81,7 +81,7 @@ export function SettingsScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* User card */}
-        <TouchableOpacity style={styles.userCard}>
+        <TouchableOpacity style={styles.userCard} onPress={() => router.push('/(app)/edit-profile' as any)}>
           <View style={styles.avatarWrap}>
             <View style={styles.avatar} />
             <View style={styles.statusDot}>
@@ -152,15 +152,7 @@ export function SettingsScreen() {
             <HSettingsRow label="Changer le mot de passe" chevron onPress={() => router.push('/(app)/change-password' as any)} />
             <HSettingsRow
               label="Comptes liés"
-              right={
-                <HBadge
-                  variant="pill"
-                  label="GOOGLE"
-                  bg={colors.onlineSubtle}
-                  color={colors.online}
-                  border={colors.online}
-                />
-              }
+              right={<HText variant="label" color={colors.textMuted}>Aucun</HText>}
             />
           </HSettingsCard>
         </View>
@@ -175,7 +167,7 @@ export function SettingsScreen() {
             />
             <HSettingsRow
               label="Version"
-              right={<HText variant="label" color={colors.textMuted}>1.0.0</HText>}
+              right={<HText variant="label" color={colors.textMuted}>{Constants.expoConfig?.version ?? '—'}</HText>}
             />
           </HSettingsCard>
         </View>
