@@ -5,6 +5,10 @@ on:
   push:
     tags:
       - 'mobile-v*'
+    branches:
+      - develop
+    paths:
+      - 'apps/mobile/**'
 
 permissions:
   contents: read
