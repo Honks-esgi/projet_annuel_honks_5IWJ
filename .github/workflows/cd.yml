@@ -140,5 +140,4 @@ jobs:
               docker compose -f docker-compose.yml -f docker-compose.prod.yml pull api web
             TAG=$TAG REGISTRY_NAMESPACE=$REGISTRY_NAMESPACE \
               docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d api web
-            docker compose exec -T api node -e \
-              "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1))"
+            timeout 60 sh -c 'until curl -sf http://localhost:3000/health; do sleep 3; done'
