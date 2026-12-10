@@ -6,6 +6,7 @@ services:
       target: runner
     environment:
       NODE_ENV: production
+    command: ["sh", "-c", "node dist/database/migrate.js && node dist/main.js"]
     volumes: []
 
   web:
