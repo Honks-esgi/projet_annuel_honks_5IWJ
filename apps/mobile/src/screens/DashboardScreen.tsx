@@ -9,32 +9,33 @@ import { TopAppBar } from '../components/molecules/TopAppBar';
 import { HonkBanner } from '../components/molecules/HonkBanner';
 import { HonkCard } from '../components/molecules/HonkCard';
 import { SessionCard, SessionData } from '../components/molecules/SessionCard';
-import { FriendAvatar } from '../components/molecules/FriendAvatar';
+import { FriendAvatar, type FriendItem } from '../components/molecules/FriendAvatar';
 import { BottomNavBar } from '../components/molecules/BottomNavBar';
 import { HSectionHeader } from '../components/atoms/HSectionHeader';
+import { HText } from '../components/atoms/HText';
 import { api } from '../lib/api';
-import type { AllReceivedHonk, OnlineFriendAvatar } from '../data/helpers';
+import { toReceivedHonks, type ReceivedHonk } from '../lib/honks';
+import { toUiStatus, type ApiUserStatus } from '../lib/user-status';
 import type { ApiGameDto, ApiFriendDto, ApiHonkDto, ApiSessionDto } from '../lib/api-types';
 
 function friendName(f: ApiFriendDto) {
   return `${f.firstName} ${f.lastName}`;
 }
 
-function apiStatusToLocal(s: string): 'online' | 'away' | 'offline' {
-  if (s === 'ONLINE') return 'online';
-  if (s === 'AWAY') return 'away';
-  return 'offline';
-}
-
 export function DashboardScreen() {
   const user = useAuthStore((s) => s.user);
   const unreadHonks = useNotifStore((s) => s.unreadHonks);
   const pendingFriendRequests = useNotifStore((s) => s.pendingFriendRequests);
+  const friendStatuses = useNotifStore((s) => s.friendStatuses);
+  const lastSessionEvent = useNotifStore((s) => s.lastSessionEvent);
   const notifCount = unreadHonks + pendingFriendRequests;
 
-  const [receivedHonks, setReceivedHonks] = useState<AllReceivedHonk[]>([]);
+  const [receivedHonks, setReceivedHonks] = useState<ReceivedHonk[]>([]);
   const [activeSessions, setActiveSessions] = useState<SessionData[]>([]);
-  const [onlineFriends, setOnlineFriends] = useState<OnlineFriendAvatar[]>([]);
+  const [onlineFriends, setOnlineFriends] = useState<FriendItem[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [respondingId, setRespondingId] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -51,31 +52,7 @@ export function DashboardScreen() {
         if (cancelled) return;
 
         const gameMap = new Map(games.map((g) => [g.igdbId, g]));
-        const friendMap = new Map(friends.map((f) => [f.userId, f]));
-
-        const mapped: AllReceivedHonk[] = honks.flatMap((honk) => {
-          const myRecipient = honk.recipients.find((r) => r.userId === user?.id);
-          if (!myRecipient) return [];
-          const creator = friendMap.get(honk.creatorId);
-          const game = gameMap.get(honk.gameId);
-          const createdMs = new Date(honk.createdAt).getTime();
-          const expiresMs = new Date(honk.expiresAt).getTime();
-          const agoMin = Math.round((Date.now() - createdMs) / 60000);
-          const sentAt = agoMin < 60 ? `${agoMin} min` : `${Math.round(agoMin / 60)}h`;
-          const expiresInMin = Math.max(0, Math.round((expiresMs - Date.now()) / 60000));
-          return [{
-            id: honk.id,
-            from: {
-              id: honk.creatorId,
-              name: creator ? friendName(creator) : honk.creatorId.slice(0, 8),
-              avatarUrl: creator?.avatarUrl ?? null,
-            },
-            game: game?.name ?? '?',
-            sentAt,
-            expiresInMin,
-            response: myRecipient.response as 'PENDING' | 'ACCEPTED' | 'DECLINED',
-          }];
-        });
+        const mapped = toReceivedHonks(honks, user?.id ?? '', { friends, games });
 
         const mappedSessions: SessionData[] = sessions.map((s) => {
           const game = gameMap.get(s.gameId);
@@ -87,87 +64,32 @@ export function DashboardScreen() {
           };
         });
 
-        const mappedFriends: OnlineFriendAvatar[] = friends
+        const mappedFriends: FriendItem[] = friends
           .filter((f) => f.status === 'ONLINE' || f.status === 'AWAY')
           .map((f) => ({
             id: f.userId,
             name: friendName(f),
-            status: apiStatusToLocal(f.status),
+            status: toUiStatus(f.status as ApiUserStatus),
             avatarUrl: f.avatarUrl,
           }));
 
         setReceivedHonks(mapped);
         setActiveSessions(mappedSessions);
         setOnlineFriends(mappedFriends);
-      } catch {
-        // keep empty arrays on error
+        setError(null);
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : 'Chargement impossible');
       }
     }
 
     void load();
     return () => { cancelled = true; };
-  }, [user?.id]);
-
-  useEffect(() => {
-    if (!unreadHonks) return;
-    void (async () => {
-      try {
-        const honks = await api.get<ApiHonkDto[]>('/honks/received');
-        const friends = await api.get<ApiFriendDto[]>('/friends');
-        const friendMap = new Map(friends.map((f: ApiFriendDto) => [f.userId, f]));
-        const mapped = honks.map((h: ApiHonkDto) => ({
-          id: h.id,
-          creatorId: h.creatorId,
-          gameId: h.gameId,
-          message: h.message ?? null,
-          status: h.status,
-          expiresAt: h.expiresAt,
-          response: h.recipients.find((r) => r.userId === user?.id)?.response ?? 'PENDING',
-          creatorName: (() => {
-            const f = friendMap.get(h.creatorId);
-            return f ? `${f.firstName} ${f.lastName}` : 'Quelqu\'un';
-          })(),
-        }));
-        setReceivedHonks(mapped as any);
-      } catch { /* silent */ }
-    })();
-  }, [unreadHonks, user?.id]);
-
-  const friendStatuses = useNotifStore((s) => s.friendStatuses);
-  useEffect(() => {
-    if (!Object.keys(friendStatuses).length) return;
-    setOnlineFriends((prev) =>
-      prev.map((f) =>
-        friendStatuses[f.id]
-          ? { ...f, status: apiStatusToLocal(friendStatuses[f.id]) }
-          : f,
-      ),
-    );
-  }, [friendStatuses]);
-
-  const lastSessionEvent = useNotifStore((s) => s.lastSessionEvent);
-  useEffect(() => {
-    if (!lastSessionEvent) return;
-    void (async () => {
-      try {
-        const sessions = await api.get<ApiSessionDto[]>('/sessions');
-        const games = await api.get<ApiGameDto[]>('/games');
-        const gameMap = new Map(games.map((g: ApiGameDto) => [g.igdbId, g]));
-        const mappedSessions: SessionData[] = sessions.map((s: ApiSessionDto) => {
-          const game = gameMap.get(s.gameId);
-          return {
-            id: s.id,
-            game: game?.name ?? '?',
-            coverUrl: game?.coverUrl ?? null,
-            players: s.participants.map((p) => ({ id: p.userId, role: p.role })),
-          };
-        });
-        setActiveSessions(mappedSessions);
-      } catch { /* silent */ }
-    })();
-  }, [lastSessionEvent]);
+    // socket events trigger a reload
+  }, [user?.id, reloadKey, unreadHonks, friendStatuses, lastSessionEvent]);
 
   const respondHonk = async (honkId: string, action: 'accept' | 'decline') => {
+    setRespondingId(honkId);
+    setError(null);
     try {
       await api.patch(`/honks/${honkId}/respond`, { action });
       setReceivedHonks((prev) =>
@@ -177,8 +99,12 @@ export function DashboardScreen() {
             : h,
         ),
       );
-    } catch {
-      // silent
+      // accept may create a session
+      setReloadKey((k) => k + 1);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Réponse non envoyée, réessaie');
+    } finally {
+      setRespondingId(null);
     }
   };
 
@@ -205,12 +131,18 @@ export function DashboardScreen() {
             title="HONKS REÇUS"
             badge={`${pendingHonks.length} EN ATTENTE`}
             action="TOUT VOIR"
-            onAction={() => {}}
+            onAction={() => router.replace('/(app)/honks')}
           />
+          {error && (
+            <HText variant="label" color={colors.danger} accessibilityRole="alert">
+              {error}
+            </HText>
+          )}
           {pendingHonks.map((honk) => (
             <HonkCard
               key={honk.id}
               honk={honk}
+              disabled={respondingId === honk.id}
               onAccept={() => void respondHonk(honk.id, 'accept')}
               onDecline={() => void respondHonk(honk.id, 'decline')}
             />
