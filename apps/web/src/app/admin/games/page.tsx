@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { SearchBar } from "@/components/ui/SearchBar";
 import { EmptyState, ErrorBanner, Skeleton } from "@/components/ui/StateViews";
-import { cn } from "@/lib/utils";
+import { cn, toSafeHttpUrl } from "@/lib/utils";
 import { adminService } from "@/services/admin.service";
 import type {
   AdminGame,
@@ -304,6 +304,8 @@ export default function AdminGamesPage() {
       setMutatingId(null);
     }
   };
+
+  const safePreviewUrl = toSafeHttpUrl(form.coverUrl);
 
   return (
     <AdminShell>
@@ -611,11 +613,11 @@ export default function AdminGamesPage() {
                   onChange={(e) => setForm({ ...form, coverUrl: e.target.value })}
                 />
               </div>
-              {form.coverUrl.trim() && (
+              {safePreviewUrl && (
                 <div className="h-14 w-10 rounded-lg bg-elevated border border-subtle overflow-hidden shrink-0">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={form.coverUrl}
+                    src={safePreviewUrl}
                     alt={form.name || "Cover"}
                     className="h-full w-full object-cover"
                   />
