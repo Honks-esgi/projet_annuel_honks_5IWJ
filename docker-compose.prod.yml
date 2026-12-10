@@ -8,7 +8,7 @@ services:
       NODE_ENV: production
     command: ["dist/start.js"]
     volumes:
-      - api_uploads:/app/uploads
+      - api_uploads:/app/apps/api/uploads
 
   web:
     image: ${REGISTRY_NAMESPACE:-jsankare}/honks-web:${TAG:-develop}
