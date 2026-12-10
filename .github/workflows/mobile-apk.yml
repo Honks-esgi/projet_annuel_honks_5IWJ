@@ -6,7 +6,7 @@ on:
     tags:
       - 'mobile-v*'
     branches:
-      - develop
+      - releases
     paths:
       - 'apps/mobile/**'
 
