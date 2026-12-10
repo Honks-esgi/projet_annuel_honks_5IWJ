@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { EventsGateway } from '../events/events.gateway';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import { UID1, UID2, UID3 } from '../test/fixtures';
@@ -63,6 +64,10 @@ describe('SessionsService', () => {
       providers: [
         SessionsService,
         { provide: getDataSourceToken(), useValue: ds },
+        {
+          provide: EventsGateway,
+          useValue: { emit: jest.fn(), emitToMany: jest.fn() },
+        },
       ],
     }).compile();
     service = module.get(SessionsService);
@@ -128,6 +133,10 @@ describe('SessionsService', () => {
   describe('leave', () => {
     it('the host leaving ends the session for everybody', async () => {
       sessions.findOne.mockResolvedValue(makeSession());
+      participants.find.mockResolvedValueOnce([
+        makeParticipant(UID1),
+        makeParticipant(UID2),
+      ]);
       await service.leave(SID, UID1);
       expect(sessions.update).toHaveBeenCalledWith(
         { id: SID },
@@ -138,7 +147,10 @@ describe('SessionsService', () => {
 
     it('a member leaving only sets their own leftAt', async () => {
       sessions.findOne.mockResolvedValue(makeSession());
-      participants.findOne.mockResolvedValue(makeParticipant(UID2));
+      participants.find.mockResolvedValueOnce([
+        makeParticipant(UID1),
+        makeParticipant(UID2),
+      ]);
       await service.leave(SID, UID2);
       expect(participants.save).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -151,6 +163,7 @@ describe('SessionsService', () => {
 
     it('forbids non participants', async () => {
       sessions.findOne.mockResolvedValue(makeSession());
+      participants.find.mockResolvedValueOnce([makeParticipant(UID1)]);
       await expect(service.leave(SID, UID3)).rejects.toThrow(
         ForbiddenException,
       );

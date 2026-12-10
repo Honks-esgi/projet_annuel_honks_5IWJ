@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { EventsModule } from '../events/events.module';
 import { FriendsModule } from '../friends/friends.module';
 import { GamesModule } from '../games/games.module';
 import { SessionsModule } from '../sessions/sessions.module';
@@ -14,6 +15,7 @@ import { HonksService } from './honks.service';
     SessionsModule,
     GamesModule,
     FriendsModule,
+    EventsModule,
   ],
   controllers: [HonksController],
   providers: [HonksService],
