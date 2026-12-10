@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # context repo root
 ARG NODE_IMAGE=node:22-alpine
-ARG RUNTIME_IMAGE=node:22-alpine
+ARG RUNTIME_IMAGE=gcr.io/distroless/nodejs22-debian12
 
 FROM ${NODE_IMAGE} AS base
 WORKDIR /app
@@ -37,4 +37,4 @@ WORKDIR /app/apps/api
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-CMD ["node", "dist/main.js"]
+CMD ["dist/start.js"]
