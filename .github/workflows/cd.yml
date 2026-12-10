@@ -120,7 +120,7 @@ jobs:
         run: echo "short=$(echo '${{ github.event.workflow_run.head_sha || github.sha }}' | cut -c1-7)" >> "$GITHUB_OUTPUT"
 
       - name: Deploy via SSH
-        uses: appleboy/ssh-action@2ead5e36a37d2c77eed4a373a67b41da42af0867 # v1.2.2
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
         env:
           TAG: sha-${{ steps.sha.outputs.short }}
           REGISTRY_NAMESPACE: ${{ env.REGISTRY_NAMESPACE }}
