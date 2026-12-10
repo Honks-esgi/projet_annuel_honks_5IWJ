@@ -107,3 +107,38 @@ jobs:
           ignore-unfixed: true
           trivy-config: trivy.yaml
           exit-code: '1'
+
+  deploy:
+    name: Deploy to VPS
+    needs: images
+    runs-on: ubuntu-latest
+    if: (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'develop' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.conclusion == 'success') || github.event_name == 'workflow_dispatch'
+    environment: dev
+    steps:
+      - name: Short sha
+        id: sha
+        run: echo "short=$(echo '${{ github.event.workflow_run.head_sha || github.sha }}' | cut -c1-7)" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@2ead5e36a37d2c77eed4a373a67b41da42af0867 # v1.2.2
+        env:
+          TAG: sha-${{ steps.sha.outputs.short }}
+          REGISTRY_NAMESPACE: ${{ env.REGISTRY_NAMESPACE }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          envs: TAG,REGISTRY_NAMESPACE,DOCKERHUB_USERNAME,DOCKERHUB_TOKEN
+          script: |
+            set -euo pipefail
+            cd ~/honks
+            git pull --ff-only
+            echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+            TAG=$TAG REGISTRY_NAMESPACE=$REGISTRY_NAMESPACE \
+              docker compose -f docker-compose.yml -f docker-compose.prod.yml pull api web
+            TAG=$TAG REGISTRY_NAMESPACE=$REGISTRY_NAMESPACE \
+              docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d api web
+            docker compose exec -T api node -e \
+              "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1))"
