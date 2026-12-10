@@ -6,6 +6,7 @@ services:
       target: runner
     environment:
       NODE_ENV: production
+    command: ["dist/start.js"]
     volumes: []
 
   web:
