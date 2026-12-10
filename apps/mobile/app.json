@@ -41,7 +41,19 @@
           }
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Honks utilise la caméra pour scanner les QR codes d'amis."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Honks accède à tes photos pour changer ta photo de profil."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

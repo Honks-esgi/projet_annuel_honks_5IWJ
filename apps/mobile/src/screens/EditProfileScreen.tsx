@@ -1,8 +1,12 @@
+import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { zodResolver } from '@hookform/resolvers/zod';
+import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
+import { HAvatar } from '../components/atoms/HAvatar';
 import { HButton } from '../components/atoms/HButton';
 import { HText } from '../components/atoms/HText';
 import { HTextInput } from '../components/atoms/HTextInput';
@@ -12,9 +16,33 @@ import { api, ApiError } from '../lib/api';
 import { ProfileFormData, profileSchema } from '../lib/validation';
 import { useAuthStore, type AuthUser } from '../store/auth';
 
+const AVATAR_SIZE = 80;
+
 export function EditProfileScreen() {
   const user    = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
+  const [avatarLoading, setAvatarLoading] = useState(false);
+
+  const pickAvatar = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) return;
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    if (result.canceled) return;
+    const asset = result.assets[0];
+    const form = new FormData();
+    form.append('avatar', { uri: asset.uri, type: asset.mimeType ?? 'image/jpeg', name: 'avatar.jpg' } as any);
+    setAvatarLoading(true);
+    try {
+      setUser(await api.upload<AuthUser>('/users/me/avatar', form));
+    } finally {
+      setAvatarLoading(false);
+    }
+  };
 
   const { control, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<ProfileFormData>({
     resolver: zodResolver(profileSchema),
@@ -37,7 +65,8 @@ export function EditProfileScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <SafeAreaView style={styles.root} edges={['top']}>
+    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <HScreenHeader
         title="Modifier le profil"
         right={
@@ -52,6 +81,17 @@ export function EditProfileScreen() {
         }
       />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.avatarSection}>
+          <TouchableOpacity onPress={pickAvatar} style={styles.avatarWrap} disabled={avatarLoading} accessibilityRole="button" accessibilityLabel="Changer la photo de profil">
+            <HAvatar uri={user?.avatarUrl} size={AVATAR_SIZE} />
+            <View style={styles.avatarBadge}>
+              {avatarLoading
+                ? <ActivityIndicator size={12} color={colors.textPrimary} />
+                : <Ionicons name="camera" size={12} color={colors.textPrimary} />}
+            </View>
+          </TouchableOpacity>
+          <HText variant="label" color={colors.textMuted}>Changer la photo</HText>
+        </View>
         <Controller
           control={control}
           name="firstName"
@@ -83,11 +123,29 @@ export function EditProfileScreen() {
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   root:    { flex: 1, backgroundColor: colors.bg },
+  flex:    { flex: 1 },
   content: { padding: spacing.xl, gap: spacing.lg },
   actions: { marginTop: spacing.xl },
+
+  avatarSection: { alignItems: 'center', gap: spacing.sm, paddingBottom: spacing.sm },
+  avatarWrap:    { position: 'relative' },
+  avatarBadge:   {
+    position:        'absolute',
+    bottom:          0,
+    right:           0,
+    width:           24,
+    height:          24,
+    borderRadius:    12,
+    backgroundColor: colors.surface,
+    borderWidth:     1,
+    borderColor:     colors.border,
+    alignItems:      'center',
+    justifyContent:  'center',
+  },
 });

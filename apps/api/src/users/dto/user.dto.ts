@@ -10,6 +10,10 @@ export class UserDto {
   status: UserStatus;
   role: UserRole;
   createdAt: Date;
+  notifHonks: boolean;
+  notifSessions: boolean;
+  notifFriendRequests: boolean;
+  notifInvitations: boolean;
 }
 
 export type PublicUserDto = Pick<
