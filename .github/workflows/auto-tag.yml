@@ -1,0 +1,32 @@
+name: Auto Tag
+
+on:
+  push:
+    branches:
+      - releases
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    name: Bump and tag
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Create next tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          latest=$(git tag --sort=-v:refname | grep '^v[0-9]' | head -1)
+          if [ -z "$latest" ]; then
+            new_tag="v0.1.0"
+          else
+            new_tag=$(echo "$latest" | awk -F. '{$NF=$NF+1; print}' OFS='.')
+          fi
+          git tag "$new_tag"
+          git push origin "$new_tag"
+          echo "Tagged $new_tag"
