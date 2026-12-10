@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # context repo root
 ARG NODE_IMAGE=node:22-alpine
-ARG RUNTIME_IMAGE=gcr.io/distroless/nodejs22-debian12
+ARG RUNTIME_IMAGE=gcr.io/distroless/nodejs22-debian13:nonroot
 
 FROM ${NODE_IMAGE} AS base
 WORKDIR /app
