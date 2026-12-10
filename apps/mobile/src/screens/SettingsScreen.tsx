@@ -17,6 +17,7 @@ import { BottomNavBar } from '../components/molecules/BottomNavBar';
 import { StatusDot } from '../components/atoms/StatusDot';
 import { HAvatar } from '../components/atoms/HAvatar';
 import { useAuthStore } from '../store/auth';
+import { disconnectSocket } from '../store/socket';
 
 type NotifKey = 'notifHonks' | 'notifSessions' | 'notifFriendRequests' | 'notifInvitations';
 
@@ -26,6 +27,7 @@ export function SettingsScreen() {
 
   const logout = async () => {
     await api.post('/auth/logout').catch(() => undefined);
+    disconnectSocket();
     storeLogout();
   };
 

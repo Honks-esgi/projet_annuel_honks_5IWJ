@@ -6,6 +6,7 @@ import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './auth/auth.module';
+import { EventsModule } from './events/events.module';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
 import { databaseConnectionOptions } from './config/database.config';
 import { validateEnv } from './config/env.validation';
@@ -59,6 +60,7 @@ import { UsersModule } from './users/users.module';
     FriendsModule,
     SessionsModule,
     HonksModule,
+    EventsModule,
     ServeStaticModule.forRoot({
       rootPath: join(process.cwd(), 'uploads'),
       serveRoot: '/uploads',

@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useAuthStore } from '../store/auth';
+import { useNotifStore } from '../store/notifs';
 import { colors, spacing } from '../design/tokens';
 import { TopAppBar } from '../components/molecules/TopAppBar';
 import { HonkBanner } from '../components/molecules/HonkBanner';
@@ -27,6 +28,9 @@ function apiStatusToLocal(s: string): 'online' | 'away' | 'offline' {
 
 export function DashboardScreen() {
   const user = useAuthStore((s) => s.user);
+  const unreadHonks = useNotifStore((s) => s.unreadHonks);
+  const pendingFriendRequests = useNotifStore((s) => s.pendingFriendRequests);
+  const notifCount = unreadHonks + pendingFriendRequests;
 
   const [receivedHonks, setReceivedHonks] = useState<AllReceivedHonk[]>([]);
   const [activeSessions, setActiveSessions] = useState<SessionData[]>([]);
@@ -104,6 +108,65 @@ export function DashboardScreen() {
     return () => { cancelled = true; };
   }, [user?.id]);
 
+  useEffect(() => {
+    if (!unreadHonks) return;
+    void (async () => {
+      try {
+        const honks = await api.get<ApiHonkDto[]>('/honks/received');
+        const friends = await api.get<ApiFriendDto[]>('/friends');
+        const friendMap = new Map(friends.map((f: ApiFriendDto) => [f.userId, f]));
+        const mapped = honks.map((h: ApiHonkDto) => ({
+          id: h.id,
+          creatorId: h.creatorId,
+          gameId: h.gameId,
+          message: h.message ?? null,
+          status: h.status,
+          expiresAt: h.expiresAt,
+          response: h.recipients.find((r) => r.userId === user?.id)?.response ?? 'PENDING',
+          creatorName: (() => {
+            const f = friendMap.get(h.creatorId);
+            return f ? `${f.firstName} ${f.lastName}` : 'Quelqu\'un';
+          })(),
+        }));
+        setReceivedHonks(mapped as any);
+      } catch { /* silent */ }
+    })();
+  }, [unreadHonks, user?.id]);
+
+  const friendStatuses = useNotifStore((s) => s.friendStatuses);
+  useEffect(() => {
+    if (!Object.keys(friendStatuses).length) return;
+    setOnlineFriends((prev) =>
+      prev.map((f) =>
+        friendStatuses[f.id]
+          ? { ...f, status: apiStatusToLocal(friendStatuses[f.id]) }
+          : f,
+      ),
+    );
+  }, [friendStatuses]);
+
+  const lastSessionEvent = useNotifStore((s) => s.lastSessionEvent);
+  useEffect(() => {
+    if (!lastSessionEvent) return;
+    void (async () => {
+      try {
+        const sessions = await api.get<ApiSessionDto[]>('/sessions');
+        const games = await api.get<ApiGameDto[]>('/games');
+        const gameMap = new Map(games.map((g: ApiGameDto) => [g.igdbId, g]));
+        const mappedSessions: SessionData[] = sessions.map((s: ApiSessionDto) => {
+          const game = gameMap.get(s.gameId);
+          return {
+            id: s.id,
+            game: game?.name ?? '?',
+            coverUrl: game?.coverUrl ?? null,
+            players: s.participants.map((p) => ({ id: p.userId, role: p.role })),
+          };
+        });
+        setActiveSessions(mappedSessions);
+      } catch { /* silent */ }
+    })();
+  }, [lastSessionEvent]);
+
   const respondHonk = async (honkId: string, action: 'accept' | 'decline') => {
     try {
       await api.patch(`/honks/${honkId}/respond`, { action });
@@ -123,7 +186,12 @@ export function DashboardScreen() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
-      <TopAppBar userName={user ? `${user.firstName} ${user.lastName}` : ''} notificationCount={2} />
+      <TopAppBar
+        userName={user ? `${user.firstName} ${user.lastName}` : ''}
+        avatarUri={user?.avatarUrl}
+        notificationCount={notifCount}
+        onBellPress={() => router.push('/(app)/notifications' as any)}
+      />
 
       <ScrollView
         style={styles.scroll}
