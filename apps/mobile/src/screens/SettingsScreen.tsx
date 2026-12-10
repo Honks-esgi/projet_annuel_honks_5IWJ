@@ -17,7 +17,7 @@ import { BottomNavBar } from '../components/molecules/BottomNavBar';
 import { StatusDot } from '../components/atoms/StatusDot';
 import { useAuthStore } from '../store/auth';
 
-type Notifs = { honks: boolean; sessions: boolean; friendRequests: boolean; invitations: boolean };
+type NotifKey = 'notifHonks' | 'notifSessions' | 'notifFriendRequests' | 'notifInvitations';
 
 export function SettingsScreen() {
   const user     = useAuthStore((s) => s.user);
@@ -64,12 +64,15 @@ export function SettingsScreen() {
       setStatusError(e instanceof Error ? e.message : 'Statut non mis à jour');
     }
   };
-  const [notifs, setNotifs]  = useState<Notifs>({
-    honks: true, sessions: true, friendRequests: true, invitations: false,
-  });
-
-  const toggle = (key: keyof Notifs) =>
-    setNotifs((prev) => ({ ...prev, [key]: !prev[key] }));
+  const toggle = async (key: NotifKey) => {
+    const next = !user?.[key];
+    setUser({ ...user!, [key]: next });
+    try {
+      setUser(await api.patch<NonNullable<typeof user>>('/users/me', { [key]: next }));
+    } catch {
+      setUser({ ...user!, [key]: !next });
+    }
+  };
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
@@ -124,22 +127,22 @@ export function SettingsScreen() {
             <HSettingsRow
               label="Honks reçus"
               icon={<Ionicons name="megaphone-outline" size={18} color={colors.textPrimary} />}
-              right={<HToggle value={notifs.honks} onValueChange={() => toggle('honks')} />}
+              right={<HToggle value={user?.notifHonks ?? true} onValueChange={() => toggle('notifHonks')} />}
             />
             <HSettingsRow
               label="Sessions créées"
               icon={<Ionicons name="game-controller-outline" size={18} color={colors.textPrimary} />}
-              right={<HToggle value={notifs.sessions} onValueChange={() => toggle('sessions')} />}
+              right={<HToggle value={user?.notifSessions ?? true} onValueChange={() => toggle('notifSessions')} />}
             />
             <HSettingsRow
               label="Demandes d'amis"
               icon={<Ionicons name="person-add-outline" size={18} color={colors.textPrimary} />}
-              right={<HToggle value={notifs.friendRequests} onValueChange={() => toggle('friendRequests')} />}
+              right={<HToggle value={user?.notifFriendRequests ?? true} onValueChange={() => toggle('notifFriendRequests')} />}
             />
             <HSettingsRow
               label="Invitations de session"
               icon={<Ionicons name="mail-outline" size={18} color={colors.textPrimary} />}
-              right={<HToggle value={notifs.invitations} onValueChange={() => toggle('invitations')} />}
+              right={<HToggle value={user?.notifInvitations ?? true} onValueChange={() => toggle('notifInvitations')} />}
             />
           </HSettingsCard>
         </View>
@@ -163,7 +166,7 @@ export function SettingsScreen() {
           <HSettingsCard>
             <HSettingsRow
               label="Langue"
-              right={<HText variant="label" color={colors.textMuted}>Français</HText>}
+              right={<HText variant="label" color={colors.textMuted}>Bientôt</HText>}
             />
             <HSettingsRow
               label="Version"
