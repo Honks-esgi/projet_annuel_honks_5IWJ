@@ -8,6 +8,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { makeUser, UID1, UID2, UID3 } from '../test/fixtures';
 import { mockRepo, MockRepo } from '../test/mock-data-source';
+import { EventsGateway } from '../events/events.gateway';
 import { UsersService } from '../users/users.service';
 import { Friendship, FriendshipStatus } from './friendship.entity';
 import { FriendsService } from './friends.service';
@@ -39,6 +40,10 @@ describe('FriendsService', () => {
         FriendsService,
         { provide: getRepositoryToken(Friendship), useValue: repo },
         { provide: UsersService, useValue: users },
+        {
+          provide: EventsGateway,
+          useValue: { emit: jest.fn(), emitToMany: jest.fn() },
+        },
       ],
     }).compile();
     service = module.get(FriendsService);

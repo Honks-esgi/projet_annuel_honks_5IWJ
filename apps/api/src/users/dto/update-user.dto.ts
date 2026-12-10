@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsOptional,
@@ -47,4 +48,20 @@ export class UpdateUserDto {
   @IsOptional()
   @IsDateString()
   birthDate?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  notifHonks?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  notifSessions?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  notifFriendRequests?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  notifInvitations?: boolean;
 }

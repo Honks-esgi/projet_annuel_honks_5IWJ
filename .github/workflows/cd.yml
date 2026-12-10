@@ -7,7 +7,7 @@ on:
     types:
       - completed
     branches:
-      - develop
+      - releases
       - main
   push:
     tags:
@@ -75,14 +75,10 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
 
-      - name: Short sha
-        id: sha
-        run: echo "short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
-
       - name: Trivy — fail on fixable CRITICAL vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ env.REGISTRY_NAMESPACE }}/honks-${{ matrix.app }}:sha-${{ steps.sha.outputs.short }}
+          image-ref: ${{ env.REGISTRY_NAMESPACE }}/honks-${{ matrix.app }}:${{ steps.meta.outputs.version }}
           format: sarif
           output: trivy-${{ matrix.app }}.sarif
           severity: CRITICAL,HIGH
@@ -101,9 +97,39 @@ jobs:
       - name: Trivy — gate
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ env.REGISTRY_NAMESPACE }}/honks-${{ matrix.app }}:sha-${{ steps.sha.outputs.short }}
+          image-ref: ${{ env.REGISTRY_NAMESPACE }}/honks-${{ matrix.app }}:${{ steps.meta.outputs.version }}
           format: table
           severity: CRITICAL
           ignore-unfixed: true
           trivy-config: trivy.yaml
           exit-code: '1'
+
+  deploy:
+    name: Deploy to VPS
+    needs: images
+    runs-on: ubuntu-latest
+    if: (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'releases' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.conclusion == 'success') || github.event_name == 'workflow_dispatch'
+    environment: dev
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        env:
+          TAG: ${{ github.event.workflow_run.head_branch || 'releases' }}
+          REGISTRY_NAMESPACE: ${{ env.REGISTRY_NAMESPACE }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          envs: TAG,REGISTRY_NAMESPACE,DOCKERHUB_USERNAME,DOCKERHUB_TOKEN
+          script: |
+            set -euo pipefail
+            cd ~/honks
+            git pull --ff-only
+            echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+            TAG=$TAG REGISTRY_NAMESPACE=$REGISTRY_NAMESPACE \
+              docker compose -f docker-compose.yml -f docker-compose.prod.yml pull api web
+            TAG=$TAG REGISTRY_NAMESPACE=$REGISTRY_NAMESPACE \
+              docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d api web
+            timeout 120 sh -c 'until curl -sf http://localhost:3000/health; do sleep 5; done'

@@ -7,6 +7,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { colors } from '../src/design/tokens';
 import { useAuthStore } from '../src/store/auth';
+import { connectSocket } from '../src/store/socket';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -17,7 +18,10 @@ export default function RootLayout() {
   const ready = fontsLoaded && hydrated;
 
   useEffect(() => {
-    if (ready) void SplashScreen.hideAsync();
+    if (ready) {
+      void SplashScreen.hideAsync();
+      connectSocket();
+    }
   }, [ready]);
 
   if (!ready) return null;

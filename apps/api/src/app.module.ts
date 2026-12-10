@@ -1,9 +1,12 @@
+import { join } from 'node:path';
+import { ServeStaticModule } from '@nestjs/serve-static';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './auth/auth.module';
+import { EventsModule } from './events/events.module';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
 import { databaseConnectionOptions } from './config/database.config';
 import { validateEnv } from './config/env.validation';
@@ -57,6 +60,21 @@ import { UsersModule } from './users/users.module';
     FriendsModule,
     SessionsModule,
     HonksModule,
+    EventsModule,
+    ServeStaticModule.forRoot({
+      rootPath: join(process.cwd(), 'uploads'),
+      serveRoot: '/uploads',
+      serveStaticOptions: {
+        index: false,
+        setHeaders: (res: { setHeader: (k: string, v: string) => void }) => {
+          res.setHeader('X-Content-Type-Options', 'nosniff');
+          res.setHeader(
+            'Content-Security-Policy',
+            "default-src 'none'; sandbox",
+          );
+        },
+      },
+    }),
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

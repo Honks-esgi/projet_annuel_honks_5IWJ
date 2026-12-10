@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
 import { makeUser, UID1 } from '../test/fixtures';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
@@ -15,7 +16,10 @@ describe('UsersController', () => {
     };
     const module: TestingModule = await Test.createTestingModule({
       controllers: [UsersController],
-      providers: [{ provide: UsersService, useValue: service }],
+      providers: [
+        { provide: UsersService, useValue: service },
+        { provide: ConfigService, useValue: { get: () => '' } },
+      ],
     }).compile();
     controller = module.get(UsersController);
   });

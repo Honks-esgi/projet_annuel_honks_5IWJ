@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useAuthStore } from '../store/auth';
+import { useNotifStore } from '../store/notifs';
 import { colors, spacing } from '../design/tokens';
 import { TopAppBar } from '../components/molecules/TopAppBar';
 import { HonkBanner } from '../components/molecules/HonkBanner';
@@ -23,6 +24,11 @@ function friendName(f: ApiFriendDto) {
 
 export function DashboardScreen() {
   const user = useAuthStore((s) => s.user);
+  const unreadHonks = useNotifStore((s) => s.unreadHonks);
+  const pendingFriendRequests = useNotifStore((s) => s.pendingFriendRequests);
+  const friendStatuses = useNotifStore((s) => s.friendStatuses);
+  const lastSessionEvent = useNotifStore((s) => s.lastSessionEvent);
+  const notifCount = unreadHonks + pendingFriendRequests;
 
   const [receivedHonks, setReceivedHonks] = useState<ReceivedHonk[]>([]);
   const [activeSessions, setActiveSessions] = useState<SessionData[]>([]);
@@ -78,7 +84,8 @@ export function DashboardScreen() {
 
     void load();
     return () => { cancelled = true; };
-  }, [user?.id, reloadKey]);
+    // socket events trigger a reload
+  }, [user?.id, reloadKey, unreadHonks, friendStatuses, lastSessionEvent]);
 
   const respondHonk = async (honkId: string, action: 'accept' | 'decline') => {
     setRespondingId(honkId);
@@ -105,7 +112,12 @@ export function DashboardScreen() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
-      <TopAppBar userName={user ? `${user.firstName} ${user.lastName}` : ''} notificationCount={pendingHonks.length} />
+      <TopAppBar
+        userName={user ? `${user.firstName} ${user.lastName}` : ''}
+        avatarUri={user?.avatarUrl}
+        notificationCount={notifCount}
+        onBellPress={() => router.push('/(app)/notifications' as any)}
+      />
 
       <ScrollView
         style={styles.scroll}

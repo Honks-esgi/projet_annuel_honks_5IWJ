@@ -10,9 +10,10 @@ import { HScreenHeader } from '../components/molecules/HScreenHeader';
 import { FriendRow, type FriendListItem } from '../components/molecules/FriendRow';
 import { FriendRequestCard, type FriendRequest } from '../components/molecules/FriendRequestCard';
 import { FriendProfileSheet } from '../components/molecules/FriendProfileSheet';
+import { AddFriendSheet } from '../components/molecules/AddFriendSheet';
 import { BottomNavBar } from '../components/molecules/BottomNavBar';
 import { api } from '../lib/api';
-import type { ApiFriendDto, ApiFriendRequestDto, ApiPublicUserDto } from '../lib/api-types';
+import type { ApiFriendDto, ApiFriendRequestDto } from '../lib/api-types';
 import { toUiStatus, type ApiUserStatus } from '../lib/user-status';
 
 function friendName(f: ApiFriendDto | ApiFriendRequestDto['requester']) {
@@ -27,9 +28,8 @@ export function FriendsScreen() {
   const [friendsOnline, setFriendsOnline]   = useState<FriendListItem[]>([]);
   const [friendsOffline, setFriendsOffline] = useState<FriendListItem[]>([]);
 
-  const [addMode, setAddMode]       = useState(false);
-  const [addQuery, setAddQuery]     = useState('');
-  const [addResults, setAddResults] = useState<ApiPublicUserDto[]>([]);
+  const [addSheetOpen, setAddSheetOpen] = useState(false);
+  const [showAllOffline, setShowAllOffline] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -68,23 +68,6 @@ export function FriendsScreen() {
     return () => { cancelled = true; };
   }, []);
 
-  useEffect(() => {
-    if (!addMode || !addQuery.trim()) {
-      setAddResults([]);
-      return;
-    }
-    const q = addQuery.trim();
-    const timer = setTimeout(async () => {
-      try {
-        const results = await api.get<ApiPublicUserDto[]>(`/users/search?q=${encodeURIComponent(q)}`);
-        setAddResults(results);
-      } catch {
-        setAddResults([]);
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [addQuery, addMode]);
-
   const respondRequest = async (id: string, action: 'accept' | 'decline') => {
     try {
       await api.patch(`/friends/requests/${id}`, { action });
@@ -96,20 +79,11 @@ export function FriendsScreen() {
     }
   };
 
-  const sendFriendRequest = async (targetUserId: string) => {
-    try {
-      await api.post('/friends/requests', { targetUserId });
-      setAddResults((prev) => prev.filter((u) => u.id !== targetUserId));
-    } catch {
-      // silent
-    }
-  };
-
-  const matchesQuery  = (f: FriendListItem) => !query || f.name.toLowerCase().includes(query.toLowerCase());
+  const matchesQuery    = (f: FriendListItem) => !query || f.name.toLowerCase().includes(query.toLowerCase());
   const onlineFiltered  = friendsOnline.filter(matchesQuery);
   const offlineFiltered = friendsOffline.filter(matchesQuery);
-  const firstOffline    = offlineFiltered.slice(0, 1);
-  const hiddenCount     = offlineFiltered.length - 1;
+  const visibleOffline  = showAllOffline ? offlineFiltered : offlineFiltered.slice(0, 3);
+  const hiddenCount     = offlineFiltered.length - 3;
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
@@ -120,8 +94,8 @@ export function FriendsScreen() {
             variant="primary"
             size="auto"
             icon="add"
-            label={addMode ? 'FERMER' : 'AJOUTER'}
-            onPress={() => { setAddMode((v) => !v); setAddQuery(''); setAddResults([]); }}
+            label="AJOUTER"
+            onPress={() => setAddSheetOpen(true)}
           />
         }
       />
@@ -132,31 +106,6 @@ export function FriendsScreen() {
         showsVerticalScrollIndicator={false}
       >
         <HSearchInput placeholder="Rechercher un ami .." value={query} onChangeText={setQuery} />
-
-        {addMode && (
-          <View style={styles.section}>
-            <HSectionHeader title="AJOUTER UN AMI" />
-            <HSearchInput
-              placeholder="Rechercher par nom d'utilisateur .."
-              value={addQuery}
-              onChangeText={setAddQuery}
-            />
-            {addResults.map((u) => (
-              <View key={u.id} style={styles.addResultRow}>
-                <HText variant="body" color={colors.textPrimary}>
-                  {u.firstName} {u.lastName}
-                </HText>
-                <HButton
-                  variant="primary"
-                  size="auto"
-                  icon="add"
-                  label="AJOUTER"
-                  onPress={() => void sendFriendRequest(u.id)}
-                />
-              </View>
-            ))}
-          </View>
-        )}
 
         <View style={styles.section}>
           <HSectionHeader
@@ -183,11 +132,11 @@ export function FriendsScreen() {
 
         <View style={styles.section}>
           <HSectionHeader title="HORS LIGNE" badge={`${offlineFiltered.length}`} />
-          {firstOffline.map((f) => (
+          {visibleOffline.map((f) => (
             <FriendRow key={f.id} friend={f} onPress={() => setSelectedFriend(f)} />
           ))}
-          {hiddenCount > 0 && (
-            <TouchableOpacity style={styles.moreRow}>
+          {!showAllOffline && hiddenCount > 0 && (
+            <TouchableOpacity style={styles.moreRow} onPress={() => setShowAllOffline(true)}>
               <HText variant="label" color={colors.textMuted}>+ {hiddenCount} autres</HText>
             </TouchableOpacity>
           )}
@@ -195,6 +144,12 @@ export function FriendsScreen() {
       </ScrollView>
 
       <BottomNavBar activeTab="friends" />
+
+      <AddFriendSheet
+        visible={addSheetOpen}
+        onClose={() => setAddSheetOpen(false)}
+        onAdded={() => setAddSheetOpen(false)}
+      />
 
       <FriendProfileSheet
         friend={selectedFriend}
