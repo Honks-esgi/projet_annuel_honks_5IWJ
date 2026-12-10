@@ -1,0 +1,23 @@
+name: Releases Gate
+
+on:
+  pull_request:
+    branches:
+      - releases
+
+permissions:
+  contents: read
+
+jobs:
+  check-source:
+    name: Require PR from develop
+    runs-on: ubuntu-latest
+    steps:
+      - name: Block non-develop sources
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$HEAD_REF" != "develop" ]; then
+            echo "PRs into 'releases' must come from 'develop' (got '$HEAD_REF')"
+            exit 1
+          fi
