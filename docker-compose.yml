@@ -40,7 +40,7 @@ services:
     volumes:
       - ./apps/api/src:/app/apps/api/src
       - ./apps/api/test:/app/apps/api/test
-      - api_uploads:/app/uploads
+      - api_uploads:/app/apps/api/uploads
     depends_on:
       postgres:
         condition: service_healthy
