@@ -15,6 +15,7 @@ import { HSettingsCard } from '../components/molecules/HSettingsCard';
 import { HSettingsRow } from '../components/molecules/HSettingsRow';
 import { BottomNavBar } from '../components/molecules/BottomNavBar';
 import { StatusDot } from '../components/atoms/StatusDot';
+import { HAvatar } from '../components/atoms/HAvatar';
 import { useAuthStore } from '../store/auth';
 
 type NotifKey = 'notifHonks' | 'notifSessions' | 'notifFriendRequests' | 'notifInvitations';
@@ -86,7 +87,7 @@ export function SettingsScreen() {
         {/* User card */}
         <TouchableOpacity style={styles.userCard} onPress={() => router.push('/(app)/edit-profile' as any)}>
           <View style={styles.avatarWrap}>
-            <View style={styles.avatar} />
+            <HAvatar uri={user?.avatarUrl} size={AVATAR_SIZE} />
             <View style={styles.statusDot}>
               <StatusDot status={status === 'online' ? 'online' : status === 'away' ? 'away' : 'offline'} size={10} />
             </View>
@@ -223,12 +224,6 @@ const styles = StyleSheet.create({
     borderColor:     colors.border,
   },
   avatarWrap: { position: 'relative', width: AVATAR_SIZE, height: AVATAR_SIZE },
-  avatar: {
-    width:           AVATAR_SIZE,
-    height:          AVATAR_SIZE,
-    borderRadius:    AVATAR_SIZE / 2,
-    backgroundColor: colors.surfaceAlt,
-  },
   statusDot: { position: 'absolute', bottom: 0, right: 0 },
   userInfo:  { flex: 1, gap: 2 },
   userName:  { fontFamily: 'Syne_800ExtraBold', fontSize: 17 },
