@@ -3,6 +3,7 @@ import { Redirect, Stack } from 'expo-router';
 import { api } from '@/src/lib/api';
 import { colors } from '@/src/design/tokens';
 import { useAuthStore, type AuthUser } from '@/src/store/auth';
+import { connectSocket, disconnectSocket } from '@/src/store/socket';
 
 export default function AppLayout() {
   const userId = useAuthStore((s) => s.user?.id);
@@ -14,6 +15,13 @@ export default function AppLayout() {
       // handled by api client
     });
   }, [userId, setUser]);
+
+  // covers login, register, logout and expired sessions
+  useEffect(() => {
+    if (!userId) return;
+    connectSocket();
+    return disconnectSocket;
+  }, [userId]);
 
   if (!userId) return <Redirect href="/(auth)" />;
   return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />;

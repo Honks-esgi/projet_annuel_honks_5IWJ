@@ -1,3 +1,5 @@
+import { readdir, readFile, rm } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
@@ -158,6 +160,28 @@ describe('Honks API (e2e, PostgreSQL)', () => {
         .expect(200);
     });
 
+    it('changing the password keeps the device signed in', async () => {
+      const newPassword = 'An0ther-Password!';
+      const res = await http()
+        .post('/api/v1/users/me/password')
+        .auth(dave.token, { type: 'bearer' })
+        .send({ currentPassword: PASSWORD, newPassword })
+        .expect(200);
+      const tokens = res.body as { refresh_token: string };
+      await http()
+        .post('/api/v1/auth/refresh')
+        .send({ refreshToken: dave.refresh })
+        .expect(401);
+      await http()
+        .post('/api/v1/auth/refresh')
+        .send({ refreshToken: tokens.refresh_token })
+        .expect(200);
+      await http()
+        .post('/api/v1/auth/login')
+        .send({ username: 'dave', password: newPassword })
+        .expect(200);
+    });
+
     it('search requires a query and never returns the requester', async () => {
       await http()
         .get('/api/v1/users/search')
@@ -172,6 +196,51 @@ describe('Honks API (e2e, PostgreSQL)', () => {
       expect(users.map((u) => u.id)).toContain(alice.id);
       expect(users.map((u) => u.id)).not.toContain(chloe.id);
       expect(users[0]).not.toHaveProperty('email');
+    });
+  });
+
+  describe('avatars', () => {
+    const avatarDir = join(process.cwd(), 'uploads', 'avatars');
+
+    const upload = async (account: Account, content: string) => {
+      const res = await http()
+        .post('/api/v1/users/me/avatar')
+        .auth(account.token, { type: 'bearer' })
+        .attach('avatar', Buffer.from(content), {
+          filename: 'avatar.jpg',
+          contentType: 'image/jpeg',
+        })
+        .expect(201);
+      return (res.body as { avatarUrl: string }).avatarUrl;
+    };
+
+    // static files are not served by the nest test module
+    const stored = (url: string) =>
+      readFile(join(avatarDir, basename(url)), 'utf8');
+
+    afterAll(async () => {
+      const files = await readdir(avatarDir);
+      await Promise.all(
+        files
+          .filter((f) => f.startsWith(alice.id) || f.startsWith(bob.id))
+          .map((f) => rm(join(avatarDir, f))),
+      );
+    });
+
+    it('two users never share the same file', async () => {
+      const aliceUrl = await upload(alice, 'alice-photo');
+      const bobUrl = await upload(bob, 'bob-photo');
+      expect(aliceUrl).not.toBe(bobUrl);
+      expect(await stored(aliceUrl)).toBe('alice-photo');
+      expect(await stored(bobUrl)).toBe('bob-photo');
+    });
+
+    it('a new photo gets a new url and removes the old file', async () => {
+      const first = await upload(alice, 'first');
+      const second = await upload(alice, 'second');
+      expect(second).not.toBe(first);
+      expect(await stored(second)).toBe('second');
+      await expect(stored(first)).rejects.toThrow('ENOENT');
     });
   });
 

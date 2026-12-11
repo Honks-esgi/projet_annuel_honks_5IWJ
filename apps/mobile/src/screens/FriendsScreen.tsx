@@ -13,6 +13,7 @@ import { FriendProfileSheet } from '../components/molecules/FriendProfileSheet';
 import { AddFriendSheet } from '../components/molecules/AddFriendSheet';
 import { BottomNavBar } from '../components/molecules/BottomNavBar';
 import { api } from '../lib/api';
+import { useNotifStore } from '../store/notifs';
 import type { ApiFriendDto, ApiFriendRequestDto } from '../lib/api-types';
 import { toUiStatus, type ApiUserStatus } from '../lib/user-status';
 
@@ -23,6 +24,8 @@ function friendName(f: ApiFriendDto | ApiFriendRequestDto['requester']) {
 export function FriendsScreen() {
   const [selectedFriend, setSelectedFriend] = useState<FriendListItem | null>(null);
   const [query, setQuery]                   = useState('');
+  const [error, setError]                   = useState<string | null>(null);
+  const friendsVersion = useNotifStore((s) => s.friendsVersion);
 
   const [friendRequests, setFriendRequests] = useState<FriendRequest[]>([]);
   const [friendsOnline, setFriendsOnline]   = useState<FriendListItem[]>([]);
@@ -60,13 +63,14 @@ export function FriendsScreen() {
             status: 'pending',
           })),
         );
-      } catch {
-        // keep empty
+        setError(null);
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : 'Chargement impossible');
       }
     }
     void load();
     return () => { cancelled = true; };
-  }, []);
+  }, [friendsVersion]);
 
   const respondRequest = async (id: string, action: 'accept' | 'decline') => {
     try {
@@ -74,8 +78,10 @@ export function FriendsScreen() {
       setFriendRequests((prev) =>
         prev.map((r) => (r.id === id ? { ...r, status: action === 'accept' ? 'accepted' : 'declined' } : r)),
       );
-    } catch {
-      // silent
+      // the new friend joins the list
+      if (action === 'accept') useNotifStore.getState().friendsChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Réponse non envoyée, réessaie');
     }
   };
 
@@ -106,6 +112,10 @@ export function FriendsScreen() {
         showsVerticalScrollIndicator={false}
       >
         <HSearchInput placeholder="Rechercher un ami .." value={query} onChangeText={setQuery} />
+
+        {error && (
+          <HText variant="label" color={colors.danger} accessibilityRole="alert">{error}</HText>
+        )}
 
         <View style={styles.section}>
           <HSectionHeader

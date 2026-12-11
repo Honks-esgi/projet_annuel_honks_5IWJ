@@ -104,6 +104,27 @@ jobs:
         working-directory: apps/mobile
         run: npx expo export --platform android --output-dir /tmp/expo-export
 
+  production-images:
+    name: Production images start
+    runs-on: ubuntu-latest
+    env:
+      REGISTRY_NAMESPACE: ci
+      TAG: ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build
+        run: |
+          docker build -f apps/api/Dockerfile --target runner -t ci/honks-api:ci .
+          # public runtime image, no registry login on pull requests
+          docker build -f apps/web/Dockerfile --target runner --build-arg RUNTIME_IMAGE=node:22-alpine -t ci/honks-web:ci .
+      - name: Start like on the server and wait until healthy
+        run: |
+          cp .env.example .env
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build --wait --wait-timeout 180 api web
+      - name: Logs
+        if: failure()
+        run: docker compose -f docker-compose.yml -f docker-compose.prod.yml logs api web
+
   infra:
     name: Validate Compose, Swarm & K3s manifests
     runs-on: ubuntu-latest

@@ -1,63 +1,52 @@
 import { io, type Socket } from 'socket.io-client';
-import { create } from 'zustand';
-import { API_URL } from '../lib/api';
+import { API_URL, refreshSession } from '../lib/api';
 import { useAuthStore } from './auth';
 import { useNotifStore } from './notifs';
 
-type SocketState = {
-  socket: Socket | null;
-  connect: (token: string) => void;
-  disconnect: () => void;
-};
-
-export const useSocketStore = create<SocketState>((set, get) => ({
-  socket: null,
-
-  connect(token: string) {
-    const existing = get().socket;
-    if (existing?.connected) return;
-
-    const socket = io(API_URL, {
-      auth: { token },
-      transports: ['websocket'],
-      reconnectionAttempts: 10,
-      reconnectionDelay: 2000,
-    });
-
-    socket.on('honk:received', () => {
-      useNotifStore.getState().incHonks();
-    });
-
-    socket.on('friend_request:received', () => {
-      useNotifStore.getState().incFriendRequests();
-    });
-
-    socket.on('friend:status', ({ userId, status }: { userId: string; status: string }) => {
-      useNotifStore.getState().setFriendStatus(userId, status);
-    });
-
-    socket.on('session:updated', (payload: unknown) => {
-      useNotifStore.getState().setSessionEvent(payload);
-    });
-
-    socket.on('session:ended', (payload: unknown) => {
-      useNotifStore.getState().setSessionEvent(payload);
-    });
-
-    set({ socket });
-  },
-
-  disconnect() {
-    get().socket?.disconnect();
-    set({ socket: null });
-  },
-}));
+let socket: Socket | null = null;
 
 export function connectSocket() {
-  const token = useAuthStore.getState().accessToken;
-  if (token) useSocketStore.getState().connect(token);
+  if (socket) return;
+  const notifs = useNotifStore.getState();
+  let connectedOnce = false;
+  let refreshed = false;
+
+  const s = io(API_URL, {
+    // read at every attempt, access tokens last 15 minutes
+    auth: (cb) => cb({ token: useAuthStore.getState().accessToken }),
+    transports: ['websocket'],
+    reconnectionDelay: 2000,
+    reconnectionDelayMax: 30_000,
+  });
+  socket = s;
+
+  s.on('connect', () => {
+    refreshed = false;
+    // events were missed while offline
+    if (connectedOnce) notifs.reloadAll();
+    connectedOnce = true;
+  });
+
+  s.on('connect_error', () => {
+    // still active means a network error, socket.io retries by itself
+    if (s.active || refreshed) return;
+    refreshed = true;
+    void refreshSession().then((ok) => {
+      if (ok && socket === s) s.connect();
+    });
+  });
+
+  s.on('honk:received', notifs.honkReceived);
+  s.on('honk:cancelled', notifs.honkCancelled);
+  s.on('friend_request:received', notifs.friendRequestReceived);
+  s.on('friend_request:accepted', notifs.friendsChanged);
+  s.on('friend:status', notifs.friendsChanged);
+  s.on('session:updated', notifs.sessionsChanged);
+  s.on('session:ended', notifs.sessionsChanged);
 }
 
 export function disconnectSocket() {
-  useSocketStore.getState().disconnect();
+  socket?.disconnect();
+  socket = null;
+  useNotifStore.getState().reset();
 }

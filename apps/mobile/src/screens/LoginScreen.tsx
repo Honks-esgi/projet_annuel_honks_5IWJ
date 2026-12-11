@@ -11,7 +11,6 @@ import { LoginFormData, loginSchema } from '../lib/validation';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/auth';
 import type { AuthUser } from '../store/auth';
-import { connectSocket } from '../store/socket';
 
 export function LoginScreen() {
   const {
@@ -31,7 +30,6 @@ export function LoginScreen() {
         user: AuthUser;
       }>('/auth/login', { username: data.username, password: data.password });
       login(res.user, res.access_token, res.refresh_token);
-      connectSocket();
       router.replace('/(app)' as any);
     } catch (e) {
       setError('root', { message: e instanceof Error ? e.message : 'Connexion impossible' });

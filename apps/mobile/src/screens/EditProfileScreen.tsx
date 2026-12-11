@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -39,6 +39,9 @@ export function EditProfileScreen() {
     setAvatarLoading(true);
     try {
       setUser(await api.upload<AuthUser>('/users/me/avatar', form));
+    } catch (e) {
+      const tooBig = e instanceof ApiError && e.status === 413;
+      Alert.alert('Photo non envoyée', tooBig ? 'La photo dépasse 5 Mo.' : 'Réessaie dans un instant.');
     } finally {
       setAvatarLoading(false);
     }

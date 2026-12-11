@@ -15,6 +15,9 @@ import {
 import { Session, SessionStatus } from './session.entity';
 import { Honk } from '../honks/honk.entity';
 
+// who to notify once the transaction is committed
+export type SessionChange = { sessionId: string; participantIds: string[] };
+
 @Injectable()
 export class SessionsService {
   constructor(
@@ -27,7 +30,7 @@ export class SessionsService {
     em: EntityManager,
     honk: { id: string; creatorId: string },
     userId: string,
-  ): Promise<void> {
+  ): Promise<SessionChange> {
     const sessions = em.getRepository(Session);
     let session = await sessions.findOne({ where: { honkId: honk.id } });
     if (!session) {
@@ -55,22 +58,30 @@ export class SessionsService {
       userId,
       ParticipantRole.MEMBER,
     );
-    // notify all current participants (including joiner)
-    const present = await em.getRepository(SessionParticipant).find({
-      where: { sessionId: session.id, leftAt: IsNull() },
-    });
-    this.events.emitToMany(
-      present.map((p) => p.userId),
-      'session:updated',
-      { sessionId: session.id, joinedUserId: userId },
-    );
+    return {
+      sessionId: session.id,
+      participantIds: await this.presentIds(em, session.id),
+    };
   }
 
-  async endForHonk(em: EntityManager, honkId: string): Promise<void> {
+  // runs inside honk transaction
+  async endForHonk(
+    em: EntityManager,
+    honkId: string,
+  ): Promise<SessionChange | null> {
     const session = await em
       .getRepository(Session)
       .findOne({ where: { honkId, status: SessionStatus.ACTIVE } });
-    if (session) await this.end(em, session);
+    if (!session) return null;
+    const participantIds = await this.presentIds(em, session.id);
+    await this.end(em, session);
+    return { sessionId: session.id, participantIds };
+  }
+
+  async leaveAll(userId: string): Promise<void> {
+    for (const session of await this.listActive(userId)) {
+      await this.leave(session.id, userId);
+    }
   }
 
   async leave(sessionId: string, userId: string): Promise<void> {
@@ -110,11 +121,7 @@ export class SessionsService {
       if (session.creatorId !== userId) {
         throw new ForbiddenException('Only host can disband');
       }
-      participantIds = (
-        await em.getRepository(SessionParticipant).find({
-          where: { sessionId, leftAt: IsNull() },
-        })
-      ).map((p) => p.userId);
+      participantIds = await this.presentIds(em, sessionId);
       await this.end(em, session);
     });
     this.events.emitToMany(participantIds, 'session:ended', { sessionId });
@@ -149,6 +156,16 @@ export class SessionsService {
         honkMap.get(s.honkId)?.gameId ?? 0,
       ),
     );
+  }
+
+  private async presentIds(
+    em: EntityManager,
+    sessionId: string,
+  ): Promise<string[]> {
+    const present = await em
+      .getRepository(SessionParticipant)
+      .find({ where: { sessionId, leftAt: IsNull() } });
+    return present.map((p) => p.userId);
   }
 
   private async findActiveForUpdate(

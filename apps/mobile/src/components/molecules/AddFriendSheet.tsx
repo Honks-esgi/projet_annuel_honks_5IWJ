@@ -16,7 +16,7 @@ import { HText } from '../atoms/HText';
 import { HButton } from '../atoms/HButton';
 import { HSearchInput } from '../atoms/HSearchInput';
 import { colors, spacing } from '../../design/tokens';
-import { api } from '../../lib/api';
+import { api, ApiError } from '../../lib/api';
 import type { ApiPublicUserDto } from '../../lib/api-types';
 import { useAuthStore } from '../../store/auth';
 
@@ -38,6 +38,7 @@ export function AddFriendSheet({ visible, onClose, onAdded }: Props) {
   const [scanResult, setScanResult] = useState<ApiPublicUserDto | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const [addQuery, setAddQuery] = useState('');
+  const [sendError, setSendError] = useState<string | null>(null);
   const [searchResults, setSearchResults] = useState<ApiPublicUserDto[]>([]);
   const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
   const slideAnim = useRef(new Animated.Value(600)).current;
@@ -48,6 +49,7 @@ export function AddFriendSheet({ visible, onClose, onAdded }: Props) {
       setScanned(false);
       setScanResult(null);
       setScanError(null);
+      setSendError(null);
       setAddQuery('');
       setSearchResults([]);
       Animated.spring(slideAnim, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
@@ -74,13 +76,15 @@ export function AddFriendSheet({ visible, onClose, onAdded }: Props) {
 
   const sendRequest = async (targetUserId: string) => {
     setPendingIds((s) => new Set(s).add(targetUserId));
+    setSendError(null);
     try {
       await api.post('/friends/requests', { targetUserId });
       setSearchResults((prev) => prev.filter((u) => u.id !== targetUserId));
       setScanResult(null);
       onAdded();
-    } catch {
-      /* silent */
+    } catch (e) {
+      const already = e instanceof ApiError && e.status === 409;
+      setSendError(already ? 'Demande déjà envoyée, ou vous êtes déjà amis' : 'Demande non envoyée, réessaie');
     } finally {
       setPendingIds((s) => { const n = new Set(s); n.delete(targetUserId); return n; });
     }
@@ -138,6 +142,12 @@ export function AddFriendSheet({ visible, onClose, onAdded }: Props) {
             </TouchableOpacity>
           ))}
         </View>
+
+        {sendError && (
+          <HText variant="label" color={colors.danger} accessibilityRole="alert" style={styles.center}>
+            {sendError}
+          </HText>
+        )}
 
         {/* My QR tab */}
         {tab === 'myqr' && (

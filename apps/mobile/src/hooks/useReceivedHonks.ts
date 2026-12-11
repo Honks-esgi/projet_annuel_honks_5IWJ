@@ -1,9 +1,10 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { api } from '../lib/api';
 import type { ApiFriendDto, ApiGameDto, ApiHonkDto } from '../lib/api-types';
 import { toReceivedHonks, type ReceivedHonk } from '../lib/honks';
 import { useAuthStore } from '../store/auth';
+import { useNotifStore } from '../store/notifs';
 
 export type HonkAction = 'accept' | 'decline';
 
@@ -13,6 +14,7 @@ function message(e: unknown, fallback: string): string {
 
 export function useReceivedHonks() {
   const userId = useAuthStore((s) => s.user?.id);
+  const honksVersion = useNotifStore((s) => s.honksVersion);
   const [honks, setHonks]           = useState<ReceivedHonk[]>([]);
   const [loading, setLoading]       = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -46,6 +48,11 @@ export function useReceivedHonks() {
       return () => { focused.current = false; };
     }, [load]),
   );
+
+  // reload on socket events
+  useEffect(() => {
+    if (honksVersion > 0 && focused.current) void load();
+  }, [honksVersion, load]);
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
