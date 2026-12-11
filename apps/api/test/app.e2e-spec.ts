@@ -1,3 +1,6 @@
+import { readdir, rm, stat } from 'node:fs/promises';
+import { basename, join } from 'node:path';
+import sharp from 'sharp';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
@@ -158,6 +161,28 @@ describe('Honks API (e2e, PostgreSQL)', () => {
         .expect(200);
     });
 
+    it('changing the password keeps the device signed in', async () => {
+      const newPassword = 'An0ther-Password!';
+      const res = await http()
+        .post('/api/v1/users/me/password')
+        .auth(dave.token, { type: 'bearer' })
+        .send({ currentPassword: PASSWORD, newPassword })
+        .expect(200);
+      const tokens = res.body as { refresh_token: string };
+      await http()
+        .post('/api/v1/auth/refresh')
+        .send({ refreshToken: dave.refresh })
+        .expect(401);
+      await http()
+        .post('/api/v1/auth/refresh')
+        .send({ refreshToken: tokens.refresh_token })
+        .expect(200);
+      await http()
+        .post('/api/v1/auth/login')
+        .send({ username: 'dave', password: newPassword })
+        .expect(200);
+    });
+
     it('search requires a query and never returns the requester', async () => {
       await http()
         .get('/api/v1/users/search')
@@ -172,6 +197,70 @@ describe('Honks API (e2e, PostgreSQL)', () => {
       expect(users.map((u) => u.id)).toContain(alice.id);
       expect(users.map((u) => u.id)).not.toContain(chloe.id);
       expect(users[0]).not.toHaveProperty('email');
+    });
+  });
+
+  describe('avatars', () => {
+    const avatarDir = join(process.cwd(), 'uploads', 'avatars');
+    let tinyJpeg: Buffer;
+
+    beforeAll(async () => {
+      tinyJpeg = await sharp({
+        create: {
+          width: 1,
+          height: 1,
+          channels: 3,
+          background: { r: 255, g: 0, b: 0 },
+        },
+      })
+        .jpeg()
+        .toBuffer();
+    });
+
+    const upload = async (account: Account) => {
+      const res = await http()
+        .post('/api/v1/users/me/avatar')
+        .auth(account.token, { type: 'bearer' })
+        .attach('avatar', tinyJpeg, {
+          filename: 'avatar.jpg',
+          contentType: 'image/jpeg',
+        })
+        .expect(201);
+      return (res.body as { avatarUrl: string }).avatarUrl;
+    };
+
+    const fileExists = async (url: string) => {
+      await stat(join(avatarDir, basename(url)));
+    };
+    const fileMissing = async (url: string) => {
+      await expect(stat(join(avatarDir, basename(url)))).rejects.toThrow(
+        'ENOENT',
+      );
+    };
+
+    afterAll(async () => {
+      const files = await readdir(avatarDir);
+      await Promise.all(
+        files
+          .filter((f) => f.startsWith(alice.id) || f.startsWith(bob.id))
+          .map((f) => rm(join(avatarDir, f))),
+      );
+    });
+
+    it('two users never share the same file', async () => {
+      const aliceUrl = await upload(alice);
+      const bobUrl = await upload(bob);
+      expect(aliceUrl).not.toBe(bobUrl);
+      await fileExists(aliceUrl);
+      await fileExists(bobUrl);
+    });
+
+    it('a new photo gets a new url and removes the old file', async () => {
+      const first = await upload(alice);
+      const second = await upload(alice);
+      expect(second).not.toBe(first);
+      await fileExists(second);
+      await fileMissing(first);
     });
   });
 

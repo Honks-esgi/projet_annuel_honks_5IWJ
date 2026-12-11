@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import Constants from 'expo-constants';
+import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,7 +8,6 @@ import { colors, spacing } from '../design/tokens';
 import { api } from '../lib/api';
 import { toApiStatus, toUiStatus, UI_STATUSES, type UiUserStatus } from '../lib/user-status';
 import { HText } from '../components/atoms/HText';
-import { HBadge } from '../components/atoms/HBadge';
 import { HToggle } from '../components/atoms/HToggle';
 import { HStatusChip } from '../components/atoms/HStatusChip';
 import { HScreenHeader } from '../components/molecules/HScreenHeader';
@@ -15,40 +15,25 @@ import { HSettingsCard } from '../components/molecules/HSettingsCard';
 import { HSettingsRow } from '../components/molecules/HSettingsRow';
 import { BottomNavBar } from '../components/molecules/BottomNavBar';
 import { StatusDot } from '../components/atoms/StatusDot';
+import { HAvatar } from '../components/atoms/HAvatar';
 import { useAuthStore } from '../store/auth';
+import { useNotifStore } from '../store/notifs';
+import { disconnectSocket } from '../store/socket';
 
-type Notifs = { honks: boolean; sessions: boolean; friendRequests: boolean; invitations: boolean };
+type NotifKey = 'notifHonks' | 'notifSessions' | 'notifFriendRequests' | 'notifInvitations';
 
 export function SettingsScreen() {
   const user     = useAuthStore((s) => s.user);
-  const storeLogout = useAuthStore((s) => s.logout);
+  const storeLogout   = useAuthStore((s) => s.logout);
+  const resetNotifs   = useNotifStore((s) => s.reset);
 
   const logout = async () => {
     await api.post('/auth/logout').catch(() => undefined);
+    disconnectSocket();
+    resetNotifs();
     storeLogout();
   };
 
-  const confirmDeleteAccount = () => {
-    Alert.alert(
-      'Supprimer le compte',
-      'Cette action est irréversible. Toutes vos données seront supprimées.',
-      [
-        { text: 'Annuler', style: 'cancel' },
-        {
-          text: 'Supprimer',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await api.delete('/users/me');
-              storeLogout();
-            } catch {
-              Alert.alert('Erreur', 'Impossible de supprimer le compte.');
-            }
-          },
-        },
-      ],
-    );
-  };
   const setUser = useAuthStore((s) => s.setUser);
   const [status, setStatus] = useState<UiUserStatus>(toUiStatus(user?.status));
   const [statusError, setStatusError] = useState<string | null>(null);
@@ -64,12 +49,15 @@ export function SettingsScreen() {
       setStatusError(e instanceof Error ? e.message : 'Statut non mis à jour');
     }
   };
-  const [notifs, setNotifs]  = useState<Notifs>({
-    honks: true, sessions: true, friendRequests: true, invitations: false,
-  });
-
-  const toggle = (key: keyof Notifs) =>
-    setNotifs((prev) => ({ ...prev, [key]: !prev[key] }));
+  const toggle = async (key: NotifKey) => {
+    const next = !user?.[key];
+    setUser({ ...user!, [key]: next });
+    try {
+      setUser(await api.patch<NonNullable<typeof user>>('/users/me', { [key]: next }));
+    } catch {
+      setUser({ ...user!, [key]: !next });
+    }
+  };
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
@@ -81,9 +69,9 @@ export function SettingsScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* User card */}
-        <TouchableOpacity style={styles.userCard}>
+        <TouchableOpacity style={styles.userCard} onPress={() => router.push('/(app)/edit-profile' as any)}>
           <View style={styles.avatarWrap}>
-            <View style={styles.avatar} />
+            <HAvatar uri={user?.avatarUrl} size={AVATAR_SIZE} />
             <View style={styles.statusDot}>
               <StatusDot status={status === 'online' ? 'online' : status === 'away' ? 'away' : 'offline'} size={10} />
             </View>
@@ -124,22 +112,22 @@ export function SettingsScreen() {
             <HSettingsRow
               label="Honks reçus"
               icon={<Ionicons name="megaphone-outline" size={18} color={colors.textPrimary} />}
-              right={<HToggle value={notifs.honks} onValueChange={() => toggle('honks')} />}
+              right={<HToggle value={user?.notifHonks ?? true} onValueChange={() => toggle('notifHonks')} />}
             />
             <HSettingsRow
               label="Sessions créées"
               icon={<Ionicons name="game-controller-outline" size={18} color={colors.textPrimary} />}
-              right={<HToggle value={notifs.sessions} onValueChange={() => toggle('sessions')} />}
+              right={<HToggle value={user?.notifSessions ?? true} onValueChange={() => toggle('notifSessions')} />}
             />
             <HSettingsRow
               label="Demandes d'amis"
               icon={<Ionicons name="person-add-outline" size={18} color={colors.textPrimary} />}
-              right={<HToggle value={notifs.friendRequests} onValueChange={() => toggle('friendRequests')} />}
+              right={<HToggle value={user?.notifFriendRequests ?? true} onValueChange={() => toggle('notifFriendRequests')} />}
             />
             <HSettingsRow
               label="Invitations de session"
               icon={<Ionicons name="mail-outline" size={18} color={colors.textPrimary} />}
-              right={<HToggle value={notifs.invitations} onValueChange={() => toggle('invitations')} />}
+              right={<HToggle value={user?.notifInvitations ?? true} onValueChange={() => toggle('notifInvitations')} />}
             />
           </HSettingsCard>
         </View>
@@ -152,15 +140,7 @@ export function SettingsScreen() {
             <HSettingsRow label="Changer le mot de passe" chevron onPress={() => router.push('/(app)/change-password' as any)} />
             <HSettingsRow
               label="Comptes liés"
-              right={
-                <HBadge
-                  variant="pill"
-                  label="GOOGLE"
-                  bg={colors.onlineSubtle}
-                  color={colors.online}
-                  border={colors.online}
-                />
-              }
+              right={<HText variant="label" color={colors.textMuted}>Aucun</HText>}
             />
           </HSettingsCard>
         </View>
@@ -171,11 +151,11 @@ export function SettingsScreen() {
           <HSettingsCard>
             <HSettingsRow
               label="Langue"
-              right={<HText variant="label" color={colors.textMuted}>Français</HText>}
+              right={<HText variant="label" color={colors.textMuted}>Bientôt</HText>}
             />
             <HSettingsRow
               label="Version"
-              right={<HText variant="label" color={colors.textMuted}>1.0.0</HText>}
+              right={<HText variant="label" color={colors.textMuted}>{Constants.expoConfig?.version ?? '—'}</HText>}
             />
           </HSettingsCard>
         </View>
@@ -200,7 +180,7 @@ export function SettingsScreen() {
                 <Ionicons name="trash-outline" size={16} color={colors.danger} />
               </View>
             }
-            onPress={confirmDeleteAccount}
+            onPress={() => router.push('/(app)/delete-account' as any)}
           />
         </HSettingsCard>
       </ScrollView>
@@ -228,12 +208,6 @@ const styles = StyleSheet.create({
     borderColor:     colors.border,
   },
   avatarWrap: { position: 'relative', width: AVATAR_SIZE, height: AVATAR_SIZE },
-  avatar: {
-    width:           AVATAR_SIZE,
-    height:          AVATAR_SIZE,
-    borderRadius:    AVATAR_SIZE / 2,
-    backgroundColor: colors.surfaceAlt,
-  },
   statusDot: { position: 'absolute', bottom: 0, right: 0 },
   userInfo:  { flex: 1, gap: 2 },
   userName:  { fontFamily: 'Syne_800ExtraBold', fontSize: 17 },

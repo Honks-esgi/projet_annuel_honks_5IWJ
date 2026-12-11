@@ -9,4 +9,5 @@ export class GameDto {
   offlineMax: number;
   active: boolean;
   updatedAt: Date;
+  isFavorite: boolean;
 }

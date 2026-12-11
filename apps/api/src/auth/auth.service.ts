@@ -60,6 +60,7 @@ export class AuthService {
     ) {
       throw new UnauthorizedException('Invalid refresh token');
     }
+    await this.usersService.markLogin(user.id);
     return this.generateTokens(user);
   }
 
@@ -72,7 +73,7 @@ export class AuthService {
     return { user: toUserDto(user), ...tokens };
   }
 
-  private async generateTokens(
+  async generateTokens(
     user: Pick<User, 'id' | 'username'>,
   ): Promise<TokensDto> {
     const payload: JwtPayload = { sub: user.id, username: user.username };

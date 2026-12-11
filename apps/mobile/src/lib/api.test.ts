@@ -57,6 +57,18 @@ describe('api client', () => {
     expect(refreshes).toHaveLength(1);
   });
 
+  it('uploads a form without json encoding, and refreshes like any request', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({ status: 401 }))
+      .mockResolvedValueOnce(json({ status: 200, body: { access_token: 'new-access', refresh_token: 'new-refresh' } }))
+      .mockResolvedValueOnce(json({ status: 201, body: user }));
+    const form = new FormData();
+    await expect(api.upload('/users/me/avatar', form)).resolves.toEqual(user);
+    const [, init] = fetchMock.mock.calls[2];
+    expect(init.body).toBe(form);
+    expect(init.headers).not.toHaveProperty('Content-Type');
+  });
+
   it('logs out when the refresh fails', async () => {
     fetchMock.mockResolvedValueOnce(json({ status: 401 })).mockResolvedValueOnce(json({ status: 401 }));
     await expect(api.get('/users/me')).rejects.toMatchObject({ status: 401 });

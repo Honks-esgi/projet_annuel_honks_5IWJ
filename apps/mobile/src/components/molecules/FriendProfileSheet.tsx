@@ -7,13 +7,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing } from '../../design/tokens';
 import { HText } from '../atoms/HText';
+import { HAvatar } from '../atoms/HAvatar';
 import { StatusDot } from '../atoms/StatusDot';
 import type { FriendListItem } from './FriendRow';
 
 type Props = {
-  friend:  FriendListItem | null;
-  visible: boolean;
-  onClose: () => void;
+  friend:    FriendListItem | null;
+  visible:   boolean;
+  onClose:   () => void;
+  onMessage: () => void;
+  onRemove:  () => void;
 };
 
 function statusText(friend: FriendListItem): string {
@@ -25,11 +28,11 @@ function statusText(friend: FriendListItem): string {
 
 function statusColor(status: FriendListItem['status']): string {
   if (status === 'online') return colors.online;
-  if (status === 'away')   return colors.danger;
+  if (status === 'away')   return colors.away;
   return colors.textMuted;
 }
 
-export function FriendProfileSheet({ friend, visible, onClose }: Props) {
+export function FriendProfileSheet({ friend, visible, onClose, onMessage, onRemove }: Props) {
   const insets     = useSafeAreaInsets();
   const slideAnim  = useRef(new Animated.Value(500)).current;
 
@@ -58,31 +61,20 @@ export function FriendProfileSheet({ friend, visible, onClose }: Props) {
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={handleClose}>
-      {/* Backdrop — dark layered overlay simulating blur. Replace with:
-          import { BlurView } from 'expo-blur'; (run: npx expo install expo-blur)
-          <BlurView intensity={50} tint="dark" style={StyleSheet.absoluteFillObject}>
-            <TouchableWithoutFeedback onPress={handleClose}>
-              <View style={{ flex: 1 }} />
-            </TouchableWithoutFeedback>
-          </BlurView>
-      */}
       <TouchableWithoutFeedback onPress={handleClose}>
         <View style={styles.backdrop} />
       </TouchableWithoutFeedback>
 
-      {/* Sheet panel */}
       <Animated.View
         style={[styles.sheet, { paddingBottom: insets.bottom + spacing.xl, transform: [{ translateY: slideAnim }] }]}
       >
-        {/* Handle */}
         <View style={styles.handleWrap}>
           <View style={styles.handle} />
         </View>
 
-        {/* User info */}
         <View style={styles.userInfo}>
           <View style={styles.avatarWrap}>
-            <View style={styles.avatar} />
+            <HAvatar uri={friend.avatarUrl} size={AVATAR} />
             <View style={styles.dot}>
               <StatusDot status={friend.status} size={10} />
             </View>
@@ -97,25 +89,29 @@ export function FriendProfileSheet({ friend, visible, onClose }: Props) {
 
         <View style={styles.separator} />
 
-        {/* Actions */}
         <View style={styles.actions}>
-          <TouchableOpacity style={[styles.action, styles.actionHighlighted]}>
-            <Ionicons name="person-outline" size={22} color={colors.textPrimary} />
-            <HText variant="bodySmall" color={colors.textPrimary}>Voir le profil</HText>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.action}>
+          <TouchableOpacity
+            style={styles.action}
+            onPress={onMessage}
+            accessibilityRole="button"
+            accessibilityLabel="Envoyer un message"
+          >
             <Ionicons name="chatbubble-outline" size={22} color={colors.textPrimary} />
             <HText variant="bodySmall" color={colors.textPrimary}>Envoyer un message</HText>
           </TouchableOpacity>
 
           <View style={styles.divider} />
 
-          <TouchableOpacity style={styles.action}>
+          <TouchableOpacity
+            style={styles.action}
+            onPress={onRemove}
+            accessibilityRole="button"
+            accessibilityLabel="Retirer des amis"
+          >
             <View style={styles.dangerIcon}>
-              <Ionicons name="ban-outline" size={22} color={colors.danger} />
+              <Ionicons name="person-remove-outline" size={22} color={colors.danger} />
             </View>
-            <HText variant="bodySmall" color={colors.danger}>Bloquer</HText>
+            <HText variant="bodySmall" color={colors.danger}>Retirer des amis</HText>
           </TouchableOpacity>
         </View>
       </Animated.View>
@@ -162,14 +158,6 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   avatarWrap: { position: 'relative', width: AVATAR, height: AVATAR },
-  avatar: {
-    width:           AVATAR,
-    height:          AVATAR,
-    borderRadius:    AVATAR / 2,
-    backgroundColor: colors.surfaceAlt,
-    borderWidth:     1,
-    borderColor:     colors.border,
-  },
   dot:        { position: 'absolute', bottom: 2, right: 2 },
   userName:   { fontFamily: 'Syne_700Bold', fontSize: 15, letterSpacing: 0.375 },
   userStatus: { fontSize: 11, marginTop: 2 },
@@ -182,7 +170,6 @@ const styles = StyleSheet.create({
     padding:       spacing.md,
     borderRadius:  6,
   },
-  actionHighlighted: { backgroundColor: colors.surface },
   divider: {
     height:          1,
     backgroundColor: colors.border,

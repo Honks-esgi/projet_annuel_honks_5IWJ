@@ -58,6 +58,21 @@ export class User {
   @Column({ default: true })
   isActive: boolean;
 
+  @Column({ default: true })
+  notifHonks: boolean;
+
+  @Column({ default: true })
+  notifSessions: boolean;
+
+  @Column({ default: true })
+  notifFriendRequests: boolean;
+
+  @Column({ default: true })
+  notifInvitations: boolean;
+
+  @Column({ type: 'text', nullable: true, select: false })
+  expoPushToken: string | null;
+
   @Column({ type: 'timestamptz', nullable: true })
   lastLoginAt: Date | null;
 

@@ -5,6 +5,7 @@ export class SessionParticipantDto {
   userId: string;
   role: ParticipantRole;
   joinedAt: Date;
+  avatarUrl: string | null;
 }
 
 export class SessionDto {

@@ -25,6 +25,10 @@ export class EnvironmentVariables {
   @IsString()
   CORS_ORIGINS?: string;
 
+  @IsOptional()
+  @IsString()
+  API_BASE_URL?: string;
+
   @ValidateIf((env: EnvironmentVariables) => !env.DB_HOST)
   @IsString()
   DATABASE_URL?: string;
@@ -64,6 +68,26 @@ export class EnvironmentVariables {
   @IsOptional()
   @IsString()
   TRUST_PROXY?: string;
+
+  @IsOptional()
+  @IsString()
+  GARAGE_ENDPOINT?: string;
+
+  @IsOptional()
+  @IsString()
+  GARAGE_ACCESS_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  GARAGE_SECRET_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  GARAGE_BUCKET?: string;
+
+  @IsOptional()
+  @IsString()
+  GARAGE_PUBLIC_URL?: string;
 }
 
 export function validateEnv(config: Record<string, unknown>) {

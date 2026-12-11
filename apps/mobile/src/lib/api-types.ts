@@ -3,6 +3,7 @@ export type ApiGameDto = {
   name: string;
   coverUrl: string | null;
   platforms: string[];
+  isFavorite: boolean;
 };
 
 export type ApiFriendDto = {
@@ -19,6 +20,7 @@ export type ApiHonkDto = {
   id: string;
   creatorId: string;
   gameId: number;
+  gameName?: string;
   message: string | null;
   status: string;
   expiresAt: string;
@@ -33,7 +35,7 @@ export type ApiSessionDto = {
   creatorId: string;
   status: string;
   startedAt: string | null;
-  participants: { userId: string; role: string }[];
+  participants: { userId: string; role: string; avatarUrl: string | null }[];
 };
 
 export type ApiFriendRequestDto = {
@@ -48,6 +50,29 @@ export type ApiFriendRequestDto = {
     avatarUrl: string | null;
     status: string;
   };
+};
+
+export type ApiFlockMemberDto = {
+  userId: string;
+  name: string;
+  avatarUrl: string | null;
+};
+
+export type ApiFlockDto = {
+  id: string;
+  name: string;
+  ownerId: string;
+  members: ApiFlockMemberDto[];
+  createdAt: string;
+};
+
+export type ApiMessageDto = {
+  id: string;
+  senderId: string;
+  recipientId: string;
+  content: string;
+  createdAt: string;
+  readAt: string | null;
 };
 
 export type ApiPublicUserDto = {

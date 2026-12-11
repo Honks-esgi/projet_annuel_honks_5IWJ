@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { mockRepo, MockRepo } from '../test/mock-data-source';
 import { Game } from './game.entity';
+import { UserFavoriteGame } from './user-favorite-game.entity';
 import { GamesService } from './games.service';
 
 describe('GamesService', () => {
@@ -24,19 +25,23 @@ describe('GamesService', () => {
       providers: [
         GamesService,
         { provide: getRepositoryToken(Game), useValue: repo },
+        {
+          provide: getRepositoryToken(UserFavoriteGame),
+          useValue: { find: jest.fn().mockResolvedValue([]) },
+        },
       ],
     }).compile();
     service = module.get(GamesService);
   });
 
   it('lists active games without platform filter', async () => {
-    await service.findAll({});
+    await service.findAll({}, 'user-1');
     expect(qb.where).toHaveBeenCalledWith('g.active = true');
     expect(qb.andWhere).not.toHaveBeenCalled();
   });
 
   it('filters on the platform case-insensitively', async () => {
-    await service.findAll({ platform: 'pc' });
+    await service.findAll({ platform: 'pc' }, 'user-1');
     expect(qb.andWhere).toHaveBeenCalledWith(
       expect.stringContaining('lower(p) = lower(:platform)'),
       { platform: 'pc' },

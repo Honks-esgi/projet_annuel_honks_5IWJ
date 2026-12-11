@@ -1,6 +1,7 @@
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../design/tokens';
+import { HAvatar } from '../atoms/HAvatar';
 import { HText } from '../atoms/HText';
 import { StatusDot } from '../atoms/StatusDot';
 
@@ -21,7 +22,7 @@ export function FriendAvatar(props: Props) {
   if ('addButton' in props && props.addButton) {
     return (
       <TouchableOpacity style={styles.wrap} onPress={props.onPress}>
-        <View style={[styles.avatar, styles.addCircle]}>
+        <View style={[styles.addBase, styles.addCircle]}>
           <Ionicons name="add" size={22} color={colors.textMuted} />
         </View>
         <HText variant="caption" color={colors.textMuted} style={styles.label}>Ajouter</HText>
@@ -34,7 +35,7 @@ export function FriendAvatar(props: Props) {
   return (
     <View style={styles.wrap}>
       <View style={styles.avatarWrap}>
-        <View style={styles.avatar} />
+        <HAvatar uri={friend.avatarUrl} size={AVATAR} />
         <View style={styles.dot}>
           <StatusDot status={friend.status} size={10} />
         </View>
@@ -49,11 +50,10 @@ export function FriendAvatar(props: Props) {
 const styles = StyleSheet.create({
   wrap:      { width: 50, alignItems: 'center', gap: 4 },
   avatarWrap: { position: 'relative', width: AVATAR, height: AVATAR },
-  avatar: {
-    width:           AVATAR,
-    height:          AVATAR,
-    borderRadius:    AVATAR / 2,
-    backgroundColor: colors.surfaceAlt,
+  addBase: {
+    width:        AVATAR,
+    height:       AVATAR,
+    borderRadius: AVATAR / 2,
   },
   addCircle: {
     borderWidth:     1,

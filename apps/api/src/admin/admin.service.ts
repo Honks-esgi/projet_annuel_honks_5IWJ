@@ -4,14 +4,16 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { EventsGateway } from '../events/events.gateway';
 import { Game } from '../games/game.entity';
 import { HonkRecipient } from '../honks/honk-recipient.entity';
 import { Honk, HonkStatus } from '../honks/honk.entity';
 import { Platform } from '../platforms/platform.entity';
 import { SessionParticipant } from '../sessions/session-participant.entity';
 import { Session, SessionStatus } from '../sessions/session.entity';
+import { SessionsService } from '../sessions/sessions.service';
 import { User, UserStatus } from '../users/user.entity';
 import { AdminCreateGameDto, AdminUpdateGameDto } from './dto/admin-game.dto';
 import { AdminUpdateUserDto } from './dto/admin-user.dto';
@@ -19,6 +21,7 @@ import { AdminUpdateUserDto } from './dto/admin-user.dto';
 @Injectable()
 export class AdminService {
   constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
     @InjectRepository(Game)
@@ -33,6 +36,8 @@ export class AdminService {
     private readonly honkRepo: Repository<Honk>,
     @InjectRepository(HonkRecipient)
     private readonly recipientRepo: Repository<HonkRecipient>,
+    private readonly sessionsService: SessionsService,
+    private readonly events: EventsGateway,
   ) {}
 
   async getStats() {
@@ -203,14 +208,20 @@ export class AdminService {
     const participants = await this.participantRepo.find({
       where: { sessionId: id },
     });
+    const presentIds: string[] = [];
     for (const p of participants) {
       if (!p.leftAt) {
+        presentIds.push(p.userId);
         await this.participantRepo.save({ ...p, leftAt: now });
       }
     }
     session.status = SessionStatus.ENDED;
     session.endedAt = now;
-    return this.sessionRepo.save(session);
+    const saved = await this.sessionRepo.save(session);
+    if (presentIds.length > 0) {
+      this.events.emitToMany(presentIds, 'session:ended', { sessionId: id });
+    }
+    return saved;
   }
 
   async listHonks() {
@@ -252,10 +263,37 @@ export class AdminService {
     });
   }
 
-  async cancelHonk(id: string) {
-    const honk = await this.honkRepo.findOne({ where: { id } });
-    if (!honk) throw new NotFoundException(`Honk ${id} not found`);
-    honk.status = HonkStatus.CANCELLED;
-    return this.honkRepo.save(honk);
+  async cancelHonk(id: string): Promise<void> {
+    const { ended, notifyIds } = await this.dataSource.transaction(
+      async (em: EntityManager) => {
+        const repo = em.getRepository(Honk);
+        const honk = await repo.findOne({
+          where: { id },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!honk) throw new NotFoundException(`Honk ${id} not found`);
+
+        let ids: string[] = [];
+        if (honk.status !== HonkStatus.CANCELLED) {
+          await repo.update({ id }, { status: HonkStatus.CANCELLED });
+          const recipients = await em
+            .getRepository(HonkRecipient)
+            .find({ where: { honkId: id } });
+          ids = [
+            ...new Set([honk.creatorId, ...recipients.map((r) => r.userId)]),
+          ];
+        }
+        const sessionChange = await this.sessionsService.endForHonk(em, id);
+        return { ended: sessionChange, notifyIds: ids };
+      },
+    );
+    if (notifyIds.length > 0) {
+      this.events.emitToMany(notifyIds, 'honk:cancelled', { honkId: id });
+    }
+    if (ended) {
+      this.events.emitToMany(ended.participantIds, 'session:ended', {
+        sessionId: ended.sessionId,
+      });
+    }
   }
 }

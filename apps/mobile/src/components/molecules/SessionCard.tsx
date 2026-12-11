@@ -1,23 +1,29 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Image } from 'expo-image';
 import { colors, radii } from '../../design/tokens';
 import { HText } from '../atoms/HText';
+import { HAvatar } from '../atoms/HAvatar';
 
 export type SessionData = {
   id:       string;
   game:     string;
   coverUrl: string | null;
-  players:  { id: string; role: string }[];
+  players:  { id: string; role: string; avatarUrl?: string | null }[];
 };
 
-type Props = { session: SessionData };
+type Props = { session: SessionData; onLeave?: () => void };
 
-export function SessionCard({ session }: Props) {
+export function SessionCard({ session, onLeave }: Props) {
   return (
     <View style={styles.card}>
       {/* Game cover */}
       <View style={styles.left}>
         <View style={styles.coverWrap}>
-          <View style={styles.cover} />
+          {session.coverUrl ? (
+            <Image source={{ uri: session.coverUrl }} style={styles.cover} contentFit="cover" />
+          ) : (
+            <View style={styles.cover} />
+          )}
         </View>
         <View style={styles.info}>
           <HText variant="body" color={colors.textPrimary} style={styles.gameName}>
@@ -30,20 +36,20 @@ export function SessionCard({ session }: Props) {
         </View>
       </View>
       {/* Overlapping avatars */}
-      {session.players.length > 0 && (
+      <View style={styles.right}>
         <View style={styles.avatars}>
-          {session.players.slice(0, 3).map((_, i) => (
-            <View key={i} style={[styles.playerAvatar, { marginLeft: i > 0 ? -12 : 0, zIndex: 3 - i }]} />
+          {session.players.slice(0, 3).map((p, i) => (
+            <View key={p.id} style={{ marginLeft: i > 0 ? -12 : 0, zIndex: 3 - i }}>
+              <HAvatar uri={p.avatarUrl ?? null} size={32} />
+            </View>
           ))}
         </View>
-      )}
-      {session.players.length === 0 && (
-        <View style={styles.avatars}>
-          {[0, 1, 2].map((i) => (
-            <View key={i} style={[styles.playerAvatar, { marginLeft: i > 0 ? -12 : 0, zIndex: 3 - i }]} />
-          ))}
-        </View>
-      )}
+        {onLeave && (
+          <TouchableOpacity style={styles.leaveBtn} onPress={onLeave} activeOpacity={0.75}>
+            <HText variant="label" color={colors.danger} style={styles.leaveBtnText}>QUITTER</HText>
+          </TouchableOpacity>
+        )}
+      </View>
     </View>
   );
 }
@@ -71,7 +77,8 @@ const styles = StyleSheet.create({
     alignItems:      'center',
     justifyContent:  'center',
   },
-  cover: { width: 40, height: 40, backgroundColor: colors.surface },
+  cover:  { width: 40, height: 40, backgroundColor: colors.surface },
+  right:  { flexDirection: 'row', alignItems: 'center', gap: 8 },
   info: { gap: 4 },
   gameName: { fontSize: 15, fontFamily: 'Syne_700Bold', lineHeight: 15 },
   liveRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
@@ -87,13 +94,13 @@ const styles = StyleSheet.create({
     elevation:       2,
   },
   liveText: { letterSpacing: 1 },
-  avatars:  { flexDirection: 'row', alignItems: 'center', paddingRight: 8 },
-  playerAvatar: {
-    width:        32,
-    height:       32,
-    borderRadius: 16,
-    backgroundColor: colors.surfaceAlt,
-    borderWidth:  1,
-    borderColor:  colors.bg,
+  avatars:  { flexDirection: 'row', alignItems: 'center' },
+  leaveBtn: {
+    paddingHorizontal: 10,
+    paddingVertical:   5,
+    borderRadius:      6,
+    borderWidth:       1,
+    borderColor:       colors.danger,
   },
+  leaveBtnText: { fontSize: 10, letterSpacing: 0.5 },
 });

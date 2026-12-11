@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,97 +8,55 @@ import { HText } from '../components/atoms/HText';
 import { HSegmentedControl } from '../components/atoms/HSegmentedControl';
 import { HonkCard } from '../components/molecules/HonkCard';
 import { BottomNavBar } from '../components/molecules/BottomNavBar';
-import { useAuthStore } from '../store/auth';
+import { useReceivedHonks } from '../hooks/useReceivedHonks';
 import { api } from '../lib/api';
-import type { AllReceivedHonk } from '../data/helpers';
-import type { ApiGameDto, ApiFriendDto, ApiHonkDto } from '../lib/api-types';
+import { useNotifStore } from '../store/notifs';
+import type { ApiHonkDto } from '../lib/api-types';
 
-const TABS = ['EN ATTENTE', 'ACCEPTÉS', 'REFUSÉS'];
+const TABS = ['EN ATTENTE', 'ACCEPTÉS', 'REFUSÉS', 'ENVOYÉS'];
+const EMPTY_LABELS = ['en attente', 'accepté', 'refusé', 'envoyé'];
 
 export function HonksScreen() {
-  const user = useAuthStore((s) => s.user);
   const [tabIdx, setTabIdx] = useState(0);
-  const [allHonks, setAllHonks] = useState<AllReceivedHonk[]>([]);
+  const { honks, loading, refreshing, error, pendingId, refresh, respond } = useReceivedHonks();
+  const honksVersion = useNotifStore((s) => s.honksVersion);
+
+  const [sentHonks, setSentHonks]       = useState<ApiHonkDto[]>([]);
+  const [sentLoading, setSentLoading]   = useState(false);
+  const [sentError, setSentError]       = useState<string | null>(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
+    if (tabIdx !== 3) return;
+    setSentLoading(true);
+    setSentError(null);
+    api.get<ApiHonkDto[]>('/honks/sent')
+      .then((honksData) => setSentHonks(honksData))
+      .catch((e) => setSentError(e instanceof Error ? e.message : 'Chargement impossible'))
+      .finally(() => setSentLoading(false));
+  }, [tabIdx, honksVersion]);
 
-    async function load() {
-      try {
-        const [friends, honks, games] = await Promise.all([
-          api.get<ApiFriendDto[]>('/friends'),
-          api.get<ApiHonkDto[]>('/honks/received'),
-          api.get<ApiGameDto[]>('/games'),
-        ]);
-        if (cancelled) return;
-
-        const gameMap  = new Map(games.map((g) => [g.igdbId, g]));
-        const friendMap = new Map(friends.map((f) => [f.userId, f]));
-
-        const mapped: AllReceivedHonk[] = honks.flatMap((honk) => {
-          const myRecipient = honk.recipients.find((r) => r.userId === user?.id);
-          if (!myRecipient) return [];
-          const creator = friendMap.get(honk.creatorId);
-          const game = gameMap.get(honk.gameId);
-          const createdMs = new Date(honk.createdAt).getTime();
-          const expiresMs = new Date(honk.expiresAt).getTime();
-          const agoMin = Math.max(0, Math.round((Date.now() - createdMs) / 60000));
-          const sentAt = agoMin < 60 ? `${agoMin} min` : `${Math.round(agoMin / 60)}h`;
-          const expiresInMin = Math.max(0, Math.round((expiresMs - Date.now()) / 60000));
-          return [{
-            id: honk.id,
-            from: {
-              id: honk.creatorId,
-              name: creator
-                ? `${creator.firstName} ${creator.lastName}`
-                : 'Utilisateur inconnu',
-              avatarUrl: creator?.avatarUrl ?? null,
-            },
-            game: game?.name ?? '?',
-            sentAt,
-            expiresInMin,
-            response: myRecipient.response as AllReceivedHonk['response'],
-          }];
-        });
-
-        setAllHonks(mapped);
-      } catch {
-        // keep empty
-      }
-    }
-
-    void load();
-    return () => { cancelled = true; };
-  }, [user?.id]);
-
-  const respond = async (honkId: string, action: 'accept' | 'decline') => {
+  const cancelHonk = async (id: string) => {
+    setCancellingId(id);
     try {
-      await api.patch(`/honks/${honkId}/respond`, { action });
-      setAllHonks((prev) =>
-        prev.map((h) =>
-          h.id === honkId
-            ? { ...h, response: action === 'accept' ? 'ACCEPTED' : 'DECLINED' }
-            : h,
-        ),
-      );
-    } catch {
-      // silent
+      await api.delete(`/honks/${id}`);
+      setSentHonks((prev) => prev.map((h) => h.id === id ? { ...h, status: 'CANCELLED' } : h));
+    } catch (e) {
+      setSentError(e instanceof Error ? e.message : 'Annulation impossible');
+    } finally {
+      setCancellingId(null);
     }
   };
 
-  const pending  = allHonks.filter((h) => h.response === 'PENDING');
-  const accepted = allHonks.filter((h) => h.response === 'ACCEPTED');
-  const declined = allHonks.filter((h) => h.response === 'DECLINED');
-  const lists    = [pending, accepted, declined];
-
-  const EMPTY_LABELS = ['en attente', 'accepté', 'refusé'];
+  const pending  = honks.filter((h) => h.response === 'PENDING');
+  const accepted = honks.filter((h) => h.response === 'ACCEPTED');
+  const declined = honks.filter((h) => h.response === 'DECLINED');
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
+      {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.menuBtn} activeOpacity={0.7}>
-          <Ionicons name="menu" size={22} color={colors.textLabel} />
-        </TouchableOpacity>
+        <View style={styles.menuBtn} />
 
         <HText variant="displayLg" color={colors.accent} style={styles.title}>HONKS</HText>
 
@@ -114,33 +72,83 @@ export function HonksScreen() {
 
       <View style={styles.headerDivider} />
 
+      {/* Filter tabs */}
       <View style={styles.tabsWrap}>
         <HSegmentedControl tabs={TABS} activeIndex={tabIdx} onSelect={setTabIdx} />
       </View>
 
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
-        {lists[tabIdx].length === 0 ? (
-          <View style={styles.emptyWrap}>
-            <Ionicons name="megaphone-outline" size={36} color={colors.textMuted} />
-            <HText variant="label" color={colors.textMuted} style={styles.emptyText}>
-              Aucun honk {EMPTY_LABELS[tabIdx]}
+      {/* List */}
+      {tabIdx === 3 ? (
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          {sentLoading ? (
+            <ActivityIndicator color={colors.accent} style={styles.loader} />
+          ) : sentError ? (
+            <HText variant="label" color={colors.danger} accessibilityRole="alert" style={styles.errorText}>{sentError}</HText>
+          ) : sentHonks.length === 0 ? (
+            <View style={styles.emptyWrap}>
+              <Ionicons name="megaphone-outline" size={36} color={colors.textMuted} />
+              <HText variant="label" color={colors.textMuted} style={styles.emptyText}>Aucun honk envoyé</HText>
+            </View>
+          ) : (
+            sentHonks.map((h) => (
+              <View key={h.id} style={styles.sentRow}>
+                <View style={styles.sentInfo}>
+                  <HText variant="body" color={colors.textPrimary} style={styles.sentGame}>{h.gameName ?? `#${h.gameId}`}</HText>
+                  <HText variant="caption" color={colors.textMuted}>{h.recipients.length} destinataire{h.recipients.length > 1 ? 's' : ''}</HText>
+                </View>
+                {h.status === 'ACTIVE' ? (
+                  <TouchableOpacity
+                    style={[styles.cancelBtn, cancellingId === h.id && { opacity: 0.5 }]}
+                    disabled={cancellingId === h.id}
+                    onPress={() => void cancelHonk(h.id)}
+                  >
+                    <HText variant="label" color={colors.danger} style={styles.cancelText}>ANNULER</HText>
+                  </TouchableOpacity>
+                ) : (
+                  <HText variant="caption" color={colors.textMuted} style={styles.cancelText}>
+                    {h.status === 'CANCELLED' ? 'ANNULÉ' : 'EXPIRÉ'}
+                  </HText>
+                )}
+              </View>
+            ))
+          )}
+        </ScrollView>
+      ) : (
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />
+          }
+        >
+          {error && (
+            <HText variant="label" color={colors.danger} accessibilityRole="alert" style={styles.errorText}>
+              {error}
             </HText>
-          </View>
-        ) : (
-          lists[tabIdx].map((honk) => (
-            <HonkCard
-              key={honk.id}
-              honk={honk}
-              onAccept={() => void respond(honk.id, 'accept')}
-              onDecline={() => void respond(honk.id, 'decline')}
-            />
-          ))
-        )}
-      </ScrollView>
+          )}
+          {loading ? (
+            <ActivityIndicator color={colors.accent} style={styles.loader} accessibilityLabel="Chargement des Honks" />
+          ) : [pending, accepted, declined][tabIdx].length === 0 ? (
+            <View style={styles.emptyWrap}>
+              <Ionicons name="megaphone-outline" size={36} color={colors.textMuted} />
+              <HText variant="label" color={colors.textMuted} style={styles.emptyText}>
+                Aucun honk {EMPTY_LABELS[tabIdx]}
+              </HText>
+            </View>
+          ) : (
+            [pending, accepted, declined][tabIdx].map((honk) => (
+              <HonkCard
+                key={honk.id}
+                honk={honk}
+                disabled={pendingId === honk.id}
+                onAccept={()  => void respond(honk.id, 'accept')}
+                onDecline={() => void respond(honk.id, 'decline')}
+              />
+            ))
+          )}
+        </ScrollView>
+      )}
 
       <BottomNavBar activeTab="honks" honkBadge={pending.length} />
     </SafeAreaView>
@@ -178,10 +186,10 @@ const styles = StyleSheet.create({
     paddingVertical:   4,
   },
   honkBtnText: {
-    fontFamily: 'IBMPlexMono_400Regular',
-    fontSize:   16,
-    lineHeight: 24,
-    color:      colors.textOnAccent,
+    fontFamily:    'IBMPlexMono_400Regular',
+    fontSize:      16,
+    lineHeight:    24,
+    color:         colors.textOnAccent,
   },
   headerDivider: {
     height:          1,
@@ -200,9 +208,31 @@ const styles = StyleSheet.create({
     gap:               spacing.xl,
   },
   emptyWrap: {
-    alignItems: 'center',
-    paddingTop: 60,
-    gap:        spacing.md,
+    alignItems:  'center',
+    paddingTop:  60,
+    gap:         spacing.md,
   },
   emptyText: { textAlign: 'center', letterSpacing: 0.24, textTransform: 'uppercase' },
+  errorText:  { textAlign: 'center' },
+  loader:     { paddingTop: 60 },
+  sentRow: {
+    flexDirection:   'row',
+    alignItems:      'center',
+    justifyContent:  'space-between',
+    backgroundColor: colors.surface,
+    borderRadius:    10,
+    padding:         spacing.md,
+    borderWidth:     1,
+    borderColor:     colors.border,
+  },
+  sentInfo:    { gap: 2 },
+  sentGame:    { fontFamily: 'Syne_700Bold', fontSize: 14 },
+  cancelBtn: {
+    paddingHorizontal: 10,
+    paddingVertical:   5,
+    borderRadius:      6,
+    borderWidth:       1,
+    borderColor:       colors.danger,
+  },
+  cancelText: { fontSize: 11, letterSpacing: 0.5 },
 });

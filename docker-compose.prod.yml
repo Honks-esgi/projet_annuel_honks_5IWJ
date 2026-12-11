@@ -6,9 +6,63 @@ services:
       target: runner
     environment:
       NODE_ENV: production
+      # client ip behind caddy, otherwise the login limit is shared by everyone
+      TRUST_PROXY: "1"
     command: ["dist/start.js"]
-    volumes: []
+    volumes:
+      - api_uploads:/app/apps/api/uploads
+    healthcheck:
+      # no shell nor wget in the distroless image
+      test:
+        - CMD
+        - /nodejs/bin/node
+        - -e
+        - "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
   web:
     image: ${REGISTRY_NAMESPACE:-jsankare}/honks-web:${TAG:-develop}
-    volumes: []
+    environment:
+      NODE_ENV: production
+    # an empty list would keep the dev mounts over the built app
+    volumes: !reset []
+
+  adminer:
+    image: adminer:5.3.0
+    profiles: []
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  garage:
+    image: dxflrs/garage:v2.6.0
+    restart: unless-stopped
+    volumes:
+      - garage_meta:/var/lib/garage/meta
+      - garage_data:/var/lib/garage/data
+      - ./garage.toml:/etc/garage.toml:ro
+    ports:
+      - "127.0.0.1:3900:3900"
+      - "127.0.0.1:3903:3903"
+    environment:
+      GARAGE_CONFIG_FILE: /etc/garage.toml
+    secrets:
+      - garage_rpc_secret
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3903/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  api_uploads:
+  garage_meta:
+  garage_data:
+
+secrets:
+  garage_rpc_secret:
+    file: ./secrets/garage_rpc_secret

@@ -6,7 +6,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { User } from '../users/user.entity';
 import { AuthService } from './auth.service';
 import { CurrentUser } from './current-user.decorator';
@@ -16,8 +16,8 @@ import { RegisterDto } from './dto/register.dto';
 import { LocalAuthGuard } from './local-auth.guard';
 import { Public } from './public.decorator';
 
-// bruteforce limit per ip
 @UseGuards(ThrottlerGuard)
+@Throttle({ auth: {} })
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}

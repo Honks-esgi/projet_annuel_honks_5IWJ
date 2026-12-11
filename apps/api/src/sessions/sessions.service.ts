@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull } from 'typeorm';
+import { EventsGateway } from '../events/events.gateway';
 import { SessionDto, SessionParticipantDto } from './dto/session.dto';
 import {
   ParticipantRole,
@@ -13,17 +14,24 @@ import {
 } from './session-participant.entity';
 import { Session, SessionStatus } from './session.entity';
 import { Honk } from '../honks/honk.entity';
+import { User } from '../users/user.entity';
+
+// who to notify once the transaction is committed
+export type SessionChange = { sessionId: string; participantIds: string[] };
 
 @Injectable()
 export class SessionsService {
-  constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly events: EventsGateway,
+  ) {}
 
   // runs inside honk transaction
   async joinForHonk(
     em: EntityManager,
     honk: { id: string; creatorId: string },
     userId: string,
-  ): Promise<void> {
+  ): Promise<SessionChange> {
     const sessions = em.getRepository(Session);
     let session = await sessions.findOne({ where: { honkId: honk.id } });
     if (!session) {
@@ -51,40 +59,73 @@ export class SessionsService {
       userId,
       ParticipantRole.MEMBER,
     );
+    return {
+      sessionId: session.id,
+      participantIds: await this.presentIds(em, session.id),
+    };
   }
 
-  async endForHonk(em: EntityManager, honkId: string): Promise<void> {
+  // runs inside honk transaction
+  async endForHonk(
+    em: EntityManager,
+    honkId: string,
+  ): Promise<SessionChange | null> {
     const session = await em
       .getRepository(Session)
       .findOne({ where: { honkId, status: SessionStatus.ACTIVE } });
-    if (session) await this.end(em, session);
+    if (!session) return null;
+    const participantIds = await this.presentIds(em, session.id);
+    await this.end(em, session);
+    return { sessionId: session.id, participantIds };
+  }
+
+  async leaveAll(userId: string): Promise<void> {
+    for (const session of await this.listActive(userId)) {
+      await this.leave(session.id, userId);
+    }
   }
 
   async leave(sessionId: string, userId: string): Promise<void> {
+    let participantIds: string[] = [];
+    let ended = false;
     await this.dataSource.transaction(async (em) => {
       const session = await this.findActiveForUpdate(em, sessionId);
+      const present = await em.getRepository(SessionParticipant).find({
+        where: { sessionId, leftAt: IsNull() },
+      });
+      participantIds = present.map((p) => p.userId);
       if (session.creatorId === userId) {
         await this.end(em, session);
+        ended = true;
         return;
       }
       const participants = em.getRepository(SessionParticipant);
-      const mine = await participants.findOne({
-        where: { sessionId, userId, leftAt: IsNull() },
-      });
+      const mine = present.find((p) => p.userId === userId);
       if (!mine) throw new ForbiddenException('Not a participant');
       mine.leftAt = new Date();
       await participants.save(mine);
     });
+    if (ended) {
+      this.events.emitToMany(participantIds, 'session:ended', { sessionId });
+    } else {
+      this.events.emitToMany(participantIds, 'session:updated', {
+        sessionId,
+        leftUserId: userId,
+      });
+    }
   }
 
   async disband(sessionId: string, userId: string): Promise<void> {
+    let participantIds: string[] = [];
     await this.dataSource.transaction(async (em) => {
       const session = await this.findActiveForUpdate(em, sessionId);
       if (session.creatorId !== userId) {
         throw new ForbiddenException('Only host can disband');
       }
+      participantIds = await this.presentIds(em, sessionId);
       await this.end(em, session);
     });
+    this.events.emitToMany(participantIds, 'session:ended', { sessionId });
   }
 
   async listActive(userId: string): Promise<SessionDto[]> {
@@ -109,13 +150,31 @@ export class SessionsService {
       where: { id: In(sessions.map((s) => s.honkId)) },
     });
     const honkMap = new Map(honks.map((h) => [h.id, h]));
+    const allUserIds = [...new Set(present.map((p) => p.userId))];
+    const users = allUserIds.length
+      ? await this.dataSource
+          .getRepository(User)
+          .find({ where: { id: In(allUserIds) } })
+      : [];
+    const avatarMap = new Map(users.map((u) => [u.id, u.avatarUrl]));
     return sessions.map((s) =>
       this.toDto(
         s,
         present.filter((p) => p.sessionId === s.id),
         honkMap.get(s.honkId)?.gameId ?? 0,
+        avatarMap,
       ),
     );
+  }
+
+  private async presentIds(
+    em: EntityManager,
+    sessionId: string,
+  ): Promise<string[]> {
+    const present = await em
+      .getRepository(SessionParticipant)
+      .find({ where: { sessionId, leftAt: IsNull() } });
+    return present.map((p) => p.userId);
   }
 
   private async findActiveForUpdate(
@@ -169,6 +228,7 @@ export class SessionsService {
     session: Session,
     participants: SessionParticipant[],
     gameId = 0,
+    avatarMap: Map<string, string | null> = new Map(),
   ): SessionDto {
     return {
       id: session.id,
@@ -181,6 +241,7 @@ export class SessionsService {
         userId: p.userId,
         role: p.role,
         joinedAt: p.joinedAt,
+        avatarUrl: avatarMap.get(p.userId) ?? null,
       })),
     };
   }

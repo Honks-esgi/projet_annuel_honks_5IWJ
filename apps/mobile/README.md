@@ -1,81 +1,23 @@
-# Mobile Honks (React Native)
-
-Ce dossier contiendra l'application mobile du projet Honks.
-
-## Responsabilites
-
-- Selection d'un jeu et creation d'une demande de session
-- Envoi de notifications push aux amis
-- Reponse rapide: Honk back / No Honk
-- Gestion des invitations en cours de session
-- Support potentiel audio/WebRTC via react-native-webrtc (bonus)
-
-## Stack cible
-
-- React Native
-- Socket.io client
-- react-native-webrtc
-- Jest (tests)
-
-## Notes
-
-- Aucun code n'est initialise pour l'instant.
-- L'implementation sera ajoutee dans les prochaines etapes du projet.
-
-
-# Welcome to your Expo app 👋
-
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
-
-## Get started
-
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+# Application mobile Honks (Expo)
 
 ```bash
-npm run reset-project
+cp apps/mobile/.env.example apps/mobile/.env   # mettre l'IP du PC : EXPO_PUBLIC_API_URL=http://192.168.x.x:3000
+npm run dev:mobile                             # depuis la racine, puis scanner le QR code avec Expo Go
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Dans le terminal Expo : `a` ouvre un émulateur Android, `w` ouvre la version navigateur.
 
-### Other setup steps
+## Organisation
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+- `app/` : les routes (expo-router). `(auth)` regroupe la connexion et l'inscription, `(app)` les écrans connectés.
+- `src/screens/` : les écrans.
+- `src/components/` : les composants réutilisables.
+- `src/lib/api.ts` : le client HTTP (jeton, renouvellement automatique).
+- `src/store/auth.ts` : la session, stockée dans SecureStore.
 
-## Learn more
+## Commandes
 
-To learn more about developing your project with Expo, look at the following resources:
+`npm run lint`, `npm run typecheck`, `npm test` (dans `apps/mobile`).
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Les APK se construisent avec EAS (`eas.json`), par exemple :
+`npx eas build -p android --profile preview`.

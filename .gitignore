@@ -60,3 +60,4 @@ infra/**/secrets/
 *.bak
 *.backup
 restic-cache/
+secrets/
