@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { resolve as resolvePath } from 'node:path';
 import {
   BadRequestException,
   Body,
@@ -115,11 +116,13 @@ export class UsersController {
     // validate magic bytes — sharp throws on non-image input, stripping polyglot payloads
     // shortcut: disk-only; S3 path needs a streaming re-encode before upload
     if (!useS3 && file.path) {
-      await sharp(file.path)
+      // resolve to constrain path to the known upload dir before any fs operation
+      const safePath = resolvePath(AVATAR_DIR, file.filename);
+      await sharp(safePath)
         .metadata()
         .catch(async () => {
           const { rm } = await import('node:fs/promises');
-          await rm(file.path, { force: true });
+          await rm(safePath, { force: true });
           throw new BadRequestException('Invalid image file');
         });
     }
