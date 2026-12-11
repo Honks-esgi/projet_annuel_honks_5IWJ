@@ -2,12 +2,14 @@ import { useEffect } from 'react';
 import { Redirect, Stack } from 'expo-router';
 import { api } from '@/src/lib/api';
 import { colors } from '@/src/design/tokens';
+import { usePushToken } from '@/src/hooks/usePushToken';
 import { useAuthStore, type AuthUser } from '@/src/store/auth';
 import { connectSocket, disconnectSocket } from '@/src/store/socket';
 
 export default function AppLayout() {
   const userId = useAuthStore((s) => s.user?.id);
   const setUser = useAuthStore((s) => s.setUser);
+  usePushToken(userId);
 
   useEffect(() => {
     if (!userId) return;

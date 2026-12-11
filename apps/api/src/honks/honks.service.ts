@@ -10,6 +10,7 @@ import { DataSource, EntityManager, In, LessThan } from 'typeorm';
 import { EventsGateway } from '../events/events.gateway';
 import { FriendsService } from '../friends/friends.service';
 import { GamesService } from '../games/games.service';
+import { PushService } from '../notifications/push.service';
 import { SessionChange, SessionsService } from '../sessions/sessions.service';
 import { CreateHonkDto } from './dto/create-honk.dto';
 import { HonkDto, HonkRecipientDto } from './dto/honk.dto';
@@ -26,6 +27,7 @@ export class HonksService {
     private readonly gamesService: GamesService,
     private readonly friendsService: FriendsService,
     private readonly events: EventsGateway,
+    private readonly push: PushService,
   ) {}
 
   async create(creatorId: string, dto: CreateHonkDto): Promise<HonkDto> {
@@ -58,6 +60,11 @@ export class HonksService {
     });
     // after commit, clients reload immediately
     this.events.emitToMany(recipientIds, 'honk:received', created);
+    void this.push.send(recipientIds, {
+      title: 'Nouveau Honk !',
+      body: `${created.gameName ?? 'Un ami'} t'invite a jouer`,
+      data: { type: 'honk:received', honkId: created.id },
+    });
     return created;
   }
 
@@ -104,6 +111,13 @@ export class HonksService {
     });
     this.events.emit(dto.creatorId, 'honk:responded', dto);
     this.notifySession(joined, 'session:updated', { joinedUserId: userId });
+    if (action === 'accept') {
+      void this.push.send([dto.creatorId], {
+        title: 'Honk back !',
+        body: `Un ami accepte de jouer a ${dto.gameName ?? 'votre jeu'}`,
+        data: { type: 'honk:responded', honkId: dto.id },
+      });
+    }
     return dto;
   }
 

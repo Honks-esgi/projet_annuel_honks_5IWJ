@@ -5,6 +5,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -24,6 +25,7 @@ import { EventsGateway } from '../events/events.gateway';
 import { AVATAR_DIR, removeAvatarFile } from './avatar-file';
 import { makeS3Storage, deleteS3Object, s3KeyFromUrl } from './s3-storage';
 import { SearchUsersDto } from './dto/search-users.dto';
+import { UpdatePushTokenDto } from './dto/update-push-token.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { PublicUserDto, UserDto } from './dto/user.dto';
 import { toPublicUserDto, toUserDto } from './dto/user.mapper';
@@ -58,6 +60,15 @@ export class UsersController {
     const user = await this.usersService.update(id, dto);
     if (dto.status) await this.events.broadcastStatus(id);
     return toUserDto(user);
+  }
+
+  @Patch('me/push-token')
+  @HttpCode(204)
+  async updatePushToken(
+    @CurrentUserId() id: string,
+    @Body() dto: UpdatePushTokenDto,
+  ): Promise<void> {
+    await this.usersService.update(id, { expoPushToken: dto.token });
   }
 
   @Post('me/avatar')

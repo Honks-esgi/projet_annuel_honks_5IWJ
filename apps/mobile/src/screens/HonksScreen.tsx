@@ -40,7 +40,7 @@ export function HonksScreen() {
     setCancellingId(id);
     try {
       await api.delete(`/honks/${id}`);
-      setSentHonks((prev) => prev.filter((h) => h.id !== id));
+      setSentHonks((prev) => prev.map((h) => h.id === id ? { ...h, status: 'CANCELLED' } : h));
     } catch (e) {
       setSentError(e instanceof Error ? e.message : 'Annulation impossible');
     } finally {
@@ -51,7 +51,6 @@ export function HonksScreen() {
   const pending  = honks.filter((h) => h.response === 'PENDING');
   const accepted = honks.filter((h) => h.response === 'ACCEPTED');
   const declined = honks.filter((h) => h.response === 'DECLINED');
-  const activeSent = sentHonks.filter((h) => h.status === 'ACTIVE');
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
@@ -85,25 +84,31 @@ export function HonksScreen() {
             <ActivityIndicator color={colors.accent} style={styles.loader} />
           ) : sentError ? (
             <HText variant="label" color={colors.danger} accessibilityRole="alert" style={styles.errorText}>{sentError}</HText>
-          ) : activeSent.length === 0 ? (
+          ) : sentHonks.length === 0 ? (
             <View style={styles.emptyWrap}>
               <Ionicons name="megaphone-outline" size={36} color={colors.textMuted} />
               <HText variant="label" color={colors.textMuted} style={styles.emptyText}>Aucun honk envoyé</HText>
             </View>
           ) : (
-            activeSent.map((h) => (
+            sentHonks.map((h) => (
               <View key={h.id} style={styles.sentRow}>
                 <View style={styles.sentInfo}>
                   <HText variant="body" color={colors.textPrimary} style={styles.sentGame}>{h.gameName ?? `#${h.gameId}`}</HText>
                   <HText variant="caption" color={colors.textMuted}>{h.recipients.length} destinataire{h.recipients.length > 1 ? 's' : ''}</HText>
                 </View>
-                <TouchableOpacity
-                  style={[styles.cancelBtn, cancellingId === h.id && { opacity: 0.5 }]}
-                  disabled={cancellingId === h.id}
-                  onPress={() => void cancelHonk(h.id)}
-                >
-                  <HText variant="label" color={colors.danger} style={styles.cancelText}>ANNULER</HText>
-                </TouchableOpacity>
+                {h.status === 'ACTIVE' ? (
+                  <TouchableOpacity
+                    style={[styles.cancelBtn, cancellingId === h.id && { opacity: 0.5 }]}
+                    disabled={cancellingId === h.id}
+                    onPress={() => void cancelHonk(h.id)}
+                  >
+                    <HText variant="label" color={colors.danger} style={styles.cancelText}>ANNULER</HText>
+                  </TouchableOpacity>
+                ) : (
+                  <HText variant="caption" color={colors.textMuted} style={styles.cancelText}>
+                    {h.status === 'CANCELLED' ? 'ANNULÉ' : 'EXPIRÉ'}
+                  </HText>
+                )}
               </View>
             ))
           )}
