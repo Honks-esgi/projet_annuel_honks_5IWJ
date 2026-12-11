@@ -124,10 +124,11 @@ export function DashboardScreen() {
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
       <TopAppBar
-        userName={user ? fullName(user) : ''}
+        userName={user?.username ?? ''}
         avatarUri={user?.avatarUrl}
         notificationCount={notifCount}
         onBellPress={() => router.push('/(app)/notifications' as any)}
+        onAvatarPress={() => router.push('/(app)/edit-profile' as any)}
       />
 
       <ScrollView

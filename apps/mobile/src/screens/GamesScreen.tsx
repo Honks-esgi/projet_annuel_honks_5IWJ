@@ -20,7 +20,7 @@ function openWizard(game: GameItem) {
 export function GamesScreen() {
   const [activeFilter, setActiveFilter] = useState<PlatformFilter>('TOUS');
   const [query, setQuery]               = useState('');
-  const { games, loading, refreshing, error, refresh } = useGames();
+  const { games, loading, refreshing, error, refresh, toggleFavorite } = useGames();
 
   const filtered  = filterGames(games, activeFilter, query);
   const favorites = filtered.filter((g) => g.isFavorite);
@@ -93,7 +93,7 @@ export function GamesScreen() {
               ) : (
                 <View style={styles.grid}>
                   {favorites.map((g) => (
-                    <GameCard key={g.id} game={g} onPress={() => openWizard(g)} />
+                    <GameCard key={g.id} game={g} onPress={() => openWizard(g)} onFavorite={() => void toggleFavorite(g.id)} />
                   ))}
                 </View>
               )}
@@ -108,7 +108,7 @@ export function GamesScreen() {
               ) : (
                 <View style={styles.grid}>
                   {catalogue.map((g) => (
-                    <GameCard key={g.id} game={g} onPress={() => openWizard(g)} />
+                    <GameCard key={g.id} game={g} onPress={() => openWizard(g)} onFavorite={() => void toggleFavorite(g.id)} />
                   ))}
                 </View>
               )}

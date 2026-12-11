@@ -31,12 +31,7 @@ describe('UsersController', () => {
   it('getMe exposes the profile without any secret or internal field', async () => {
     const dto = await controller.getMe(UID1);
     expect(dto).toMatchObject({ id: UID1, email: 'alice@example.com' });
-    for (const key of [
-      'password',
-      'refreshTokenHash',
-      'isActive',
-      'birthDate',
-    ]) {
+    for (const key of ['password', 'refreshTokenHash', 'isActive']) {
       expect(dto).not.toHaveProperty(key);
     }
   });

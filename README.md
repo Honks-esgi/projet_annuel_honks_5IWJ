@@ -15,6 +15,20 @@ Projet annuel ESGI 5IWJ — Florent Grondin, Jordan Sankare, Louis-Martin Vander
 | `apps/web` | Site vitrine Next.js |
 | `infra` | Déploiement (Docker Swarm, K3s) |
 
+## Fonctionnalités
+
+- Envoi de Honks vers des amis pour les inviter a jouer
+- Reponse Honk back / No Honk, creation automatique de session
+- Chat direct entre amis
+- Gestion des flocks (groupes d'amis)
+- Jeux favoris par utilisateur
+- Statut en ligne / AFK / hors ligne en temps reel (WebSocket)
+- Notifications push (Expo)
+- Upload d'avatar, profil editable
+- Rate limiting sur les routes d'authentification
+- Metriques Prometheus (`/metrics`), healthcheck (`/health`)
+- Nettoyage automatique des Honks expires (cron horaire)
+
 ## Prérequis
 
 - Node.js 22.12 ou plus, npm 10 ou plus
@@ -85,6 +99,17 @@ docker run -d --rm --name honks-test-db -e POSTGRES_PASSWORD=test -p 55432:5432 
 TEST_DATABASE_URL=postgresql://postgres:test@localhost:55432/postgres npm run test:e2e
 docker stop honks-test-db
 ```
+
+## Variables d'environnement notables
+
+| Variable | Description | Defaut |
+|---|---|---|
+| `JWT_SECRET` | Secret access token (obligatoire) | |
+| `JWT_REFRESH_SECRET` | Secret refresh token (obligatoire) | |
+| `JWT_EXPIRES_IN` | Duree access token | `15m` |
+| `THROTTLE_AUTH_LIMIT` | Max tentatives login/register par fenetre | `5` |
+| `THROTTLE_AUTH_TTL_MS` | Fenetre de rate limiting auth (ms) | `60000` |
+| `TRUST_PROXY` | Activer si derriere un reverse proxy | |
 
 ## Contribuer
 

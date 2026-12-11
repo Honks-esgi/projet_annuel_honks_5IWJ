@@ -3,6 +3,7 @@ export type ApiGameDto = {
   name: string;
   coverUrl: string | null;
   platforms: string[];
+  isFavorite: boolean;
 };
 
 export type ApiFriendDto = {
