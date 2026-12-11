@@ -9,7 +9,7 @@ import { DataSource, EntityManager, In } from 'typeorm';
 import { EventsGateway } from '../events/events.gateway';
 import { FriendsService } from '../friends/friends.service';
 import { GamesService } from '../games/games.service';
-import { SessionsService } from '../sessions/sessions.service';
+import { SessionChange, SessionsService } from '../sessions/sessions.service';
 import { CreateHonkDto } from './dto/create-honk.dto';
 import { HonkDto, HonkRecipientDto } from './dto/honk.dto';
 import { HonkRecipient, HonkResponse } from './honk-recipient.entity';
@@ -40,7 +40,7 @@ export class HonksService {
     }
     const ttl = dto.expiresInMinutes ?? DEFAULT_TTL_MINUTES;
 
-    return this.dataSource.transaction(async (em) => {
+    const created = await this.dataSource.transaction(async (em) => {
       const honk = await em.getRepository(Honk).save(
         em.getRepository(Honk).create({
           creatorId,
@@ -53,10 +53,11 @@ export class HonksService {
       const recipients = await em
         .getRepository(HonkRecipient)
         .save(recipientIds.map((userId) => ({ honkId: honk.id, userId })));
-      const created = this.toDto(honk, recipients);
-      this.events.emitToMany(recipientIds, 'honk:received', created);
-      return created;
+      return this.toDto(honk, recipients);
     });
+    // after commit, clients reload immediately
+    this.events.emitToMany(recipientIds, 'honk:received', created);
+    return created;
   }
 
   async respond(
@@ -64,7 +65,8 @@ export class HonksService {
     honkId: string,
     action: 'accept' | 'decline',
   ): Promise<HonkDto> {
-    return this.dataSource.transaction(async (em) => {
+    let joined: SessionChange | null = null;
+    const dto = await this.dataSource.transaction(async (em) => {
       // serialize concurrent answers
       const honk = await em.getRepository(Honk).findOne({
         where: { id: honkId },
@@ -88,15 +90,13 @@ export class HonksService {
       await recipients.save(myRow);
 
       if (action === 'accept') {
-        await this.sessionsService.joinForHonk(em, honk, userId);
+        joined = await this.sessionsService.joinForHonk(em, honk, userId);
       }
-      const dto = this.toDto(
-        honk,
-        await recipients.find({ where: { honkId } }),
-      );
-      this.events.emit(honk.creatorId, 'honk:responded', dto);
-      return dto;
+      return this.toDto(honk, await recipients.find({ where: { honkId } }));
     });
+    this.events.emit(dto.creatorId, 'honk:responded', dto);
+    this.notifySession(joined, 'session:updated', { joinedUserId: userId });
+    return dto;
   }
 
   async listReceived(userId: string): Promise<HonkDto[]> {
@@ -119,6 +119,8 @@ export class HonksService {
   }
 
   async cancel(honkId: string, userId: string): Promise<void> {
+    let ended: SessionChange | null = null;
+    let recipientIds: string[] = [];
     await this.dataSource.transaction(async (em: EntityManager) => {
       const repo = em.getRepository(Honk);
       const honk = await repo.findOne({
@@ -131,8 +133,24 @@ export class HonksService {
       }
       if (honk.status === HonkStatus.CANCELLED) return;
       await repo.update({ id: honkId }, { status: HonkStatus.CANCELLED });
-      await this.sessionsService.endForHonk(em, honkId);
+      const recipients = await em
+        .getRepository(HonkRecipient)
+        .find({ where: { honkId } });
+      recipientIds = recipients.map((r) => r.userId);
+      ended = await this.sessionsService.endForHonk(em, honkId);
     });
+    this.events.emitToMany(recipientIds, 'honk:cancelled', { honkId });
+    this.notifySession(ended, 'session:ended');
+  }
+
+  private notifySession(
+    change: SessionChange | null,
+    event: string,
+    extra: Record<string, string> = {},
+  ): void {
+    if (!change) return;
+    const { sessionId, participantIds } = change;
+    this.events.emitToMany(participantIds, event, { sessionId, ...extra });
   }
 
   private async withRecipients(honks: Honk[]): Promise<HonkDto[]> {

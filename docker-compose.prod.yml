@@ -6,13 +6,25 @@ services:
       target: runner
     environment:
       NODE_ENV: production
+      # client ip behind caddy, otherwise the login limit is shared by everyone
+      TRUST_PROXY: "1"
     command: ["dist/start.js"]
     volumes:
       - api_uploads:/app/apps/api/uploads
+    healthcheck:
+      # no shell nor wget in the distroless image
+      test:
+        - CMD
+        - /nodejs/bin/node
+        - -e
+        - "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
   web:
     image: ${REGISTRY_NAMESPACE:-jsankare}/honks-web:${TAG:-develop}
-    volumes: []
+    environment:
+      NODE_ENV: production
+    # an empty list would keep the dev mounts over the built app
+    volumes: !reset []
 
   adminer:
     image: adminer:5.3.0

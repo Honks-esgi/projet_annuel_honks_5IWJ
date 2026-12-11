@@ -50,6 +50,7 @@ describe('HonksService', () => {
   let sessions: { joinForHonk: jest.Mock; endForHonk: jest.Mock };
   let friends: { areAllFriends: jest.Mock };
   let games: { findById: jest.Mock };
+  let events: { emit: jest.Mock; emitToMany: jest.Mock };
 
   beforeEach(async () => {
     honks = mockRepo();
@@ -65,6 +66,7 @@ describe('HonksService', () => {
       endForHonk: jest.fn().mockResolvedValue(undefined),
     };
     friends = { areAllFriends: jest.fn().mockResolvedValue(true) };
+    events = { emit: jest.fn(), emitToMany: jest.fn() };
     games = { findById: jest.fn().mockResolvedValue({ igdbId: 570 }) };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -76,7 +78,7 @@ describe('HonksService', () => {
         { provide: FriendsService, useValue: friends },
         {
           provide: EventsGateway,
-          useValue: { emit: jest.fn(), emitToMany: jest.fn() },
+          useValue: events,
         },
       ],
     }).compile();
@@ -111,6 +113,14 @@ describe('HonksService', () => {
       const delta = res.expiresAt.getTime() - before;
       expect(delta).toBeGreaterThanOrEqual(30 * 60_000 - 50);
       expect(delta).toBeLessThan(31 * 60_000);
+    });
+
+    it('sends nothing when the transaction fails', async () => {
+      honks.save.mockRejectedValue(new Error('db down'));
+      await expect(
+        service.create(UID1, { gameId: 570, recipientIds: [UID2] }),
+      ).rejects.toThrow('db down');
+      expect(events.emitToMany).not.toHaveBeenCalled();
     });
 
     it('refuses recipients who are not friends', async () => {
@@ -215,12 +225,25 @@ describe('HonksService', () => {
 
     it('cancels and ends the attached session', async () => {
       honks.findOne.mockResolvedValue(makeHonk());
+      recipients.find.mockResolvedValue([makeRecipient(UID2)]);
+      sessions.endForHonk.mockResolvedValue({
+        sessionId: 's1',
+        participantIds: [UID1, UID2],
+      });
       await service.cancel(HID, UID1);
       expect(honks.update).toHaveBeenCalledWith(
         { id: HID },
         { status: HonkStatus.CANCELLED },
       );
       expect(sessions.endForHonk).toHaveBeenCalledWith(ds.em, HID);
+      expect(events.emitToMany).toHaveBeenCalledWith([UID2], 'honk:cancelled', {
+        honkId: HID,
+      });
+      expect(events.emitToMany).toHaveBeenCalledWith(
+        [UID1, UID2],
+        'session:ended',
+        { sessionId: 's1' },
+      );
     });
 
     it('404 when the honk does not exist', async () => {

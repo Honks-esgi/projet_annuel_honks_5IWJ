@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { colors, spacing } from '../design/tokens';
@@ -10,42 +10,19 @@ import { HSectionHeader } from '../components/atoms/HSectionHeader';
 import { HScreenHeader } from '../components/molecules/HScreenHeader';
 import { GameCard, type GameItem } from '../components/molecules/GameCard';
 import { BottomNavBar } from '../components/molecules/BottomNavBar';
-import { api } from '../lib/api';
-import type { ApiGameDto } from '../lib/api-types';
+import { useGames } from '../hooks/useGames';
+import { filterGames, PLATFORM_FILTERS, type PlatformFilter } from '../lib/games';
 
-const FILTERS = ['TOUS', 'PC', 'PS5', 'XBOX', 'MOBILE'];
+function openWizard(game: GameItem) {
+  router.push({ pathname: '/(app)/honk-wizard', params: { gameId: game.id } });
+}
 
 export function GamesScreen() {
-  const [games, setGames]           = useState<GameItem[]>([]);
-  const [activeFilter, setActiveFilter] = useState(0);
+  const [activeFilter, setActiveFilter] = useState<PlatformFilter>('TOUS');
   const [query, setQuery]               = useState('');
+  const { games, loading, refreshing, error, refresh } = useGames();
 
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        const data = await api.get<ApiGameDto[]>('/games');
-        if (cancelled) return;
-        setGames(
-          data.map((g) => ({
-            id: String(g.igdbId),
-            name: g.name,
-            coverUrl: g.coverUrl,
-            isFavorite: false,
-            platforms: g.platforms,
-          })),
-        );
-      } catch {
-        // keep empty
-      }
-    }
-    void load();
-    return () => { cancelled = true; };
-  }, []);
-
-  const filtered  = games.filter((g) =>
-    !query || g.name.toLowerCase().includes(query.toLowerCase()),
-  );
+  const filtered  = filterGames(games, activeFilter, query);
   const favorites = filtered.filter((g) => g.isFavorite);
   const catalogue = filtered.filter((g) => !g.isFavorite);
 
@@ -60,58 +37,84 @@ export function GamesScreen() {
         style={styles.scroll}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />
+        }
       >
         <HSearchInput placeholder="Rechercher un jeu .." value={query} onChangeText={setQuery} />
 
+        {/* Platform filters */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filtersRow}
+          accessibilityRole="tablist"
         >
-          {FILTERS.map((f, i) => (
-            <TouchableOpacity
-              key={f}
-              style={[styles.filterChip, i === activeFilter && styles.filterChipActive]}
-              onPress={() => setActiveFilter(i)}
-            >
-              <HText
-                variant="navLabel"
-                color={i === activeFilter ? colors.textOnAccent : colors.textMuted}
-                style={styles.filterLabel}
+          {PLATFORM_FILTERS.map((f) => {
+            const active = f === activeFilter;
+            return (
+              <TouchableOpacity
+                key={f}
+                style={[styles.filterChip, active && styles.filterChipActive]}
+                onPress={() => setActiveFilter(f)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={f === 'TOUS' ? 'Toutes les plateformes' : `Plateforme ${f}`}
               >
-                {f}
-              </HText>
-            </TouchableOpacity>
-          ))}
+                <HText
+                  variant="navLabel"
+                  color={active ? colors.textOnAccent : colors.textMuted}
+                  style={styles.filterLabel}
+                >
+                  {f}
+                </HText>
+              </TouchableOpacity>
+            );
+          })}
         </ScrollView>
 
-        {favorites.length > 0 && (
-          <View style={styles.section}>
-            <HSectionHeader title="MES FAVORIS" />
-            <View style={styles.grid}>
-              {favorites.map((g) => (
-                <GameCard
-                  key={g.id}
-                  game={g}
-                  onPress={() => router.push({ pathname: '/(app)/honk-wizard', params: { gameId: g.id } })}
-                />
-              ))}
-            </View>
-          </View>
+        {error && (
+          <HText variant="label" color={colors.danger} accessibilityRole="alert" style={styles.centerText}>
+            {error}
+          </HText>
         )}
 
-        <View style={styles.section}>
-          <HSectionHeader title="CATALOGUE" />
-          <View style={styles.grid}>
-            {catalogue.map((g) => (
-              <GameCard
-                key={g.id}
-                game={g}
-                onPress={() => router.push({ pathname: '/(app)/honk-wizard', params: { gameId: g.id } })}
-              />
-            ))}
-          </View>
-        </View>
+        {loading ? (
+          <ActivityIndicator color={colors.accent} style={styles.loader} accessibilityLabel="Chargement des jeux" />
+        ) : (
+          <>
+            <View style={styles.section}>
+              <HSectionHeader title="MES FAVORIS" />
+              {favorites.length === 0 ? (
+                <HText variant="label" color={colors.textMuted} style={styles.centerText}>
+                  {'Aucun favori pour l’instant'}
+                </HText>
+              ) : (
+                <View style={styles.grid}>
+                  {favorites.map((g) => (
+                    <GameCard key={g.id} game={g} onPress={() => openWizard(g)} />
+                  ))}
+                </View>
+              )}
+            </View>
+
+            <View style={styles.section}>
+              <HSectionHeader title="CATALOGUE" badge={`${catalogue.length}`} />
+              {catalogue.length === 0 && !error ? (
+                <HText variant="label" color={colors.textMuted} style={styles.centerText}>
+                  Aucun jeu ne correspond
+                </HText>
+              ) : (
+                <View style={styles.grid}>
+                  {catalogue.map((g) => (
+                    <GameCard key={g.id} game={g} onPress={() => openWizard(g)} />
+                  ))}
+                </View>
+              )}
+            </View>
+          </>
+        )}
       </ScrollView>
 
       <BottomNavBar activeTab="games" />
@@ -138,6 +141,8 @@ const styles = StyleSheet.create({
   },
   filterLabel: { fontSize: 13 },
   section:     { gap: spacing.md },
+  centerText: { textAlign: 'center', paddingVertical: spacing.lg },
+  loader:      { paddingTop: 60 },
   grid: {
     flexDirection: 'row',
     flexWrap:      'wrap',

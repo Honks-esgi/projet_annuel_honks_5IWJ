@@ -3,30 +3,34 @@ import { colors, spacing } from '../../design/tokens';
 import { HText } from './HText';
 
 type Props = {
-  tabs:        string[];
-  activeIndex: number;
-  onSelect:    (index: number) => void;
+  tabs:            string[];
+  activeIndex:     number;
+  onSelect:        (index: number) => void;
+  disabledIndices?: number[];
 };
 
-export function HSegmentedControl({ tabs, activeIndex, onSelect }: Props) {
+export function HSegmentedControl({ tabs, activeIndex, onSelect, disabledIndices = [] }: Props) {
   return (
     <View style={styles.container}>
-      {tabs.map((label, i) => (
-        <TouchableOpacity
-          key={label}
-          style={[styles.tab, i === activeIndex && styles.tabActive]}
-          onPress={() => onSelect(i)}
-          activeOpacity={0.75}
-        >
-          <HText
-            variant="label"
-            color={i === activeIndex ? colors.textOnAccent : colors.textMuted}
-            style={styles.label}
+      {tabs.map((label, i) => {
+        const disabled = disabledIndices.includes(i);
+        return (
+          <TouchableOpacity
+            key={label}
+            style={[styles.tab, i === activeIndex && styles.tabActive, disabled && styles.tabDisabled]}
+            onPress={() => { if (!disabled) onSelect(i); }}
+            activeOpacity={disabled ? 1 : 0.75}
           >
-            {label}
-          </HText>
-        </TouchableOpacity>
-      ))}
+            <HText
+              variant="label"
+              color={disabled ? colors.textMuted : i === activeIndex ? colors.textOnAccent : colors.textMuted}
+              style={[styles.label, disabled && styles.labelDisabled]}
+            >
+              {label}
+            </HText>
+          </TouchableOpacity>
+        );
+      })}
     </View>
   );
 }
@@ -53,5 +57,7 @@ const styles = StyleSheet.create({
     shadowRadius:    1,
     elevation:       1,
   },
-  label: { fontSize: 14, letterSpacing: 0.5 },
+  label:         { fontSize: 14, letterSpacing: 0.5 },
+  tabDisabled:   { opacity: 0.4 },
+  labelDisabled: {},
 });

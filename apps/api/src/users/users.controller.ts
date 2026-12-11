@@ -1,31 +1,29 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   Body,
   Controller,
-  Delete,
   Get,
-  HttpCode,
-  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
   Query,
   UploadedFile,
-  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import type { Express } from 'express';
 import { ConfigService } from '@nestjs/config';
-import { ThrottlerGuard } from '@nestjs/throttler';
 import { CurrentUserId } from '../common/decorators/current-user-id.decorator';
-import { ChangePasswordDto } from './dto/change-password.dto';
+import { EventsGateway } from '../events/events.gateway';
+import { AVATAR_DIR, removeAvatarFile } from './avatar-file';
 import { SearchUsersDto } from './dto/search-users.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { PublicUserDto, UserDto } from './dto/user.dto';
 import { toPublicUserDto, toUserDto } from './dto/user.mapper';
+import type { User } from './user.entity';
 import { UsersService } from './users.service';
 
 const AVATAR_EXT: Record<string, string> = {
@@ -40,6 +38,7 @@ export class UsersController {
   constructor(
     private readonly usersService: UsersService,
     private readonly config: ConfigService,
+    private readonly events: EventsGateway,
   ) {}
 
   @Get('me')
@@ -52,18 +51,20 @@ export class UsersController {
     @CurrentUserId() id: string,
     @Body() dto: UpdateUserDto,
   ): Promise<UserDto> {
-    return toUserDto(await this.usersService.update(id, dto));
+    const user = await this.usersService.update(id, dto);
+    if (dto.status) await this.events.broadcastStatus(id);
+    return toUserDto(user);
   }
 
   @Post('me/avatar')
   @UseInterceptors(
     FileInterceptor('avatar', {
       storage: diskStorage({
-        destination: './uploads/avatars',
+        destination: AVATAR_DIR,
         filename: (req, file, cb) => {
-          const userId =
-            (req.user as { sub: string } | undefined)?.sub ?? 'unknown';
-          cb(null, `${userId}${AVATAR_EXT[file.mimetype] ?? '.jpg'}`);
+          const { id } = req.user as User;
+          // new name per upload avoids stale caches
+          cb(null, `${id}-${randomUUID()}${AVATAR_EXT[file.mimetype]}`);
         },
       }),
       limits: { fileSize: AVATAR_MAX_BYTES },
@@ -80,27 +81,10 @@ export class UsersController {
     if (!file) throw new BadRequestException('No file uploaded');
     const base = this.config.get<string>('API_BASE_URL') ?? '';
     const avatarUrl = `${base}/uploads/avatars/${file.filename}`;
-    return toUserDto(await this.usersService.update(id, { avatarUrl }));
-  }
-
-  @Post('me/password')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @UseGuards(ThrottlerGuard)
-  async changePassword(
-    @CurrentUserId() id: string,
-    @Body() dto: ChangePasswordDto,
-  ): Promise<void> {
-    await this.usersService.changePassword(
-      id,
-      dto.currentPassword,
-      dto.newPassword,
-    );
-  }
-
-  @Delete('me')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  async deleteMe(@CurrentUserId() id: string): Promise<void> {
-    await this.usersService.deleteAccount(id);
+    const previous = (await this.usersService.findById(id)).avatarUrl;
+    const user = await this.usersService.update(id, { avatarUrl });
+    await removeAvatarFile(id, previous);
+    return toUserDto(user);
   }
 
   @Get('search')

@@ -7,10 +7,9 @@ import { HText } from '../components/atoms/HText';
 import { HButton } from '../components/atoms/HButton';
 import { HTextInput } from '../components/atoms/HTextInput';
 import { HScreenHeader } from '../components/molecules/HScreenHeader';
-import { api } from '../lib/api';
-
-const PASSWORD_PATTERN = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{12,72}$/;
-const PASSWORD_HINT = '12-72 caractères, maj, min, chiffre et symbole';
+import { api, type TokensResponse } from '../lib/api';
+import { PASSWORD } from '../lib/validation';
+import { useAuthStore } from '../store/auth';
 
 export function ChangePasswordScreen() {
   const [current, setCurrent]   = useState('');
@@ -19,15 +18,21 @@ export function ChangePasswordScreen() {
   const [loading, setLoading]   = useState(false);
   const [error, setError]       = useState<string | null>(null);
 
-  const nextInvalid = next.length > 0 && !PASSWORD_PATTERN.test(next);
-  const valid = current.length > 0 && next.length > 0 && !nextInvalid && next === confirm;
+  const check = PASSWORD.safeParse(next);
+  const nextError = next.length > 0 ? check.error?.issues[0].message : undefined;
+  const valid = current.length > 0 && check.success && next === confirm;
 
   const submit = async () => {
     if (!valid || loading) return;
     setLoading(true);
     setError(null);
     try {
-      await api.post('/users/me/password', { currentPassword: current, newPassword: next });
+      const tokens = await api.post<TokensResponse>('/users/me/password', {
+        currentPassword: current,
+        newPassword: next,
+      });
+      // the previous refresh token is revoked
+      useAuthStore.getState().setTokens(tokens.access_token, tokens.refresh_token);
       router.back();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Erreur lors du changement de mot de passe');
@@ -57,7 +62,7 @@ export function ChangePasswordScreen() {
           onChangeText={setNext}
           secureTextEntry
           autoCapitalize="none"
-          error={nextInvalid ? PASSWORD_HINT : undefined}
+          error={nextError}
         />
         <HTextInput
           label="CONFIRMER LE NOUVEAU MOT DE PASSE"
