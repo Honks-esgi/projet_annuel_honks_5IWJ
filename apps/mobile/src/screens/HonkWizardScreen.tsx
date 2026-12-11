@@ -16,9 +16,10 @@ import { HRecipientTag } from '../components/atoms/HRecipientTag';
 import { HWizardHeader } from '../components/molecules/HWizardHeader';
 import { GameCard, type GameItem } from '../components/molecules/GameCard';
 import { FriendRow, type FriendListItem } from '../components/molecules/FriendRow';
+import { FlockCard } from '../components/molecules/FlockCard';
 import { HHonkRecapCard } from '../components/molecules/HHonkRecapCard';
 import { api } from '../lib/api';
-import type { ApiGameDto, ApiFriendDto } from '../lib/api-types';
+import type { ApiGameDto, ApiFriendDto, ApiFlockDto } from '../lib/api-types';
 
 const PLATFORM_TABS  = ['TOUS', 'PC', 'PS5', 'XBOX', 'MOBILE'];
 const FRIEND_TABS    = ['AMIS', 'FLOCKS', 'AUTRE'];
@@ -42,15 +43,18 @@ export function HonkWizardScreen() {
 
   const [allGames, setAllGames]     = useState<GameItem[]>([]);
   const [allFriends, setAllFriends] = useState<FriendListItem[]>([]);
+  const [allFlocks, setAllFlocks]   = useState<ApiFlockDto[]>([]);
+  const [selectedFlockIds, setSelectedFlockIds] = useState<Set<string>>(new Set());
   const [sending, setSending]       = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     async function loadData() {
       try {
-        const [games, friends] = await Promise.all([
+        const [games, friends, flocks] = await Promise.all([
           api.get<ApiGameDto[]>('/games'),
           api.get<ApiFriendDto[]>('/friends'),
+          api.get<ApiFlockDto[]>('/flocks'),
         ]);
         if (cancelled) return;
         const mappedGames: GameItem[] = games.map((g) => ({
@@ -61,14 +65,16 @@ export function HonkWizardScreen() {
           platforms: g.platforms,
         }));
         const mappedFriends: FriendListItem[] = friends.map((f) => ({
-          id: f.userId,
-          name: `${f.firstName} ${f.lastName}`,
-          status: f.status === 'ONLINE' ? 'online' : f.status === 'AWAY' ? 'away' : 'offline',
-          avatarUrl: f.avatarUrl,
-          currentGame: null,
+          id:           f.userId,
+          friendshipId: f.friendshipId,
+          name:         `${f.firstName} ${f.lastName}`,
+          status:       f.status === 'ONLINE' ? 'online' : f.status === 'AWAY' ? 'away' : 'offline',
+          avatarUrl:    f.avatarUrl,
+          currentGame:  null,
         }));
         setAllGames(mappedGames);
         setAllFriends(mappedFriends);
+        setAllFlocks(flocks);
         if (gameId) {
           const pre = mappedGames.find((g) => g.id === gameId) ?? null;
           if (pre) {
@@ -92,6 +98,7 @@ export function HonkWizardScreen() {
   const [friendTabIdx, setFriendTabIdx] = useState(0);
   const [friendQuery, setFriendQuery]   = useState('');
   const [selectedIds, setSelectedIds]   = useState<Set<string>>(new Set());
+  const [manualIds, setManualIds]       = useState<Set<string>>(new Set());
   const [message, setMessage]           = useState('');
   const [expiryIdx, setExpiryIdx]       = useState(0);
 
@@ -113,10 +120,40 @@ export function HonkWizardScreen() {
   const expiryMin       = EXPIRY_VALUES[expiryIdx];
 
   const toggleFriend = (id: string) => {
+    setManualIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
     setSelectedIds((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleFlock = (flock: ApiFlockDto) => {
+    const flockMemberIds = flock.members.map((m) => m.userId);
+    setSelectedFlockIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(flock.id)) {
+        next.delete(flock.id);
+        const otherFlockMemberIds = new Set(
+          allFlocks
+            .filter((f) => f.id !== flock.id && next.has(f.id))
+            .flatMap((f) => f.members.map((m) => m.userId)),
+        );
+        setSelectedIds((ids) => {
+          const nextIds = new Set(ids);
+          flockMemberIds.forEach((id) => {
+            if (!otherFlockMemberIds.has(id) && !manualIds.has(id)) nextIds.delete(id);
+          });
+          return nextIds;
+        });
+      } else {
+        next.add(flock.id);
+        setSelectedIds((ids) => new Set([...ids, ...flockMemberIds]));
+      }
       return next;
     });
   };
@@ -286,6 +323,7 @@ export function HonkWizardScreen() {
               tabs={FRIEND_TABS}
               activeIndex={friendTabIdx}
               onSelect={setFriendTabIdx}
+              disabledIndices={[2]}
             />
             <HSearchInput
               placeholder="Rechercher un ami"
@@ -314,6 +352,22 @@ export function HonkWizardScreen() {
               ) : (
                 <HText variant="label" color={colors.textMuted} style={styles.emptyText}>
                   Aucun ami trouvé
+                </HText>
+              )
+            ) : friendTabIdx === 1 ? (
+              allFlocks.length > 0 ? (
+                allFlocks.map((fl) => (
+                  <FlockCard
+                    key={fl.id}
+                    flock={fl}
+                    selectable
+                    selected={selectedFlockIds.has(fl.id)}
+                    onPress={() => toggleFlock(fl)}
+                  />
+                ))
+              ) : (
+                <HText variant="label" color={colors.textMuted} style={styles.emptyText}>
+                  {"Aucun flock, créez-en un dans l'onglet Amis"}
                 </HText>
               )
             ) : (

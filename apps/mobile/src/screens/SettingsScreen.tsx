@@ -18,6 +18,7 @@ import { StatusDot } from '../components/atoms/StatusDot';
 import { HAvatar } from '../components/atoms/HAvatar';
 import { useAuthStore } from '../store/auth';
 import { disconnectSocket } from '../store/socket';
+import { useNotifStore } from '../store/notifs';
 
 type NotifKey = 'notifHonks' | 'notifSessions' | 'notifFriendRequests' | 'notifInvitations';
 
@@ -25,9 +26,12 @@ export function SettingsScreen() {
   const user     = useAuthStore((s) => s.user);
   const storeLogout = useAuthStore((s) => s.logout);
 
+  const resetNotifs = useNotifStore((s) => s.reset);
+
   const logout = async () => {
     await api.post('/auth/logout').catch(() => undefined);
     disconnectSocket();
+    resetNotifs();
     storeLogout();
   };
 
@@ -43,6 +47,8 @@ export function SettingsScreen() {
           onPress: async () => {
             try {
               await api.delete('/users/me');
+              disconnectSocket();
+              resetNotifs();
               storeLogout();
             } catch {
               Alert.alert('Erreur', 'Impossible de supprimer le compte.');

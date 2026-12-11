@@ -143,11 +143,12 @@ export function getFriendsByStatus(currentUserId: string): {
   const friends = mock.User
     .filter((u) => ids.includes(u.id))
     .map((u): FriendListItem => ({
-      id:          u.id,
-      name:        fullName(u),
-      status:      userStatus(u),
-      avatarUrl:   u.avatarUrl,
-      currentGame: currentGameForUser(u.id),
+      id:           u.id,
+      friendshipId: '',
+      name:         fullName(u),
+      status:       userStatus(u),
+      avatarUrl:    u.avatarUrl,
+      currentGame:  currentGameForUser(u.id),
     }));
   return {
     online:  friends.filter((f) => f.status === 'online' || f.status === 'away'),
@@ -160,11 +161,12 @@ export function getAllFriends(currentUserId: string): FriendListItem[] {
   return mock.User
     .filter((u) => ids.includes(u.id))
     .map((u): FriendListItem => ({
-      id:          u.id,
-      name:        fullName(u),
-      status:      userStatus(u),
-      avatarUrl:   u.avatarUrl,
-      currentGame: currentGameForUser(u.id),
+      id:           u.id,
+      friendshipId: '',
+      name:         fullName(u),
+      status:       userStatus(u),
+      avatarUrl:    u.avatarUrl,
+      currentGame:  currentGameForUser(u.id),
     }));
 }
 

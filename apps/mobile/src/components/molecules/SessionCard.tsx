@@ -1,4 +1,6 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Image } from 'expo-image';
+import { Ionicons } from '@expo/vector-icons';
 import { colors, radii } from '../../design/tokens';
 import { HText } from '../atoms/HText';
 
@@ -9,15 +11,19 @@ export type SessionData = {
   players:  { id: string; role: string }[];
 };
 
-type Props = { session: SessionData };
+type Props = { session: SessionData; onLeave?: () => void };
 
-export function SessionCard({ session }: Props) {
+export function SessionCard({ session, onLeave }: Props) {
   return (
     <View style={styles.card}>
       {/* Game cover */}
       <View style={styles.left}>
         <View style={styles.coverWrap}>
-          <View style={styles.cover} />
+          {session.coverUrl ? (
+            <Image source={{ uri: session.coverUrl }} style={styles.cover} contentFit="cover" />
+          ) : (
+            <View style={styles.cover} />
+          )}
         </View>
         <View style={styles.info}>
           <HText variant="body" color={colors.textPrimary} style={styles.gameName}>
@@ -43,6 +49,11 @@ export function SessionCard({ session }: Props) {
             <View key={i} style={[styles.playerAvatar, { marginLeft: i > 0 ? -12 : 0, zIndex: 3 - i }]} />
           ))}
         </View>
+      )}
+      {onLeave && (
+        <TouchableOpacity onPress={onLeave} style={styles.leaveBtn} hitSlop={8}>
+          <Ionicons name="exit-outline" size={18} color={colors.danger} />
+        </TouchableOpacity>
       )}
     </View>
   );
@@ -88,6 +99,7 @@ const styles = StyleSheet.create({
   },
   liveText: { letterSpacing: 1 },
   avatars:  { flexDirection: 'row', alignItems: 'center', paddingRight: 8 },
+  leaveBtn: { padding: 6, marginLeft: 4 },
   playerAvatar: {
     width:        32,
     height:       32,

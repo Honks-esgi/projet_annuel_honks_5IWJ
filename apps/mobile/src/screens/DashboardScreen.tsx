@@ -26,11 +26,44 @@ function apiStatusToLocal(s: string): 'online' | 'away' | 'offline' {
   return 'offline';
 }
 
+function mapHonks(
+  honks: ApiHonkDto[],
+  friendMap: Map<string, ApiFriendDto>,
+  gameMap: Map<number, ApiGameDto>,
+  userId: string | undefined,
+): AllReceivedHonk[] {
+  return honks.flatMap((honk) => {
+    const myRecipient = honk.recipients.find((r) => r.userId === userId);
+    if (!myRecipient) return [];
+    const creator = friendMap.get(honk.creatorId);
+    const game = gameMap.get(honk.gameId);
+    const createdMs = new Date(honk.createdAt).getTime();
+    const expiresMs = new Date(honk.expiresAt).getTime();
+    const agoMin = Math.round((Date.now() - createdMs) / 60000);
+    const sentAt = agoMin < 60 ? `${agoMin} min` : `${Math.round(agoMin / 60)}h`;
+    const expiresInMin = Math.max(0, Math.round((expiresMs - Date.now()) / 60000));
+    return [{
+      id: honk.id,
+      from: {
+        id: honk.creatorId,
+        name: creator ? friendName(creator) : honk.creatorId.slice(0, 8),
+        avatarUrl: creator?.avatarUrl ?? null,
+      },
+      game: game?.name ?? '?',
+      sentAt,
+      expiresInMin,
+      response: myRecipient.response as 'PENDING' | 'ACCEPTED' | 'DECLINED',
+    }];
+  });
+}
+
 export function DashboardScreen() {
   const user = useAuthStore((s) => s.user);
   const unreadHonks = useNotifStore((s) => s.unreadHonks);
   const pendingFriendRequests = useNotifStore((s) => s.pendingFriendRequests);
-  const notifCount = unreadHonks + pendingFriendRequests;
+  const unreadMessages = useNotifStore((s) => s.unreadMessages);
+  const unreadMsgTotal = Object.values(unreadMessages).reduce((a, b) => a + b, 0);
+  const notifCount = unreadHonks + pendingFriendRequests + unreadMsgTotal;
 
   const [receivedHonks, setReceivedHonks] = useState<AllReceivedHonk[]>([]);
   const [activeSessions, setActiveSessions] = useState<SessionData[]>([]);
@@ -53,29 +86,7 @@ export function DashboardScreen() {
         const gameMap = new Map(games.map((g) => [g.igdbId, g]));
         const friendMap = new Map(friends.map((f) => [f.userId, f]));
 
-        const mapped: AllReceivedHonk[] = honks.flatMap((honk) => {
-          const myRecipient = honk.recipients.find((r) => r.userId === user?.id);
-          if (!myRecipient) return [];
-          const creator = friendMap.get(honk.creatorId);
-          const game = gameMap.get(honk.gameId);
-          const createdMs = new Date(honk.createdAt).getTime();
-          const expiresMs = new Date(honk.expiresAt).getTime();
-          const agoMin = Math.round((Date.now() - createdMs) / 60000);
-          const sentAt = agoMin < 60 ? `${agoMin} min` : `${Math.round(agoMin / 60)}h`;
-          const expiresInMin = Math.max(0, Math.round((expiresMs - Date.now()) / 60000));
-          return [{
-            id: honk.id,
-            from: {
-              id: honk.creatorId,
-              name: creator ? friendName(creator) : honk.creatorId.slice(0, 8),
-              avatarUrl: creator?.avatarUrl ?? null,
-            },
-            game: game?.name ?? '?',
-            sentAt,
-            expiresInMin,
-            response: myRecipient.response as 'PENDING' | 'ACCEPTED' | 'DECLINED',
-          }];
-        });
+        const mapped = mapHonks(honks, friendMap, gameMap, user?.id);
 
         const mappedSessions: SessionData[] = sessions.map((s) => {
           const game = gameMap.get(s.gameId);
@@ -112,23 +123,14 @@ export function DashboardScreen() {
     if (!unreadHonks) return;
     void (async () => {
       try {
-        const honks = await api.get<ApiHonkDto[]>('/honks/received');
-        const friends = await api.get<ApiFriendDto[]>('/friends');
-        const friendMap = new Map(friends.map((f: ApiFriendDto) => [f.userId, f]));
-        const mapped = honks.map((h: ApiHonkDto) => ({
-          id: h.id,
-          creatorId: h.creatorId,
-          gameId: h.gameId,
-          message: h.message ?? null,
-          status: h.status,
-          expiresAt: h.expiresAt,
-          response: h.recipients.find((r) => r.userId === user?.id)?.response ?? 'PENDING',
-          creatorName: (() => {
-            const f = friendMap.get(h.creatorId);
-            return f ? `${f.firstName} ${f.lastName}` : 'Quelqu\'un';
-          })(),
-        }));
-        setReceivedHonks(mapped as any);
+        const [honks, friends, games] = await Promise.all([
+          api.get<ApiHonkDto[]>('/honks/received'),
+          api.get<ApiFriendDto[]>('/friends'),
+          api.get<ApiGameDto[]>('/games'),
+        ]);
+        const friendMap = new Map(friends.map((f) => [f.userId, f]));
+        const gameMap = new Map(games.map((g) => [g.igdbId, g]));
+        setReceivedHonks(mapHonks(honks, friendMap, gameMap, user?.id));
       } catch { /* silent */ }
     })();
   }, [unreadHonks, user?.id]);
@@ -168,18 +170,32 @@ export function DashboardScreen() {
   }, [lastSessionEvent]);
 
   const respondHonk = async (honkId: string, action: 'accept' | 'decline') => {
+    setReceivedHonks((prev) =>
+      prev.map((h) =>
+        h.id === honkId
+          ? { ...h, response: action === 'accept' ? 'ACCEPTED' : 'DECLINED' }
+          : h,
+      ),
+    );
     try {
       await api.patch(`/honks/${honkId}/respond`, { action });
-      setReceivedHonks((prev) =>
-        prev.map((h) =>
-          h.id === honkId
-            ? { ...h, response: action === 'accept' ? 'ACCEPTED' : 'DECLINED' }
-            : h,
-        ),
-      );
     } catch {
-      // silent
+      setReceivedHonks((prev) =>
+        prev.map((h) => (h.id === honkId ? { ...h, response: 'PENDING' as const } : h)),
+      );
     }
+  };
+
+  const leaveSession = async (sessionId: string) => {
+    const session = activeSessions.find((s) => s.id === sessionId);
+    const isHost = session?.players.some((p) => p.id === user?.id && p.role === 'HOST');
+    const endpoint = isHost
+      ? `/sessions/${sessionId}/disband`
+      : `/sessions/${sessionId}/leave`;
+    try {
+      await api.delete(endpoint);
+      setActiveSessions((prev) => prev.filter((s) => s.id !== sessionId));
+    } catch { /* silent */ }
   };
 
   const pendingHonks = receivedHonks.filter((h) => h.response === 'PENDING');
@@ -205,7 +221,7 @@ export function DashboardScreen() {
             title="HONKS REÇUS"
             badge={`${pendingHonks.length} EN ATTENTE`}
             action="TOUT VOIR"
-            onAction={() => {}}
+            onAction={() => router.push('/(app)/honks' as any)}
           />
           {pendingHonks.map((honk) => (
             <HonkCard
@@ -221,7 +237,7 @@ export function DashboardScreen() {
           <HSectionHeader title="SESSIONS ACTIVES" action="Voir tout" />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.breakout} contentContainerStyle={styles.sessionsRow}>
             {activeSessions.map((s) => (
-              <SessionCard key={s.id} session={s} />
+              <SessionCard key={s.id} session={s} onLeave={() => void leaveSession(s.id)} />
             ))}
           </ScrollView>
         </View>
@@ -236,7 +252,7 @@ export function DashboardScreen() {
             {onlineFriends.map((f) => (
               <FriendAvatar key={f.id} friend={f} />
             ))}
-            <FriendAvatar addButton onPress={() => {}} />
+            <FriendAvatar addButton onPress={() => router.push('/(app)/friends' as any)} />
           </ScrollView>
         </View>
       </ScrollView>

@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing } from '../../design/tokens';
 import { HText } from '../atoms/HText';
-import { StatusDot } from '../atoms/StatusDot';
+import { HAvatar } from '../atoms/HAvatar';
 import type { AllReceivedHonk } from '../../data/helpers';
 
 type Props = {
@@ -14,11 +14,12 @@ type Props = {
 
 const URGENT_MIN = 5;
 
-type Variant = 'pending' | 'urgent' | 'accepted' | 'declined';
+type Variant = 'pending' | 'urgent' | 'accepted' | 'declined' | 'expired';
 
 function resolveVariant(honk: AllReceivedHonk): Variant {
   if (honk.response === 'ACCEPTED') return 'accepted';
   if (honk.response === 'DECLINED') return 'declined';
+  if (honk.expiresInMin <= 0) return 'expired';
   return honk.expiresInMin <= URGENT_MIN ? 'urgent' : 'pending';
 }
 
@@ -27,6 +28,7 @@ const GRADIENT_START: Record<Variant, string> = {
   urgent:   'rgba(251,146,60,0.07)',
   accepted: 'rgba(74,222,128,0.07)',
   declined: 'rgba(248,113,113,0.07)',
+  expired:  'rgba(100,100,100,0.07)',
 };
 
 const ACCENT: Record<Variant, string> = {
@@ -34,12 +36,12 @@ const ACCENT: Record<Variant, string> = {
   urgent:   colors.away,
   accepted: colors.online,
   declined: colors.danger,
+  expired:  colors.textMuted,
 };
 
 export function HonkCard({ honk, onAccept, onDecline }: Props) {
   const variant = resolveVariant(honk);
   const accent  = ACCENT[variant];
-  const initial = honk.from.name.charAt(0).toUpperCase();
 
   return (
     <View style={styles.card}>
@@ -54,12 +56,7 @@ export function HonkCard({ honk, onAccept, onDecline }: Props) {
       <View style={styles.topRow}>
         <View style={styles.senderWrap}>
           <View style={styles.avatarWrap}>
-            <View style={styles.avatar}>
-              <HText variant="label" color={colors.textMuted} style={styles.initial}>{initial}</HText>
-            </View>
-            <View style={styles.statusDot}>
-              <StatusDot status="online" size={8} />
-            </View>
+            <HAvatar uri={honk.from.avatarUrl} size={36} />
           </View>
           <View style={styles.senderInfo}>
             <HText variant="body" color={colors.textPrimary} style={styles.senderName}>
@@ -141,18 +138,7 @@ const styles = StyleSheet.create({
     alignItems:    'center',
     gap:           spacing.sm,
   },
-  avatarWrap: { width: AVATAR_SIZE, height: AVATAR_SIZE, position: 'relative' },
-  avatar: {
-    width:           AVATAR_SIZE,
-    height:          AVATAR_SIZE,
-    borderRadius:    AVATAR_SIZE / 2,
-    backgroundColor: colors.surfaceAlt,
-    alignItems:      'center',
-    justifyContent:  'center',
-    overflow:        'hidden',
-  },
-  initial:   { fontSize: 13 },
-  statusDot: { position: 'absolute', bottom: 0, right: 0 },
+  avatarWrap: { width: AVATAR_SIZE, height: AVATAR_SIZE },
   senderInfo: { gap: 2 },
   senderName: { fontFamily: 'Syne_700Bold', fontSize: 14, lineHeight: 21 },
   senderMeta: { fontSize: 10, lineHeight: 15 },

@@ -2,14 +2,16 @@ import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing } from '../../design/tokens';
 import { HText } from '../atoms/HText';
+import { HAvatar } from '../atoms/HAvatar';
 import { StatusDot } from '../atoms/StatusDot';
 
 export type FriendListItem = {
-  id:          string;
-  name:        string;
-  status:      'online' | 'away' | 'offline';
-  avatarUrl:   string | null;
-  currentGame: string | null;
+  id:           string;
+  friendshipId: string;
+  name:         string;
+  status:       'online' | 'away' | 'offline';
+  avatarUrl:    string | null;
+  currentGame:  string | null;
 };
 
 type Props = {
@@ -17,6 +19,7 @@ type Props = {
   onPress:    () => void;
   selectable?: boolean;
   selected?:   boolean;
+  unread?:     number;
 };
 
 function statusLabel(friend: FriendListItem): string {
@@ -32,12 +35,12 @@ function statusColor(status: FriendListItem['status']): string {
   return colors.textMuted;
 }
 
-export function FriendRow({ friend, onPress, selectable = false, selected = false }: Props) {
+export function FriendRow({ friend, onPress, selectable = false, selected = false, unread = 0 }: Props) {
   return (
     <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.7}>
       {/* Avatar + status dot */}
       <View style={styles.avatarWrap}>
-        <View style={styles.avatar} />
+        <HAvatar uri={friend.avatarUrl} size={AVATAR} />
         <View style={styles.dot}>
           <StatusDot status={friend.status} size={10} />
         </View>
@@ -51,15 +54,22 @@ export function FriendRow({ friend, onPress, selectable = false, selected = fals
         </HText>
       </View>
 
-      {/* Right: selection radio or more button */}
+      {/* Right: unread badge, selection radio, or more button */}
       {selectable ? (
         <View style={[styles.radio, selected && styles.radioSelected]}>
           {selected && <Ionicons name="checkmark" size={13} color={colors.textOnAccent} />}
         </View>
       ) : (
-        <TouchableOpacity style={styles.moreBtn} onPress={onPress}>
-          <Ionicons name="ellipsis-horizontal" size={16} color={colors.textLabel} />
-        </TouchableOpacity>
+        <View style={styles.rightSlot}>
+          {unread > 0 && (
+            <View style={styles.badge}>
+              <HText variant="caption" color={colors.textOnAccent}>{unread > 9 ? '9+' : unread}</HText>
+            </View>
+          )}
+          <TouchableOpacity style={styles.moreBtn} onPress={onPress}>
+            <Ionicons name="ellipsis-horizontal" size={16} color={colors.textLabel} />
+          </TouchableOpacity>
+        </View>
       )}
     </TouchableOpacity>
   );
@@ -81,12 +91,6 @@ const styles = StyleSheet.create({
     position: 'relative',
     marginRight: spacing.md,
   },
-  avatar: {
-    width:           AVATAR,
-    height:          AVATAR,
-    borderRadius:    AVATAR / 2,
-    backgroundColor: colors.surfaceAlt,
-  },
   dot: { position: 'absolute', bottom: 1, right: 1 },
   info: { flex: 1, gap: 2 },
   name: {
@@ -94,6 +98,16 @@ const styles = StyleSheet.create({
     fontSize:   13,
   },
   status: { fontSize: 10 },
+  rightSlot: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  badge: {
+    minWidth:        18,
+    height:          18,
+    borderRadius:    9,
+    backgroundColor: colors.accent,
+    alignItems:      'center',
+    justifyContent:  'center',
+    paddingHorizontal: 4,
+  },
   moreBtn: {
     width:           32,
     height:          32,

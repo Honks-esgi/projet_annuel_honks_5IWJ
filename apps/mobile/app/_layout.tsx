@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { Stack } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { Syne_400Regular, Syne_700Bold, Syne_800ExtraBold } from '@expo-google-fonts/syne';
@@ -23,6 +24,13 @@ export default function RootLayout() {
       connectSocket();
     }
   }, [ready]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') connectSocket();
+    });
+    return () => sub.remove();
+  }, []);
 
   if (!ready) return null;
 

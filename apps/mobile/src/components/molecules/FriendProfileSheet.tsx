@@ -1,19 +1,23 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  Animated, Modal, StyleSheet, TouchableOpacity,
+  Alert, Animated, Modal, StyleSheet, TouchableOpacity,
   TouchableWithoutFeedback, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing } from '../../design/tokens';
 import { HText } from '../atoms/HText';
+import { HAvatar } from '../atoms/HAvatar';
 import { StatusDot } from '../atoms/StatusDot';
+import { api } from '../../lib/api';
 import type { FriendListItem } from './FriendRow';
 
 type Props = {
-  friend:  FriendListItem | null;
-  visible: boolean;
-  onClose: () => void;
+  friend:    FriendListItem | null;
+  visible:   boolean;
+  onClose:   () => void;
+  onRemoved?: () => void;
 };
 
 function statusText(friend: FriendListItem): string {
@@ -29,9 +33,10 @@ function statusColor(status: FriendListItem['status']): string {
   return colors.textMuted;
 }
 
-export function FriendProfileSheet({ friend, visible, onClose }: Props) {
-  const insets     = useSafeAreaInsets();
-  const slideAnim  = useRef(new Animated.Value(500)).current;
+export function FriendProfileSheet({ friend, visible, onClose, onRemoved }: Props) {
+  const insets    = useSafeAreaInsets();
+  const slideAnim = useRef(new Animated.Value(500)).current;
+  const [removing, setRemoving] = useState(false);
 
   useEffect(() => {
     if (visible) {
@@ -52,6 +57,43 @@ export function FriendProfileSheet({ friend, visible, onClose }: Props) {
       duration:        220,
       useNativeDriver: true,
     }).start(onClose);
+  };
+
+  const viewProfile = () => {
+    handleClose();
+    router.push(`/(app)/add/${friend!.id}` as any);
+  };
+
+  const openConversation = () => {
+    handleClose();
+    router.push({
+      pathname: '/(app)/conversation/[userId]' as any,
+      params: { userId: friend!.id, name: friend!.name, avatarUrl: friend!.avatarUrl ?? '' },
+    });
+  };
+
+  const confirmRemove = () => {
+    Alert.alert(
+      'Retirer cet ami',
+      `Retirer ${friend!.name.split(' ')[0]} de tes amis ?`,
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Retirer',
+          style: 'destructive',
+          onPress: async () => {
+            setRemoving(true);
+            try {
+              await api.delete(`/friends/${friend!.friendshipId}`);
+              handleClose();
+              onRemoved?.();
+            } catch { /* silent */ } finally {
+              setRemoving(false);
+            }
+          },
+        },
+      ],
+    );
   };
 
   if (!friend) return null;
@@ -82,7 +124,7 @@ export function FriendProfileSheet({ friend, visible, onClose }: Props) {
         {/* User info */}
         <View style={styles.userInfo}>
           <View style={styles.avatarWrap}>
-            <View style={styles.avatar} />
+            <HAvatar uri={friend.avatarUrl} size={AVATAR} />
             <View style={styles.dot}>
               <StatusDot status={friend.status} size={10} />
             </View>
@@ -99,23 +141,23 @@ export function FriendProfileSheet({ friend, visible, onClose }: Props) {
 
         {/* Actions */}
         <View style={styles.actions}>
-          <TouchableOpacity style={[styles.action, styles.actionHighlighted]}>
+          <TouchableOpacity style={[styles.action, styles.actionHighlighted]} onPress={viewProfile}>
             <Ionicons name="person-outline" size={22} color={colors.textPrimary} />
             <HText variant="bodySmall" color={colors.textPrimary}>Voir le profil</HText>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.action}>
+          <TouchableOpacity style={styles.action} onPress={openConversation}>
             <Ionicons name="chatbubble-outline" size={22} color={colors.textPrimary} />
             <HText variant="bodySmall" color={colors.textPrimary}>Envoyer un message</HText>
           </TouchableOpacity>
 
           <View style={styles.divider} />
 
-          <TouchableOpacity style={styles.action}>
+          <TouchableOpacity style={styles.action} onPress={confirmRemove} disabled={removing}>
             <View style={styles.dangerIcon}>
-              <Ionicons name="ban-outline" size={22} color={colors.danger} />
+              <Ionicons name="person-remove-outline" size={22} color={colors.danger} />
             </View>
-            <HText variant="bodySmall" color={colors.danger}>Bloquer</HText>
+            <HText variant="bodySmall" color={colors.danger}>Retirer de mes amis</HText>
           </TouchableOpacity>
         </View>
       </Animated.View>
@@ -162,14 +204,6 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   avatarWrap: { position: 'relative', width: AVATAR, height: AVATAR },
-  avatar: {
-    width:           AVATAR,
-    height:          AVATAR,
-    borderRadius:    AVATAR / 2,
-    backgroundColor: colors.surfaceAlt,
-    borderWidth:     1,
-    borderColor:     colors.border,
-  },
   dot:        { position: 'absolute', bottom: 2, right: 2 },
   userName:   { fontFamily: 'Syne_700Bold', fontSize: 15, letterSpacing: 0.375 },
   userStatus: { fontSize: 11, marginTop: 2 },

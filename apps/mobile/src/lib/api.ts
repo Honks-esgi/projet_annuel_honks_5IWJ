@@ -90,7 +90,7 @@ async function errorMessage(res: Response, path: string): Promise<string> {
   return body.message ?? `Erreur ${res.status}`;
 }
 
-async function upload<T>(path: string, form: FormData): Promise<T> {
+async function upload<T>(path: string, form: FormData, retried = false): Promise<T> {
   const { accessToken } = useAuthStore.getState();
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
@@ -99,6 +99,9 @@ async function upload<T>(path: string, form: FormData): Promise<T> {
     res = await fetch(`${BASE}${path}`, { method: 'POST', headers, body: form });
   } catch {
     throw new ApiError(0, 'Serveur injoignable, vérifie ta connexion');
+  }
+  if (res.status === 401 && !retried && (await refreshSession())) {
+    return upload<T>(path, form, true);
   }
   if (!res.ok) throw new ApiError(res.status, await errorMessage(res, path));
   return (await res.json()) as T;

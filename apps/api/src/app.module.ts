@@ -14,6 +14,8 @@ import { FriendsModule } from './friends/friends.module';
 import { GamesModule } from './games/games.module';
 import { HealthModule } from './health/health.module';
 import { HonksModule } from './honks/honks.module';
+import { FlocksModule } from './flocks/flocks.module';
+import { MessagesModule } from './messages/messages.module';
 import { HttpMetricsInterceptor } from './http-metrics.interceptor';
 import { MetricsModule } from './metrics/metrics.module';
 import { SessionsModule } from './sessions/sessions.module';
@@ -60,6 +62,8 @@ import { UsersModule } from './users/users.module';
     FriendsModule,
     SessionsModule,
     HonksModule,
+    FlocksModule,
+    MessagesModule,
     EventsModule,
     ServeStaticModule.forRoot({
       rootPath: join(process.cwd(), 'uploads'),
