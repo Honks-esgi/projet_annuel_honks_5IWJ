@@ -23,14 +23,16 @@ export function HonksScreen() {
 
   const [sentHonks, setSentHonks]       = useState<ApiHonkDto[]>([]);
   const [sentLoading, setSentLoading]   = useState(false);
+  const [sentError, setSentError]       = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (tabIdx !== 3) return;
     setSentLoading(true);
+    setSentError(null);
     api.get<ApiHonkDto[]>('/honks/sent')
-      .then(setSentHonks)
-      .catch(() => {})
+      .then((honksData) => setSentHonks(honksData))
+      .catch((e) => setSentError(e instanceof Error ? e.message : 'Chargement impossible'))
       .finally(() => setSentLoading(false));
   }, [tabIdx, honksVersion]);
 
@@ -39,7 +41,9 @@ export function HonksScreen() {
     try {
       await api.delete(`/honks/${id}`);
       setSentHonks((prev) => prev.filter((h) => h.id !== id));
-    } catch { /* silent */ } finally {
+    } catch (e) {
+      setSentError(e instanceof Error ? e.message : 'Annulation impossible');
+    } finally {
       setCancellingId(null);
     }
   };
@@ -53,9 +57,7 @@ export function HonksScreen() {
     <SafeAreaView style={styles.root} edges={['top']}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.menuBtn} activeOpacity={0.7}>
-          <Ionicons name="menu" size={22} color={colors.textLabel} />
-        </TouchableOpacity>
+        <View style={styles.menuBtn} />
 
         <HText variant="displayLg" color={colors.accent} style={styles.title}>HONKS</HText>
 
@@ -81,6 +83,8 @@ export function HonksScreen() {
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           {sentLoading ? (
             <ActivityIndicator color={colors.accent} style={styles.loader} />
+          ) : sentError ? (
+            <HText variant="label" color={colors.danger} accessibilityRole="alert" style={styles.errorText}>{sentError}</HText>
           ) : activeSent.length === 0 ? (
             <View style={styles.emptyWrap}>
               <Ionicons name="megaphone-outline" size={36} color={colors.textMuted} />
@@ -90,7 +94,7 @@ export function HonksScreen() {
             activeSent.map((h) => (
               <View key={h.id} style={styles.sentRow}>
                 <View style={styles.sentInfo}>
-                  <HText variant="body" color={colors.textPrimary} style={styles.sentGame}>#{h.gameId}</HText>
+                  <HText variant="body" color={colors.textPrimary} style={styles.sentGame}>{h.gameName ?? `#${h.gameId}`}</HText>
                   <HText variant="caption" color={colors.textMuted}>{h.recipients.length} destinataire{h.recipients.length > 1 ? 's' : ''}</HText>
                 </View>
                 <TouchableOpacity

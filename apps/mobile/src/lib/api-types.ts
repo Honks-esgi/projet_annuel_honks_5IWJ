@@ -19,6 +19,7 @@ export type ApiHonkDto = {
   id: string;
   creatorId: string;
   gameId: number;
+  gameName?: string;
   message: string | null;
   status: string;
   expiresAt: string;
@@ -33,7 +34,7 @@ export type ApiSessionDto = {
   creatorId: string;
   status: string;
   startedAt: string | null;
-  participants: { userId: string; role: string }[];
+  participants: { userId: string; role: string; avatarUrl: string | null }[];
 };
 
 export type ApiFriendRequestDto = {

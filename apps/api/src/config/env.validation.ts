@@ -68,6 +68,26 @@ export class EnvironmentVariables {
   @IsOptional()
   @IsString()
   TRUST_PROXY?: string;
+
+  @IsOptional()
+  @IsString()
+  GARAGE_ENDPOINT?: string;
+
+  @IsOptional()
+  @IsString()
+  GARAGE_ACCESS_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  GARAGE_SECRET_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  GARAGE_BUCKET?: string;
+
+  @IsOptional()
+  @IsString()
+  GARAGE_PUBLIC_URL?: string;
 }
 
 export function validateEnv(config: Record<string, unknown>) {

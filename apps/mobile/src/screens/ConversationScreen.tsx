@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -29,16 +30,23 @@ export function ConversationScreen({ friendId, friendName, friendAvatarUrl }: Pr
   const myId          = useAuthStore((s) => s.user?.id);
   const clearMsgs     = useNotifStore((s) => s.clearMessages);
   const messagesVersion = useNotifStore((s) => s.messagesVersion);
-  const [messages, setMessages] = useState<ApiMessageDto[]>([]);
-  const [text, setText]         = useState('');
-  const [sending, setSending]   = useState(false);
+  const [messages, setMessages]   = useState<ApiMessageDto[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [msgLoading, setMsgLoading] = useState(true);
+  const [text, setText]           = useState('');
+  const [sending, setSending]     = useState(false);
   const listRef = useRef<FlatList>(null);
 
   const load = useCallback(async () => {
     try {
       const msgs = await api.get<ApiMessageDto[]>(`/messages/conversation/${friendId}`);
       setMessages(msgs);
-    } catch { /* silent */ }
+      setLoadError(null);
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : 'Impossible de charger la conversation');
+    } finally {
+      setMsgLoading(false);
+    }
   }, [friendId]);
 
   useEffect(() => {
@@ -49,6 +57,7 @@ export function ConversationScreen({ friendId, friendName, friendAvatarUrl }: Pr
 
   // reload when a new message arrives via socket
   useEffect(() => {
+    if (messagesVersion === 0) return;
     void load();
     clearMsgs(friendId);
     void api.patch(`/messages/conversation/${friendId}/read`, {}).catch(() => {});
@@ -86,16 +95,30 @@ export function ConversationScreen({ friendId, friendName, friendAvatarUrl }: Pr
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         keyboardVerticalOffset={0}
       >
-        <FlatList
-          ref={listRef}
-          data={messages}
-          keyExtractor={(m) => m.id}
-          contentContainerStyle={styles.list}
-          onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
-          renderItem={({ item }) => (
-            <MessageBubble msg={item} isMine={item.senderId === myId} />
-          )}
-        />
+        {msgLoading ? (
+          <View style={styles.center}>
+            <ActivityIndicator color={colors.accent} />
+          </View>
+        ) : loadError ? (
+          <View style={styles.center}>
+            <HText variant="label" color={colors.danger} accessibilityRole="alert" style={{ textAlign: 'center' }}>{loadError}</HText>
+          </View>
+        ) : messages.length === 0 ? (
+          <View style={styles.center}>
+            <HText variant="label" color={colors.textMuted} style={{ textAlign: 'center' }}>Dites bonjour !</HText>
+          </View>
+        ) : (
+          <FlatList
+            ref={listRef}
+            data={messages}
+            keyExtractor={(m) => m.id}
+            contentContainerStyle={styles.list}
+            onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
+            renderItem={({ item }) => (
+              <MessageBubble msg={item} isMine={item.senderId === myId} />
+            )}
+          />
+        )}
 
         {/* Input */}
         <View style={styles.inputRow}>
@@ -190,4 +213,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sendBtnDisabled: { opacity: 0.4 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

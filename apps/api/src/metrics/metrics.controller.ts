@@ -1,11 +1,9 @@
 import { Controller, Get, Header, VERSION_NEUTRAL } from '@nestjs/common';
 import { collectDefaultMetrics, register } from 'prom-client';
-import { Public } from '../auth/public.decorator';
 
 collectDefaultMetrics({ register });
 
-// outside api prefix
-@Public()
+// outside api prefix — JwtAuthGuard applies globally, no @Public() here
 @Controller({ path: 'metrics', version: VERSION_NEUTRAL })
 export class MetricsController {
   @Get()

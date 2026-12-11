@@ -12,6 +12,7 @@ export class HonkDto {
   id: string;
   creatorId: string;
   gameId: number;
+  gameName: string;
   message: string | null;
   status: HonkStatus;
   expiresAt: Date;

@@ -19,7 +19,7 @@ const userIdOf = (client: Socket) => (client.data as { userId: string }).userId;
 
 @Injectable()
 @WebSocketGateway({
-  cors: { origin: '*' },
+  cors: { origin: process.env['CORS_ORIGINS']?.split(',') ?? false },
   transports: ['websocket', 'polling'],
 })
 export class EventsGateway
