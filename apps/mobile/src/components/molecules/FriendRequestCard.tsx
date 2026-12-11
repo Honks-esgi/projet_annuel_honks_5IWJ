@@ -3,13 +3,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii, spacing } from '../../design/tokens';
 import { HText } from '../atoms/HText';
+import { HAvatar } from '../atoms/HAvatar';
 
 export type FriendRequest = {
-  id:            string;
-  name:          string;
-  avatarUrl:     string | null;
-  mutualFriends: number;
-  status:        'pending' | 'declined' | 'accepted';
+  id:        string;
+  name:      string;
+  avatarUrl: string | null;
+  status:    'pending' | 'declined' | 'accepted';
 };
 
 type Props = {
@@ -38,13 +38,8 @@ export function FriendRequestCard({ request, onAccept, onDecline, onPress }: Pro
       >
         {/* Left: avatar + name */}
         <View style={styles.left}>
-          <View style={styles.avatar} />
-          <View style={styles.info}>
-            <HText variant="body" color={colors.textOnAccent} style={styles.name}>{request.name}</HText>
-            <HText variant="label" color={colors.textOnAccent} style={styles.mutual}>
-              {request.mutualFriends} amis en commun
-            </HText>
-          </View>
+          <HAvatar uri={request.avatarUrl} size={AVATAR} />
+          <HText variant="body" color={colors.textOnAccent} style={styles.name}>{request.name}</HText>
         </View>
 
         {/* Right: action buttons */}
@@ -82,16 +77,8 @@ const styles = StyleSheet.create({
     borderWidth:    1,
     borderColor:    colors.border,
   },
-  left:   { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  avatar: {
-    width:           AVATAR,
-    height:          AVATAR,
-    borderRadius:    AVATAR / 2,
-    backgroundColor: 'rgba(0,0,0,0.25)',
-  },
-  info:   { gap: 2 },
-  name:   { fontFamily: 'Syne_700Bold', fontSize: 15 },
-  mutual: { fontSize: 10 },
+  left: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  name: { fontFamily: 'Syne_700Bold', fontSize: 15 },
   actions: { flexDirection: 'row', gap: spacing.sm },
   btn: {
     width:           32,

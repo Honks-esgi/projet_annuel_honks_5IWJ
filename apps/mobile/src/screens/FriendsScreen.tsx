@@ -1,68 +1,84 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 import { colors, spacing } from '../design/tokens';
 import { HText } from '../components/atoms/HText';
 import { HButton } from '../components/atoms/HButton';
 import { HSearchInput } from '../components/atoms/HSearchInput';
 import { HSectionHeader } from '../components/atoms/HSectionHeader';
+import { HSegmentedControl } from '../components/atoms/HSegmentedControl';
 import { HScreenHeader } from '../components/molecules/HScreenHeader';
 import { FriendRow, type FriendListItem } from '../components/molecules/FriendRow';
 import { FriendRequestCard, type FriendRequest } from '../components/molecules/FriendRequestCard';
 import { FriendProfileSheet } from '../components/molecules/FriendProfileSheet';
 import { AddFriendSheet } from '../components/molecules/AddFriendSheet';
+import { FlockCard } from '../components/molecules/FlockCard';
+import { FlockSheet } from '../components/molecules/FlockSheet';
 import { BottomNavBar } from '../components/molecules/BottomNavBar';
 import { api } from '../lib/api';
 import { useNotifStore } from '../store/notifs';
-import type { ApiFriendDto, ApiFriendRequestDto } from '../lib/api-types';
+import type { ApiFriendDto, ApiFriendRequestDto, ApiFlockDto } from '../lib/api-types';
 import { toUiStatus, type ApiUserStatus } from '../lib/user-status';
+
+const TABS = ['AMIS', 'FLOCKS'];
 
 function friendName(f: ApiFriendDto | ApiFriendRequestDto['requester']) {
   return `${f.firstName} ${f.lastName}`;
 }
 
 export function FriendsScreen() {
+  const [tabIdx, setTabIdx]                 = useState(0);
   const [selectedFriend, setSelectedFriend] = useState<FriendListItem | null>(null);
   const [query, setQuery]                   = useState('');
   const [error, setError]                   = useState<string | null>(null);
-  const friendsVersion = useNotifStore((s) => s.friendsVersion);
+  const friendsVersion  = useNotifStore((s) => s.friendsVersion);
+  const unreadMessages  = useNotifStore((s) => s.unreadMessages);
 
   const [friendRequests, setFriendRequests] = useState<FriendRequest[]>([]);
   const [friendsOnline, setFriendsOnline]   = useState<FriendListItem[]>([]);
   const [friendsOffline, setFriendsOffline] = useState<FriendListItem[]>([]);
+  const [flocks, setFlocks]                 = useState<ApiFlockDto[]>([]);
+  const [allFriends, setAllFriends]         = useState<FriendListItem[]>([]);
 
-  const [addSheetOpen, setAddSheetOpen] = useState(false);
+  const [addSheetOpen, setAddSheetOpen]   = useState(false);
   const [showAllOffline, setShowAllOffline] = useState(false);
+  const [flockSheet, setFlockSheet]        = useState<{ flock: ApiFlockDto | null } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       try {
-        const [friends, requests] = await Promise.all([
+        const [friends, requests, flocksData] = await Promise.all([
           api.get<ApiFriendDto[]>('/friends'),
           api.get<ApiFriendRequestDto[]>('/friends/requests/received'),
+          api.get<ApiFlockDto[]>('/flocks'),
         ]);
         if (cancelled) return;
 
         const toListItem = (f: ApiFriendDto): FriendListItem => ({
-          id: f.userId,
-          name: friendName(f),
-          status: toUiStatus(f.status as ApiUserStatus),
-          avatarUrl: f.avatarUrl,
-          currentGame: null,
+          id:           f.userId,
+          friendshipId: f.friendshipId,
+          name:         friendName(f),
+          status:       toUiStatus(f.status as ApiUserStatus),
+          avatarUrl:    f.avatarUrl,
+          currentGame:  null,
+          unread:       unreadMessages[f.userId] ?? 0,
         });
 
-        setFriendsOnline(friends.filter((f) => f.status !== 'OFFLINE').map(toListItem));
-        setFriendsOffline(friends.filter((f) => f.status === 'OFFLINE').map(toListItem));
+        const list = friends.map(toListItem);
+        setAllFriends(list);
+        setFriendsOnline(list.filter((f) => f.status !== 'offline'));
+        setFriendsOffline(list.filter((f) => f.status === 'offline'));
         setFriendRequests(
           requests.map((r): FriendRequest => ({
-            id: r.id,
-            name: friendName(r.requester),
+            id:        r.id,
+            name:      friendName(r.requester),
             avatarUrl: r.requester.avatarUrl,
-            mutualFriends: 0,
-            status: 'pending',
+            status:    'pending',
           })),
         );
+        setFlocks(flocksData);
         setError(null);
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : 'Chargement impossible');
@@ -70,7 +86,14 @@ export function FriendsScreen() {
     }
     void load();
     return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [friendsVersion]);
+
+  // update unread badges live without full reload
+  useEffect(() => {
+    setFriendsOnline((prev) => prev.map((f) => ({ ...f, unread: unreadMessages[f.id] ?? 0 })));
+    setFriendsOffline((prev) => prev.map((f) => ({ ...f, unread: unreadMessages[f.id] ?? 0 })));
+  }, [unreadMessages]);
 
   const respondRequest = async (id: string, action: 'accept' | 'decline') => {
     try {
@@ -78,7 +101,6 @@ export function FriendsScreen() {
       setFriendRequests((prev) =>
         prev.map((r) => (r.id === id ? { ...r, status: action === 'accept' ? 'accepted' : 'declined' } : r)),
       );
-      // the new friend joins the list
       if (action === 'accept') useNotifStore.getState().friendsChanged();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Réponse non envoyée, réessaie');
@@ -96,61 +118,90 @@ export function FriendsScreen() {
       <HScreenHeader
         title="Amis"
         right={
-          <HButton
-            variant="primary"
-            size="auto"
-            icon="add"
-            label="AJOUTER"
-            onPress={() => setAddSheetOpen(true)}
-          />
+          tabIdx === 0 ? (
+            <HButton variant="primary" size="auto" icon="add" label="AJOUTER" onPress={() => setAddSheetOpen(true)} />
+          ) : (
+            <HButton variant="primary" size="auto" icon="add" label="FLOCK" onPress={() => setFlockSheet({ flock: null })} />
+          )
         }
       />
+
+      <View style={styles.tabs}>
+        <HSegmentedControl tabs={TABS} activeIndex={tabIdx} onSelect={setTabIdx} />
+      </View>
 
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <HSearchInput placeholder="Rechercher un ami .." value={query} onChangeText={setQuery} />
-
         {error && (
           <HText variant="label" color={colors.danger} accessibilityRole="alert">{error}</HText>
         )}
 
-        <View style={styles.section}>
-          <HSectionHeader
-            title="DEMANDES"
-            badge={friendRequests.length > 0 ? String(friendRequests.length) : undefined}
-          />
-          {friendRequests.map((r) => (
-            <FriendRequestCard
-              key={r.id}
-              request={r}
-              onAccept={() => void respondRequest(r.id, 'accept')}
-              onDecline={() => void respondRequest(r.id, 'decline')}
-              onPress={() => {}}
-            />
-          ))}
-        </View>
+        {tabIdx === 0 ? (
+          <>
+            <HSearchInput placeholder="Rechercher un ami .." value={query} onChangeText={setQuery} />
 
-        <View style={styles.section}>
-          <HSectionHeader title="EN LIGNE" badge={`${friendsOnline.length}`} />
-          {onlineFiltered.map((f) => (
-            <FriendRow key={f.id} friend={f} onPress={() => setSelectedFriend(f)} />
-          ))}
-        </View>
+            <View style={styles.section}>
+              <HSectionHeader
+                title="DEMANDES"
+                badge={friendRequests.length > 0 ? String(friendRequests.length) : undefined}
+              />
+              {friendRequests.map((r) => (
+                <FriendRequestCard
+                  key={r.id}
+                  request={r}
+                  onAccept={() => void respondRequest(r.id, 'accept')}
+                  onDecline={() => void respondRequest(r.id, 'decline')}
+                  onPress={() => {}}
+                />
+              ))}
+            </View>
 
-        <View style={styles.section}>
-          <HSectionHeader title="HORS LIGNE" badge={`${offlineFiltered.length}`} />
-          {visibleOffline.map((f) => (
-            <FriendRow key={f.id} friend={f} onPress={() => setSelectedFriend(f)} />
-          ))}
-          {!showAllOffline && hiddenCount > 0 && (
-            <TouchableOpacity style={styles.moreRow} onPress={() => setShowAllOffline(true)}>
-              <HText variant="label" color={colors.textMuted}>+ {hiddenCount} autres</HText>
-            </TouchableOpacity>
-          )}
-        </View>
+            <View style={styles.section}>
+              <HSectionHeader title="EN LIGNE" badge={`${friendsOnline.length}`} />
+              {onlineFiltered.map((f) => (
+                <FriendRow
+                  key={f.id}
+                  friend={f}
+                  onPress={() => (f.unread ?? 0) > 0
+                    ? router.push({ pathname: '/(app)/conversation/[userId]', params: { userId: f.id, name: f.name, avatarUrl: f.avatarUrl ?? '' } } as any)
+                    : setSelectedFriend(f)
+                  }
+                />
+              ))}
+            </View>
+
+            <View style={styles.section}>
+              <HSectionHeader title="HORS LIGNE" badge={`${offlineFiltered.length}`} />
+              {visibleOffline.map((f) => (
+                <FriendRow key={f.id} friend={f} onPress={() => setSelectedFriend(f)} />
+              ))}
+              {!showAllOffline && hiddenCount > 0 && (
+                <TouchableOpacity style={styles.moreRow} onPress={() => setShowAllOffline(true)}>
+                  <HText variant="label" color={colors.textMuted}>+ {hiddenCount} autres</HText>
+                </TouchableOpacity>
+              )}
+            </View>
+          </>
+        ) : (
+          <View style={styles.section}>
+            {flocks.length === 0 ? (
+              <HText variant="label" color={colors.textMuted} style={styles.empty}>
+                {'Aucun flock, appuie sur + pour en créer un'}
+              </HText>
+            ) : (
+              flocks.map((fl) => (
+                <FlockCard
+                  key={fl.id}
+                  flock={fl}
+                  onPress={() => setFlockSheet({ flock: fl })}
+                />
+              ))
+            )}
+          </View>
+        )}
       </ScrollView>
 
       <BottomNavBar activeTab="friends" />
@@ -166,20 +217,39 @@ export function FriendsScreen() {
         visible={selectedFriend !== null}
         onClose={() => setSelectedFriend(null)}
       />
+
+      {flockSheet !== null && (
+        <FlockSheet
+          visible={flockSheet !== null}
+          flock={flockSheet?.flock ?? null}
+          friends={allFriends}
+          onClose={() => setFlockSheet(null)}
+          onSaved={(fl) => {
+            setFlocks((prev) => {
+              const idx = prev.findIndex((f) => f.id === fl.id);
+              return idx >= 0 ? prev.map((f) => (f.id === fl.id ? fl : f)) : [...prev, fl];
+            });
+            setFlockSheet(null);
+          }}
+          onDeleted={() => {
+            if (flockSheet?.flock) {
+              const id = flockSheet.flock.id;
+              setFlocks((prev) => prev.filter((f) => f.id !== id));
+            }
+            setFlockSheet(null);
+          }}
+        />
+      )}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  root:         { flex: 1, backgroundColor: colors.bg },
-  scroll:       { flex: 1 },
-  content:      { padding: spacing.xl, gap: spacing.xxl, paddingBottom: 100 },
-  section:      { gap: spacing.lg },
-  moreRow:      { paddingTop: spacing.md, alignItems: 'center' },
-  addResultRow: {
-    flexDirection:  'row',
-    alignItems:     'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.sm,
-  },
+  root:    { flex: 1, backgroundColor: colors.bg },
+  tabs:    { paddingHorizontal: spacing.xl, paddingTop: spacing.md },
+  scroll:  { flex: 1 },
+  content: { padding: spacing.xl, gap: spacing.xxl, paddingBottom: 100 },
+  section: { gap: spacing.lg },
+  moreRow: { paddingTop: spacing.md, alignItems: 'center' },
+  empty:   { textAlign: 'center', paddingVertical: spacing.xl },
 });

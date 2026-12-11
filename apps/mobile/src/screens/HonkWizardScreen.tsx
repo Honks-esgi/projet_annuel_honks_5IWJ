@@ -18,7 +18,8 @@ import { GameCard, type GameItem } from '../components/molecules/GameCard';
 import { FriendRow, type FriendListItem } from '../components/molecules/FriendRow';
 import { HHonkRecapCard } from '../components/molecules/HHonkRecapCard';
 import { api } from '../lib/api';
-import type { ApiGameDto, ApiFriendDto } from '../lib/api-types';
+import { FlockCard } from '../components/molecules/FlockCard';
+import type { ApiGameDto, ApiFriendDto, ApiFlockDto } from '../lib/api-types';
 import { filterGames, PLATFORM_FILTERS, toGameItem } from '../lib/games';
 import { toUiStatus, type ApiUserStatus } from '../lib/user-status';
 
@@ -34,6 +35,7 @@ export function HonkWizardScreen() {
 
   const [allGames, setAllGames]     = useState<GameItem[]>([]);
   const [allFriends, setAllFriends] = useState<FriendListItem[]>([]);
+  const [allFlocks, setAllFlocks]   = useState<ApiFlockDto[]>([]);
   const [sending, setSending]       = useState(false);
   const [error, setError]           = useState<string | null>(null);
 
@@ -41,9 +43,10 @@ export function HonkWizardScreen() {
     let cancelled = false;
     async function loadData() {
       try {
-        const [games, friends] = await Promise.all([
+        const [games, friends, flocks] = await Promise.all([
           api.get<ApiGameDto[]>('/games'),
           api.get<ApiFriendDto[]>('/friends'),
+          api.get<ApiFlockDto[]>('/flocks'),
         ]);
         if (cancelled) return;
         const mappedGames = games.map(toGameItem);
@@ -56,6 +59,7 @@ export function HonkWizardScreen() {
         }));
         setAllGames(mappedGames);
         setAllFriends(mappedFriends);
+        setAllFlocks(flocks);
         if (gameId) {
           const pre = mappedGames.find((g) => g.id === gameId) ?? null;
           if (pre) {
@@ -79,6 +83,7 @@ export function HonkWizardScreen() {
   const [friendTabIdx, setFriendTabIdx] = useState(0);
   const [friendQuery, setFriendQuery]   = useState('');
   const [selectedIds, setSelectedIds]   = useState<Set<string>>(new Set());
+  const [manualIds, setManualIds]       = useState<Set<string>>(new Set());
   const [message, setMessage]           = useState('');
   const [expiryIdx, setExpiryIdx]       = useState(0);
 
@@ -94,6 +99,12 @@ export function HonkWizardScreen() {
   const expiryMin       = EXPIRY_VALUES[expiryIdx];
 
   const toggleFriend = (id: string) => {
+    setManualIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
     setSelectedIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -101,6 +112,32 @@ export function HonkWizardScreen() {
       return next;
     });
   };
+
+  const toggleFlock = (flock: ApiFlockDto) => {
+    const flockMemberIds = new Set(flock.members.map((m) => m.userId));
+    const allSelected = flock.members.every((m) => selectedIds.has(m.userId));
+    if (allSelected) {
+      // deselect only members not in other selected flocks and not manually added
+      const otherFlockMemberIds = new Set(
+        allFlocks
+          .filter((f) => f.id !== flock.id && selectedFlockIds.has(f.id))
+          .flatMap((f) => f.members.map((m) => m.userId)),
+      );
+      setSelectedIds((ids) => {
+        const next = new Set(ids);
+        flockMemberIds.forEach((id) => {
+          if (!otherFlockMemberIds.has(id) && !manualIds.has(id)) next.delete(id);
+        });
+        return next;
+      });
+      setSelectedFlockIds((prev) => { const s = new Set(prev); s.delete(flock.id); return s; });
+    } else {
+      setSelectedIds((ids) => { const next = new Set(ids); flock.members.forEach((m) => next.add(m.userId)); return next; });
+      setSelectedFlockIds((prev) => new Set([...prev, flock.id]));
+    }
+  };
+
+  const [selectedFlockIds, setSelectedFlockIds] = useState<Set<string>>(new Set());
 
   const handleBack = () => {
     if (step === 1) router.back();
@@ -299,6 +336,22 @@ export function HonkWizardScreen() {
               ) : (
                 <HText variant="label" color={colors.textMuted} style={styles.emptyText}>
                   Aucun ami trouvé
+                </HText>
+              )
+            ) : friendTabIdx === 1 ? (
+              allFlocks.length > 0 ? (
+                allFlocks.map((fl) => (
+                  <FlockCard
+                    key={fl.id}
+                    flock={fl}
+                    selectable
+                    selected={fl.members.every((m) => selectedIds.has(m.userId))}
+                    onPress={() => toggleFlock(fl)}
+                  />
+                ))
+              ) : (
+                <HText variant="label" color={colors.textMuted} style={styles.emptyText}>
+                  {"Aucun flock, créez-en un dans l'onglet Amis"}
                 </HText>
               )
             ) : (

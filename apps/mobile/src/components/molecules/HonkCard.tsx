@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing } from '../../design/tokens';
 import { HText } from '../atoms/HText';
+import { HAvatar } from '../atoms/HAvatar';
 import { StatusDot } from '../atoms/StatusDot';
 import type { ReceivedHonk } from '../../lib/honks';
 
@@ -40,7 +41,6 @@ const ACCENT: Record<Variant, string> = {
 export function HonkCard({ honk, onAccept, onDecline, disabled = false }: Props) {
   const variant = resolveVariant(honk);
   const accent  = ACCENT[variant];
-  const initial = honk.from.name.charAt(0).toUpperCase();
 
   return (
     <View style={styles.card}>
@@ -55,9 +55,7 @@ export function HonkCard({ honk, onAccept, onDecline, disabled = false }: Props)
       <View style={styles.topRow}>
         <View style={styles.senderWrap}>
           <View style={styles.avatarWrap}>
-            <View style={styles.avatar}>
-              <HText variant="label" color={colors.textMuted} style={styles.initial}>{initial}</HText>
-            </View>
+            <HAvatar uri={honk.from.avatarUrl} size={AVATAR_SIZE} />
             <View style={styles.statusDot}>
               <StatusDot status="online" size={8} />
             </View>
@@ -151,17 +149,7 @@ const styles = StyleSheet.create({
     gap:           spacing.sm,
   },
   avatarWrap: { width: AVATAR_SIZE, height: AVATAR_SIZE, position: 'relative' },
-  avatar: {
-    width:           AVATAR_SIZE,
-    height:          AVATAR_SIZE,
-    borderRadius:    AVATAR_SIZE / 2,
-    backgroundColor: colors.surfaceAlt,
-    alignItems:      'center',
-    justifyContent:  'center',
-    overflow:        'hidden',
-  },
-  initial:   { fontSize: 13 },
-  statusDot: { position: 'absolute', bottom: 0, right: 0 },
+  statusDot:  { position: 'absolute', bottom: 0, right: 0 },
   senderInfo: { gap: 2 },
   senderName: { fontFamily: 'Syne_700Bold', fontSize: 14, lineHeight: 21 },
   senderMeta: { fontSize: 10, lineHeight: 15 },

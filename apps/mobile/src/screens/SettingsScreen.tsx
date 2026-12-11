@@ -17,15 +17,20 @@ import { BottomNavBar } from '../components/molecules/BottomNavBar';
 import { StatusDot } from '../components/atoms/StatusDot';
 import { HAvatar } from '../components/atoms/HAvatar';
 import { useAuthStore } from '../store/auth';
+import { useNotifStore } from '../store/notifs';
+import { disconnectSocket } from '../store/socket';
 
 type NotifKey = 'notifHonks' | 'notifSessions' | 'notifFriendRequests' | 'notifInvitations';
 
 export function SettingsScreen() {
   const user     = useAuthStore((s) => s.user);
-  const storeLogout = useAuthStore((s) => s.logout);
+  const storeLogout   = useAuthStore((s) => s.logout);
+  const resetNotifs   = useNotifStore((s) => s.reset);
 
   const logout = async () => {
     await api.post('/auth/logout').catch(() => undefined);
+    disconnectSocket();
+    resetNotifs();
     storeLogout();
   };
 

@@ -13,14 +13,18 @@ import { useNotifStore } from '../store/notifs';
 import { toReceivedHonks, type ReceivedHonk } from '../lib/honks';
 import type { ApiFriendDto, ApiFriendRequestDto, ApiGameDto, ApiHonkDto } from '../lib/api-types';
 
+type UnreadConvo = { friendId: string; name: string; avatarUrl: string | null; count: number };
+
 export function NotificationsScreen() {
   const userId = useAuthStore((s) => s.user?.id);
   const [requests, setRequests] = useState<ApiFriendRequestDto[]>([]);
   const [pendingHonks, setPendingHonks] = useState<ReceivedHonk[]>([]);
+  const [unreadConvos, setUnreadConvos] = useState<UnreadConvo[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const honksVersion = useNotifStore((s) => s.honksVersion);
-  const friendsVersion = useNotifStore((s) => s.friendsVersion);
-  const clearHonks = useNotifStore((s) => s.clearHonks);
+  const honksVersion    = useNotifStore((s) => s.honksVersion);
+  const friendsVersion  = useNotifStore((s) => s.friendsVersion);
+  const unreadMessages  = useNotifStore((s) => s.unreadMessages);
+  const clearHonks          = useNotifStore((s) => s.clearHonks);
   const clearFriendRequests = useNotifStore((s) => s.clearFriendRequests);
 
   const load = useCallback(async () => {
@@ -36,11 +40,20 @@ export function NotificationsScreen() {
       setPendingHonks(
         toReceivedHonks(honks, userId, { friends, games }).filter((h) => h.response === 'PENDING'),
       );
+      const friendMap = new Map(friends.map((f) => [f.userId, f]));
+      setUnreadConvos(
+        Object.entries(unreadMessages)
+          .filter(([, c]) => c > 0)
+          .map(([id, count]) => {
+            const f = friendMap.get(id);
+            return { friendId: id, name: f ? `${f.firstName} ${f.lastName}` : 'Joueur', avatarUrl: f?.avatarUrl ?? null, count };
+          }),
+      );
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Chargement impossible');
     }
-  }, [userId]);
+  }, [userId, unreadMessages]);
 
   useEffect(() => {
     clearHonks();
@@ -57,7 +70,7 @@ export function NotificationsScreen() {
     }
   }
 
-  const empty = !error && requests.length === 0 && pendingHonks.length === 0;
+  const empty = !error && requests.length === 0 && pendingHonks.length === 0 && unreadConvos.length === 0;
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
@@ -121,6 +134,28 @@ export function NotificationsScreen() {
                 <HText variant="body" color={colors.textPrimary} style={styles.honkText}>
                   {h.from.name} te propose {h.game}
                 </HText>
+                <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
+        {unreadConvos.length > 0 && (
+          <View style={styles.section}>
+            <HText variant="label" color={colors.textMuted} style={styles.sectionLabel}>
+              MESSAGES
+            </HText>
+            {unreadConvos.map((c) => (
+              <TouchableOpacity
+                key={c.friendId}
+                style={styles.row}
+                onPress={() => router.push({ pathname: '/(app)/conversation/[userId]', params: { userId: c.friendId, name: c.name, avatarUrl: c.avatarUrl ?? '' } } as any)}
+              >
+                <HAvatar uri={c.avatarUrl} size={40} />
+                <View style={styles.rowText}>
+                  <HText variant="body" color={colors.textPrimary}>{c.name}</HText>
+                  <HText variant="caption" color={colors.textMuted}>{c.count} message{c.count > 1 ? 's' : ''} non lu{c.count > 1 ? 's' : ''}</HText>
+                </View>
                 <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
               </TouchableOpacity>
             ))}

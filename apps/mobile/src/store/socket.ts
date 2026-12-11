@@ -38,11 +38,14 @@ export function connectSocket() {
 
   s.on('honk:received', notifs.honkReceived);
   s.on('honk:cancelled', notifs.honkCancelled);
+  s.on('honk:responded', notifs.honkResponded);
   s.on('friend_request:received', notifs.friendRequestReceived);
   s.on('friend_request:accepted', notifs.friendsChanged);
   s.on('friend:status', notifs.friendsChanged);
   s.on('session:updated', notifs.sessionsChanged);
   s.on('session:ended', notifs.sessionsChanged);
+  s.on('message:received', (payload: { senderId: string }) => notifs.incMessages(payload.senderId));
+  s.on('message:read', (payload: { byUserId: string }) => notifs.clearMessages(payload.byUserId));
 }
 
 export function disconnectSocket() {

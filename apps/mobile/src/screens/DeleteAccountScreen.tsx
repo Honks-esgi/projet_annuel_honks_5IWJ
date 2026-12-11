@@ -9,6 +9,8 @@ import { HTextInput } from '../components/atoms/HTextInput';
 import { HScreenHeader } from '../components/molecules/HScreenHeader';
 import { api, ApiError } from '../lib/api';
 import { useAuthStore } from '../store/auth';
+import { useNotifStore } from '../store/notifs';
+import { disconnectSocket } from '../store/socket';
 
 export function DeleteAccountScreen() {
   const [password, setPassword] = useState('');
@@ -20,6 +22,8 @@ export function DeleteAccountScreen() {
     setError(null);
     try {
       await api.delete('/users/me', { password });
+      disconnectSocket();
+      useNotifStore.getState().reset();
       useAuthStore.getState().logout();
     } catch (e) {
       const wrong = e instanceof ApiError && e.status === 400;
