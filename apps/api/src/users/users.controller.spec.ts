@@ -1,12 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
+import { EventsGateway } from '../events/events.gateway';
 import { makeUser, UID1 } from '../test/fixtures';
+import { UserStatus } from './user.entity';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 
 describe('UsersController', () => {
   let controller: UsersController;
   let service: Record<string, jest.Mock>;
+  const events = { broadcastStatus: jest.fn() };
 
   beforeEach(async () => {
     service = {
@@ -19,6 +22,7 @@ describe('UsersController', () => {
       providers: [
         { provide: UsersService, useValue: service },
         { provide: ConfigService, useValue: { get: () => '' } },
+        { provide: EventsGateway, useValue: events },
       ],
     }).compile();
     controller = module.get(UsersController);
@@ -35,6 +39,13 @@ describe('UsersController', () => {
     ]) {
       expect(dto).not.toHaveProperty(key);
     }
+  });
+
+  it('tells friends when the status is changed by hand', async () => {
+    await controller.updateMe(UID1, { firstName: 'Al' });
+    expect(events.broadcastStatus).not.toHaveBeenCalled();
+    await controller.updateMe(UID1, { status: UserStatus.AWAY });
+    expect(events.broadcastStatus).toHaveBeenCalledWith(UID1);
   });
 
   it('search returns public profiles only (no email)', async () => {

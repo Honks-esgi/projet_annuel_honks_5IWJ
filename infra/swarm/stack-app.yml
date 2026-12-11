@@ -24,7 +24,7 @@ x-api-secrets: &api-secrets
 services:
   migrate:
     image: ${REGISTRY:?REGISTRY is required}/honks-api:${TAG:?TAG is required}
-    command: ['node', 'dist/database/migrate.js']
+    command: ['dist/database/migrate.js']
     environment: *api-env
     secrets: *api-secrets
     networks:

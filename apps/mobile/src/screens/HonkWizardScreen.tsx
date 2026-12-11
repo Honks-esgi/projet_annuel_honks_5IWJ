@@ -132,9 +132,7 @@ export function HonkWizardScreen() {
               HONK{'\n'}ENVOYÉ!
             </HText>
             <HText variant="label" color={colors.textMuted} style={styles.confirmSub}>
-              {selectedFriends.length > 1
-                ? `${selectedFriends.length} PERSONNES ONT ÉTÉ NOTIFIÉES`
-                : '1 PERSONNE A ÉTÉ NOTIFIÉE'}
+              {`ENVOYÉ À ${selectedFriends.length} ${selectedFriends.length > 1 ? 'AMIS' : 'AMI'}`}
             </HText>
           </View>
 
@@ -170,7 +168,7 @@ export function HonkWizardScreen() {
                   key={f.id}
                   variant="status"
                   username={f.name.split(' ')[0]}
-                  responded={f.status === 'online'}
+                  responded={false}
                 />
               ))}
             </View>

@@ -72,7 +72,7 @@ export class AuthService {
     return { user: toUserDto(user), ...tokens };
   }
 
-  private async generateTokens(
+  async generateTokens(
     user: Pick<User, 'id' | 'username'>,
   ): Promise<TokensDto> {
     const payload: JwtPayload = { sub: user.id, username: user.username };

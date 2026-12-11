@@ -16,18 +16,22 @@ export class ApiError extends Error {
 }
 
 type ApiOptions = Omit<RequestInit, 'body'> & { body?: unknown };
-type TokensResponse = { access_token: string; refresh_token: string };
+export type TokensResponse = { access_token: string; refresh_token: string };
 
 const AUTH_ROUTES = ['/auth/login', '/auth/register', '/auth/refresh'];
+
+const jsonBody = (body: unknown) => (body === undefined ? undefined : JSON.stringify(body));
 
 // single refresh tokens rotate
 let refreshing: Promise<boolean> | null = null;
 
 async function request<T>(path: string, options: ApiOptions = {}, retried = false): Promise<T> {
   const { accessToken } = useAuthStore.getState();
+  // fetch sets the multipart boundary itself
+  const isForm = options.body instanceof FormData;
   const headers: Record<string, string> = {
     Accept: 'application/json',
-    ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    ...(options.body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : {}),
     ...(options.headers as Record<string, string> | undefined),
   };
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
@@ -37,7 +41,7 @@ async function request<T>(path: string, options: ApiOptions = {}, retried = fals
     res = await fetch(`${BASE}${path}`, {
       ...options,
       headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body: isForm ? (options.body as FormData) : jsonBody(options.body),
     });
   } catch {
     throw new ApiError(0, 'Serveur injoignable, vérifie ta connexion');
@@ -90,24 +94,10 @@ async function errorMessage(res: Response, path: string): Promise<string> {
   return body.message ?? `Erreur ${res.status}`;
 }
 
-async function upload<T>(path: string, form: FormData): Promise<T> {
-  const { accessToken } = useAuthStore.getState();
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-  let res: Response;
-  try {
-    res = await fetch(`${BASE}${path}`, { method: 'POST', headers, body: form });
-  } catch {
-    throw new ApiError(0, 'Serveur injoignable, vérifie ta connexion');
-  }
-  if (!res.ok) throw new ApiError(res.status, await errorMessage(res, path));
-  return (await res.json()) as T;
-}
-
 export const api = {
   get: <T>(path: string) => request<T>(path),
   post: <T>(path: string, body?: unknown) => request<T>(path, { method: 'POST', body }),
   patch: <T>(path: string, body: unknown) => request<T>(path, { method: 'PATCH', body }),
-  delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
-  upload: <T>(path: string, form: FormData) => upload<T>(path, form),
+  delete: <T>(path: string, body?: unknown) => request<T>(path, { method: 'DELETE', body }),
+  upload: <T>(path: string, form: FormData) => request<T>(path, { method: 'POST', body: form }),
 };

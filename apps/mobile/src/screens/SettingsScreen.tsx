@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Constants from 'expo-constants';
-import { Alert, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,7 +17,6 @@ import { BottomNavBar } from '../components/molecules/BottomNavBar';
 import { StatusDot } from '../components/atoms/StatusDot';
 import { HAvatar } from '../components/atoms/HAvatar';
 import { useAuthStore } from '../store/auth';
-import { disconnectSocket } from '../store/socket';
 
 type NotifKey = 'notifHonks' | 'notifSessions' | 'notifFriendRequests' | 'notifInvitations';
 
@@ -27,31 +26,9 @@ export function SettingsScreen() {
 
   const logout = async () => {
     await api.post('/auth/logout').catch(() => undefined);
-    disconnectSocket();
     storeLogout();
   };
 
-  const confirmDeleteAccount = () => {
-    Alert.alert(
-      'Supprimer le compte',
-      'Cette action est irréversible. Toutes vos données seront supprimées.',
-      [
-        { text: 'Annuler', style: 'cancel' },
-        {
-          text: 'Supprimer',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await api.delete('/users/me');
-              storeLogout();
-            } catch {
-              Alert.alert('Erreur', 'Impossible de supprimer le compte.');
-            }
-          },
-        },
-      ],
-    );
-  };
   const setUser = useAuthStore((s) => s.setUser);
   const [status, setStatus] = useState<UiUserStatus>(toUiStatus(user?.status));
   const [statusError, setStatusError] = useState<string | null>(null);
@@ -198,7 +175,7 @@ export function SettingsScreen() {
                 <Ionicons name="trash-outline" size={16} color={colors.danger} />
               </View>
             }
-            onPress={confirmDeleteAccount}
+            onPress={() => router.push('/(app)/delete-account' as any)}
           />
         </HSettingsCard>
       </ScrollView>

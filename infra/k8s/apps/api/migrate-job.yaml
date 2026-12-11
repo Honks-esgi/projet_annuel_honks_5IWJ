@@ -18,7 +18,7 @@ spec:
       containers:
         - name: migrate
           image: IMAGE_PLACEHOLDER
-          command: [node, dist/database/migrate.js]
+          args: [dist/database/migrate.js]
           envFrom:
             - configMapRef:
                 name: honks-config

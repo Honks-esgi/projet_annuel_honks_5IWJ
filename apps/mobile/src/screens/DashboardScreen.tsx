@@ -26,8 +26,9 @@ export function DashboardScreen() {
   const user = useAuthStore((s) => s.user);
   const unreadHonks = useNotifStore((s) => s.unreadHonks);
   const pendingFriendRequests = useNotifStore((s) => s.pendingFriendRequests);
-  const friendStatuses = useNotifStore((s) => s.friendStatuses);
-  const lastSessionEvent = useNotifStore((s) => s.lastSessionEvent);
+  const honksVersion = useNotifStore((s) => s.honksVersion);
+  const friendsVersion = useNotifStore((s) => s.friendsVersion);
+  const sessionsVersion = useNotifStore((s) => s.sessionsVersion);
   const notifCount = unreadHonks + pendingFriendRequests;
 
   const [receivedHonks, setReceivedHonks] = useState<ReceivedHonk[]>([]);
@@ -85,7 +86,7 @@ export function DashboardScreen() {
     void load();
     return () => { cancelled = true; };
     // socket events trigger a reload
-  }, [user?.id, reloadKey, unreadHonks, friendStatuses, lastSessionEvent]);
+  }, [user?.id, reloadKey, honksVersion, friendsVersion, sessionsVersion]);
 
   const respondHonk = async (honkId: string, action: 'accept' | 'decline') => {
     setRespondingId(honkId);

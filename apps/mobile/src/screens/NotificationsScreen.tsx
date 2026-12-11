@@ -10,30 +10,35 @@ import { BottomNavBar } from '../components/molecules/BottomNavBar';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/auth';
 import { useNotifStore } from '../store/notifs';
-import type { ApiFriendRequestDto, ApiHonkDto } from '../lib/api-types';
+import { toReceivedHonks, type ReceivedHonk } from '../lib/honks';
+import type { ApiFriendDto, ApiFriendRequestDto, ApiGameDto, ApiHonkDto } from '../lib/api-types';
 
 export function NotificationsScreen() {
   const userId = useAuthStore((s) => s.user?.id);
   const [requests, setRequests] = useState<ApiFriendRequestDto[]>([]);
-  const [pendingHonks, setPendingHonks] = useState<ApiHonkDto[]>([]);
+  const [pendingHonks, setPendingHonks] = useState<ReceivedHonk[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const honksVersion = useNotifStore((s) => s.honksVersion);
+  const friendsVersion = useNotifStore((s) => s.friendsVersion);
   const clearHonks = useNotifStore((s) => s.clearHonks);
   const clearFriendRequests = useNotifStore((s) => s.clearFriendRequests);
 
   const load = useCallback(async () => {
+    if (!userId) return;
     try {
-      const [reqs, honks] = await Promise.all([
+      const [reqs, honks, friends, games] = await Promise.all([
         api.get<ApiFriendRequestDto[]>('/friends/requests/received'),
         api.get<ApiHonkDto[]>('/honks/received'),
+        api.get<ApiFriendDto[]>('/friends'),
+        api.get<ApiGameDto[]>('/games'),
       ]);
       setRequests(reqs);
       setPendingHonks(
-        honks.filter((h) => {
-          const me = h.recipients?.find((r) => r.userId === userId);
-          return me?.response === 'PENDING';
-        }),
+        toReceivedHonks(honks, userId, { friends, games }).filter((h) => h.response === 'PENDING'),
       );
-    } catch {
-      /* silent */
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Chargement impossible');
     }
   }, [userId]);
 
@@ -41,21 +46,23 @@ export function NotificationsScreen() {
     clearHonks();
     clearFriendRequests();
     void load();
-  }, [clearHonks, clearFriendRequests, load]);
+  }, [clearHonks, clearFriendRequests, load, honksVersion, friendsVersion]);
 
   async function respond(id: string, action: 'accept' | 'decline') {
     try {
       await api.patch(`/friends/requests/${id}`, { action });
       setRequests((prev) => prev.filter((r) => r.id !== id));
-    } catch { /* silent */ }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Réponse non envoyée, réessaie');
+    }
   }
 
-  const empty = requests.length === 0 && pendingHonks.length === 0;
+  const empty = !error && requests.length === 0 && pendingHonks.length === 0;
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Retour">
           <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
         </TouchableOpacity>
         <HText variant="sectionTitle" color={colors.textPrimary}>Notifications</HText>
@@ -63,6 +70,9 @@ export function NotificationsScreen() {
       </View>
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+        {error && (
+          <HText variant="label" color={colors.danger} accessibilityRole="alert">{error}</HText>
+        )}
         {requests.length > 0 && (
           <View style={styles.section}>
             <HText variant="label" color={colors.textMuted} style={styles.sectionLabel}>
@@ -109,7 +119,7 @@ export function NotificationsScreen() {
               >
                 <Ionicons name="game-controller-outline" size={20} color={colors.accent} />
                 <HText variant="body" color={colors.textPrimary} style={styles.honkText}>
-                  Honk jeu #{h.gameId}
+                  {h.from.name} te propose {h.game}
                 </HText>
                 <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
               </TouchableOpacity>
