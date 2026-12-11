@@ -29,21 +29,7 @@ import { MessagesModule } from './messages/messages.module';
       envFilePath: ['../../.env', '.env'],
       validate: validateEnv,
     }),
-    ThrottlerModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => [
-        {
-          name: 'default',
-          ttl: 60_000,
-          limit: 100,
-        },
-        {
-          name: 'auth',
-          ttl: config.getOrThrow<number>('THROTTLE_AUTH_TTL_MS'),
-          limit: config.getOrThrow<number>('THROTTLE_AUTH_LIMIT'),
-        },
-      ],
-    }),
+    ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 100 }]),
     MetricsModule,
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],

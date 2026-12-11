@@ -13,8 +13,8 @@ import { DeleteAccountDto } from '../users/dto/delete-account.dto';
 import { AccountService } from './account.service';
 import { TokensDto } from './dto/auth-response.dto';
 
-// actions that require the current password — global ThrottlerGuard reads auth profile via @Throttle
-@Throttle({ auth: {} })
+// actions that require the current password — stricter than global default (100/60s)
+@Throttle({ default: { limit: 5, ttl: 60_000 } })
 @Controller('users/me')
 export class AccountController {
   constructor(private readonly accountService: AccountService) {}

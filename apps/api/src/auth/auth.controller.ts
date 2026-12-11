@@ -16,8 +16,8 @@ import { RegisterDto } from './dto/register.dto';
 import { LocalAuthGuard } from './local-auth.guard';
 import { Public } from './public.decorator';
 
-// bruteforce limit — global ThrottlerGuard reads auth profile (5/60s) via @Throttle
-@Throttle({ auth: {} })
+// bruteforce limit — stricter than global default (100/60s)
+@Throttle({ default: { limit: 5, ttl: 60_000 } })
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}

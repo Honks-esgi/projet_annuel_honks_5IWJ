@@ -3,7 +3,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { createTestApp, useTestEnv } from './e2e-utils';
 
-useTestEnv({ THROTTLE_AUTH_LIMIT: '3' });
+useTestEnv();
 
 describe('Auth rate limiting (e2e)', () => {
   let app: INestApplication<App>;
@@ -21,7 +21,7 @@ describe('Auth rate limiting (e2e)', () => {
       request(app.getHttpServer())
         .post('/api/v1/auth/login')
         .send({ username: 'nobody', password: 'Wrong-Password-1!' });
-    for (let i = 0; i < 3; i++) await attempt().expect(401);
+    for (let i = 0; i < 5; i++) await attempt().expect(401);
     await attempt().expect(429);
   });
 
