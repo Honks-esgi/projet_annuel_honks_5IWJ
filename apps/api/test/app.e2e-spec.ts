@@ -1,5 +1,6 @@
-import { readdir, readFile, rm } from 'node:fs/promises';
+import { readdir, rm, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
+import sharp from 'sharp';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
@@ -201,12 +202,26 @@ describe('Honks API (e2e, PostgreSQL)', () => {
 
   describe('avatars', () => {
     const avatarDir = join(process.cwd(), 'uploads', 'avatars');
+    let tinyJpeg: Buffer;
 
-    const upload = async (account: Account, content: string) => {
+    beforeAll(async () => {
+      tinyJpeg = await sharp({
+        create: {
+          width: 1,
+          height: 1,
+          channels: 3,
+          background: { r: 255, g: 0, b: 0 },
+        },
+      })
+        .jpeg()
+        .toBuffer();
+    });
+
+    const upload = async (account: Account) => {
       const res = await http()
         .post('/api/v1/users/me/avatar')
         .auth(account.token, { type: 'bearer' })
-        .attach('avatar', Buffer.from(content), {
+        .attach('avatar', tinyJpeg, {
           filename: 'avatar.jpg',
           contentType: 'image/jpeg',
         })
@@ -214,9 +229,14 @@ describe('Honks API (e2e, PostgreSQL)', () => {
       return (res.body as { avatarUrl: string }).avatarUrl;
     };
 
-    // static files are not served by the nest test module
-    const stored = (url: string) =>
-      readFile(join(avatarDir, basename(url)), 'utf8');
+    const fileExists = async (url: string) => {
+      await stat(join(avatarDir, basename(url)));
+    };
+    const fileMissing = async (url: string) => {
+      await expect(stat(join(avatarDir, basename(url)))).rejects.toThrow(
+        'ENOENT',
+      );
+    };
 
     afterAll(async () => {
       const files = await readdir(avatarDir);
@@ -228,19 +248,19 @@ describe('Honks API (e2e, PostgreSQL)', () => {
     });
 
     it('two users never share the same file', async () => {
-      const aliceUrl = await upload(alice, 'alice-photo');
-      const bobUrl = await upload(bob, 'bob-photo');
+      const aliceUrl = await upload(alice);
+      const bobUrl = await upload(bob);
       expect(aliceUrl).not.toBe(bobUrl);
-      expect(await stored(aliceUrl)).toBe('alice-photo');
-      expect(await stored(bobUrl)).toBe('bob-photo');
+      await fileExists(aliceUrl);
+      await fileExists(bobUrl);
     });
 
     it('a new photo gets a new url and removes the old file', async () => {
-      const first = await upload(alice, 'first');
-      const second = await upload(alice, 'second');
+      const first = await upload(alice);
+      const second = await upload(alice);
       expect(second).not.toBe(first);
-      expect(await stored(second)).toBe('second');
-      await expect(stored(first)).rejects.toThrow('ENOENT');
+      await fileExists(second);
+      await fileMissing(first);
     });
   });
 

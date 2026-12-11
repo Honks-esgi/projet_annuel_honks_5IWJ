@@ -1,4 +1,4 @@
-import type { ApiFriendDto, ApiGameDto, ApiHonkDto } from './api-types';
+import type { ApiFriendDto, ApiHonkDto } from './api-types';
 
 export type HonkResponse = 'PENDING' | 'ACCEPTED' | 'DECLINED';
 
@@ -13,7 +13,6 @@ export type ReceivedHonk = {
 
 type Lookups = {
   friends: ApiFriendDto[];
-  games:   ApiGameDto[];
 };
 
 export function formatAgo(fromMs: number, nowMs: number): string {
@@ -28,11 +27,10 @@ export function formatAgo(fromMs: number, nowMs: number): string {
 export function toReceivedHonks(
   honks: ApiHonkDto[],
   userId: string,
-  { friends, games }: Lookups,
+  { friends }: Lookups,
   nowMs: number = Date.now(),
 ): ReceivedHonk[] {
   const friendMap = new Map(friends.map((f) => [f.userId, f]));
-  const gameMap   = new Map(games.map((g) => [g.igdbId, g]));
 
   return honks.flatMap((honk) => {
     const mine = honk.recipients.find((r) => r.userId === userId);
@@ -50,7 +48,7 @@ export function toReceivedHonks(
         name: creator ? `${creator.firstName} ${creator.lastName}` : 'Joueur',
         avatarUrl: creator?.avatarUrl ?? null,
       },
-      game: gameMap.get(honk.gameId)?.name ?? 'Jeu inconnu',
+      game: honk.gameName ?? 'Jeu inconnu',
       sentAt: formatAgo(new Date(honk.createdAt).getTime(), nowMs),
       expiresInMin: Math.max(0, Math.round((expiresMs - nowMs) / 60_000)),
       response,

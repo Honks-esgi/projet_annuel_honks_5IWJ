@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { colors, spacing } from '../design/tokens';
@@ -20,12 +20,9 @@ import { api } from '../lib/api';
 import { useNotifStore } from '../store/notifs';
 import type { ApiFriendDto, ApiFriendRequestDto, ApiFlockDto } from '../lib/api-types';
 import { toUiStatus, type ApiUserStatus } from '../lib/user-status';
+import { fullName } from '../lib/format';
 
 const TABS = ['AMIS', 'FLOCKS'];
-
-function friendName(f: ApiFriendDto | ApiFriendRequestDto['requester']) {
-  return `${f.firstName} ${f.lastName}`;
-}
 
 export function FriendsScreen() {
   const [tabIdx, setTabIdx]                 = useState(0);
@@ -41,6 +38,7 @@ export function FriendsScreen() {
   const [flocks, setFlocks]                 = useState<ApiFlockDto[]>([]);
   const [allFriends, setAllFriends]         = useState<FriendListItem[]>([]);
 
+  const [loading, setLoading]             = useState(true);
   const [addSheetOpen, setAddSheetOpen]   = useState(false);
   const [showAllOffline, setShowAllOffline] = useState(false);
   const [flockSheet, setFlockSheet]        = useState<{ flock: ApiFlockDto | null } | null>(null);
@@ -59,7 +57,7 @@ export function FriendsScreen() {
         const toListItem = (f: ApiFriendDto): FriendListItem => ({
           id:           f.userId,
           friendshipId: f.friendshipId,
-          name:         friendName(f),
+          name:         fullName(f),
           status:       toUiStatus(f.status as ApiUserStatus),
           avatarUrl:    f.avatarUrl,
           currentGame:  null,
@@ -73,7 +71,7 @@ export function FriendsScreen() {
         setFriendRequests(
           requests.map((r): FriendRequest => ({
             id:        r.id,
-            name:      friendName(r.requester),
+            name:      fullName(r.requester),
             avatarUrl: r.requester.avatarUrl,
             status:    'pending',
           })),
@@ -82,6 +80,8 @@ export function FriendsScreen() {
         setError(null);
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : 'Chargement impossible');
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     }
     void load();
@@ -104,6 +104,16 @@ export function FriendsScreen() {
       if (action === 'accept') useNotifStore.getState().friendsChanged();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Réponse non envoyée, réessaie');
+    }
+  };
+
+  const removeFriend = async (friend: FriendListItem) => {
+    try {
+      await api.delete(`/friends/${friend.friendshipId}`);
+      setSelectedFriend(null);
+      useNotifStore.getState().friendsChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Impossible de retirer cet ami');
     }
   };
 
@@ -139,6 +149,10 @@ export function FriendsScreen() {
           <HText variant="label" color={colors.danger} accessibilityRole="alert">{error}</HText>
         )}
 
+        {loading && (
+          <ActivityIndicator size="large" color={colors.textMuted} style={{ marginTop: spacing.xxl }} />
+        )}
+
         {tabIdx === 0 ? (
           <>
             <HSearchInput placeholder="Rechercher un ami .." value={query} onChangeText={setQuery} />
@@ -154,7 +168,7 @@ export function FriendsScreen() {
                   request={r}
                   onAccept={() => void respondRequest(r.id, 'accept')}
                   onDecline={() => void respondRequest(r.id, 'decline')}
-                  onPress={() => {}}
+
                 />
               ))}
             </View>
@@ -165,10 +179,7 @@ export function FriendsScreen() {
                 <FriendRow
                   key={f.id}
                   friend={f}
-                  onPress={() => (f.unread ?? 0) > 0
-                    ? router.push({ pathname: '/(app)/conversation/[userId]', params: { userId: f.id, name: f.name, avatarUrl: f.avatarUrl ?? '' } } as any)
-                    : setSelectedFriend(f)
-                  }
+                  onPress={() => setSelectedFriend(f)}
                 />
               ))}
             </View>
@@ -216,6 +227,12 @@ export function FriendsScreen() {
         friend={selectedFriend}
         visible={selectedFriend !== null}
         onClose={() => setSelectedFriend(null)}
+        onMessage={() => {
+          if (!selectedFriend) return;
+          setSelectedFriend(null);
+          router.push({ pathname: '/(app)/conversation/[userId]', params: { userId: selectedFriend.id, name: selectedFriend.name, avatarUrl: selectedFriend.avatarUrl ?? '' } } as any);
+        }}
+        onRemove={() => { if (selectedFriend) void removeFriend(selectedFriend); }}
       />
 
       {flockSheet !== null && (

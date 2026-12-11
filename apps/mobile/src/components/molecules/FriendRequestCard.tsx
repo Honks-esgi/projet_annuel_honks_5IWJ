@@ -16,7 +16,7 @@ type Props = {
   request:   FriendRequest;
   onAccept:  () => void;
   onDecline: () => void;
-  onPress:   () => void;
+  onPress?:  () => void;
 };
 
 const GRADIENT: Record<FriendRequest['status'], readonly [string, string]> = {

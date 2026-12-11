@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useAuthStore } from '../store/auth';
@@ -17,10 +17,7 @@ import { api } from '../lib/api';
 import { toReceivedHonks, type ReceivedHonk } from '../lib/honks';
 import { toUiStatus, type ApiUserStatus } from '../lib/user-status';
 import type { ApiGameDto, ApiFriendDto, ApiHonkDto, ApiSessionDto } from '../lib/api-types';
-
-function friendName(f: ApiFriendDto) {
-  return `${f.firstName} ${f.lastName}`;
-}
+import { fullName } from '../lib/format';
 
 export function DashboardScreen() {
   const user = useAuthStore((s) => s.user);
@@ -31,6 +28,7 @@ export function DashboardScreen() {
   const sessionsVersion = useNotifStore((s) => s.sessionsVersion);
   const notifCount = unreadHonks + pendingFriendRequests;
 
+  const [loading, setLoading] = useState(true);
   const [receivedHonks, setReceivedHonks] = useState<ReceivedHonk[]>([]);
   const [activeSessions, setActiveSessions] = useState<SessionData[]>([]);
   const [onlineFriends, setOnlineFriends] = useState<FriendItem[]>([]);
@@ -53,7 +51,7 @@ export function DashboardScreen() {
         if (cancelled) return;
 
         const gameMap = new Map(games.map((g) => [g.igdbId, g]));
-        const mapped = toReceivedHonks(honks, user?.id ?? '', { friends, games });
+        const mapped = toReceivedHonks(honks, user?.id ?? '', { friends });
 
         const mappedSessions: SessionData[] = sessions.map((s) => {
           const game = gameMap.get(s.gameId);
@@ -61,7 +59,7 @@ export function DashboardScreen() {
             id: s.id,
             game: game?.name ?? '?',
             coverUrl: game?.coverUrl ?? null,
-            players: s.participants.map((p) => ({ id: p.userId, role: p.role })),
+            players: s.participants.map((p) => ({ id: p.userId, role: p.role, avatarUrl: p.avatarUrl ?? null })),
           };
         });
 
@@ -69,7 +67,7 @@ export function DashboardScreen() {
           .filter((f) => f.status === 'ONLINE' || f.status === 'AWAY')
           .map((f) => ({
             id: f.userId,
-            name: friendName(f),
+            name: fullName(f),
             status: toUiStatus(f.status as ApiUserStatus),
             avatarUrl: f.avatarUrl,
           }));
@@ -80,6 +78,8 @@ export function DashboardScreen() {
         setError(null);
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : 'Chargement impossible');
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     }
 
@@ -124,7 +124,7 @@ export function DashboardScreen() {
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
       <TopAppBar
-        userName={user ? `${user.firstName} ${user.lastName}` : ''}
+        userName={user ? fullName(user) : ''}
         avatarUri={user?.avatarUrl}
         notificationCount={notifCount}
         onBellPress={() => router.push('/(app)/notifications' as any)}
@@ -160,27 +160,39 @@ export function DashboardScreen() {
           ))}
         </View>
 
+        {loading && (
+          <ActivityIndicator color={colors.accent} style={{ marginTop: spacing.lg }} />
+        )}
+
         <View style={styles.section}>
-          <HSectionHeader title="SESSIONS ACTIVES" action="Voir tout" />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.breakout} contentContainerStyle={styles.sessionsRow}>
-            {activeSessions.map((s) => (
-              <SessionCard key={s.id} session={s} onLeave={() => void leaveSession(s)} />
-            ))}
-          </ScrollView>
+          <HSectionHeader title="SESSIONS ACTIVES" />
+          {!loading && activeSessions.length === 0 ? (
+            <HText variant="label" color={colors.textMuted} style={styles.empty}>Aucune session active</HText>
+          ) : (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.breakout} contentContainerStyle={styles.sessionsRow}>
+              {activeSessions.map((s) => (
+                <SessionCard key={s.id} session={s} onLeave={() => void leaveSession(s)} />
+              ))}
+            </ScrollView>
+          )}
         </View>
 
         <View style={styles.section}>
           <HSectionHeader title="AMIS EN LIGNE" badge={`${onlineFriends.filter((f) => f.status === 'online').length} EN LIGNE`} />
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.friendsRow}
-          >
-            {onlineFriends.map((f) => (
-              <FriendAvatar key={f.id} friend={f} />
-            ))}
-            <FriendAvatar addButton onPress={() => router.push('/(app)/friends' as any)} />
-          </ScrollView>
+          {!loading && onlineFriends.length === 0 ? (
+            <HText variant="label" color={colors.textMuted} style={styles.empty}>Aucun ami en ligne</HText>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.friendsRow}
+            >
+              {onlineFriends.map((f) => (
+                <FriendAvatar key={f.id} friend={f} />
+              ))}
+              <FriendAvatar addButton onPress={() => router.push('/(app)/friends' as any)} />
+            </ScrollView>
+          )}
         </View>
       </ScrollView>
 
@@ -197,4 +209,5 @@ const styles = StyleSheet.create({
   breakout:    { marginHorizontal: -spacing.xl },
   sessionsRow: { gap: spacing.md, paddingHorizontal: spacing.xl },
   friendsRow:  { gap: spacing.xl, paddingVertical: spacing.sm },
+  empty:       { textAlign: 'center', paddingVertical: spacing.md },
 });

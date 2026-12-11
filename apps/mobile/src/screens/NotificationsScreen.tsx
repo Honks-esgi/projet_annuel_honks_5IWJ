@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,7 +11,8 @@ import { api } from '../lib/api';
 import { useAuthStore } from '../store/auth';
 import { useNotifStore } from '../store/notifs';
 import { toReceivedHonks, type ReceivedHonk } from '../lib/honks';
-import type { ApiFriendDto, ApiFriendRequestDto, ApiGameDto, ApiHonkDto } from '../lib/api-types';
+import type { ApiFriendDto, ApiFriendRequestDto, ApiHonkDto } from '../lib/api-types';
+import { fullName } from '../lib/format';
 
 type UnreadConvo = { friendId: string; name: string; avatarUrl: string | null; count: number };
 
@@ -20,6 +21,7 @@ export function NotificationsScreen() {
   const [requests, setRequests] = useState<ApiFriendRequestDto[]>([]);
   const [pendingHonks, setPendingHonks] = useState<ReceivedHonk[]>([]);
   const [unreadConvos, setUnreadConvos] = useState<UnreadConvo[]>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const honksVersion    = useNotifStore((s) => s.honksVersion);
   const friendsVersion  = useNotifStore((s) => s.friendsVersion);
@@ -30,15 +32,14 @@ export function NotificationsScreen() {
   const load = useCallback(async () => {
     if (!userId) return;
     try {
-      const [reqs, honks, friends, games] = await Promise.all([
+      const [reqs, honks, friends] = await Promise.all([
         api.get<ApiFriendRequestDto[]>('/friends/requests/received'),
         api.get<ApiHonkDto[]>('/honks/received'),
         api.get<ApiFriendDto[]>('/friends'),
-        api.get<ApiGameDto[]>('/games'),
       ]);
       setRequests(reqs);
       setPendingHonks(
-        toReceivedHonks(honks, userId, { friends, games }).filter((h) => h.response === 'PENDING'),
+        toReceivedHonks(honks, userId, { friends }).filter((h) => h.response === 'PENDING'),
       );
       const friendMap = new Map(friends.map((f) => [f.userId, f]));
       setUnreadConvos(
@@ -46,12 +47,14 @@ export function NotificationsScreen() {
           .filter(([, c]) => c > 0)
           .map(([id, count]) => {
             const f = friendMap.get(id);
-            return { friendId: id, name: f ? `${f.firstName} ${f.lastName}` : 'Joueur', avatarUrl: f?.avatarUrl ?? null, count };
+            return { friendId: id, name: f ? fullName(f) : 'Joueur', avatarUrl: f?.avatarUrl ?? null, count };
           }),
       );
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Chargement impossible');
+    } finally {
+      setLoading(false);
     }
   }, [userId, unreadMessages]);
 
@@ -83,6 +86,7 @@ export function NotificationsScreen() {
       </View>
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+        {loading && <ActivityIndicator color={colors.accent} style={{ marginTop: spacing.lg }} />}
         {error && (
           <HText variant="label" color={colors.danger} accessibilityRole="alert">{error}</HText>
         )}
