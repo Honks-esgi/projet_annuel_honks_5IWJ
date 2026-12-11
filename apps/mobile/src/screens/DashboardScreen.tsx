@@ -109,6 +109,16 @@ export function DashboardScreen() {
     }
   };
 
+  const leaveSession = async (session: SessionData) => {
+    const isHost = session.players.some((p) => p.id === user?.id && p.role === 'HOST');
+    try {
+      await api.delete(isHost ? `/sessions/${session.id}/disband` : `/sessions/${session.id}/leave`);
+      setActiveSessions((prev) => prev.filter((s) => s.id !== session.id));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Impossible de quitter la session');
+    }
+  };
+
   const pendingHonks = receivedHonks.filter((h) => h.response === 'PENDING');
 
   return (
@@ -154,7 +164,7 @@ export function DashboardScreen() {
           <HSectionHeader title="SESSIONS ACTIVES" action="Voir tout" />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.breakout} contentContainerStyle={styles.sessionsRow}>
             {activeSessions.map((s) => (
-              <SessionCard key={s.id} session={s} />
+              <SessionCard key={s.id} session={s} onLeave={() => void leaveSession(s)} />
             ))}
           </ScrollView>
         </View>
@@ -169,7 +179,7 @@ export function DashboardScreen() {
             {onlineFriends.map((f) => (
               <FriendAvatar key={f.id} friend={f} />
             ))}
-            <FriendAvatar addButton onPress={() => {}} />
+            <FriendAvatar addButton onPress={() => router.push('/(app)/friends' as any)} />
           </ScrollView>
         </View>
       </ScrollView>

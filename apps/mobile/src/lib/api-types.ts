@@ -50,6 +50,29 @@ export type ApiFriendRequestDto = {
   };
 };
 
+export type ApiFlockMemberDto = {
+  userId: string;
+  name: string;
+  avatarUrl: string | null;
+};
+
+export type ApiFlockDto = {
+  id: string;
+  name: string;
+  ownerId: string;
+  members: ApiFlockMemberDto[];
+  createdAt: string;
+};
+
+export type ApiMessageDto = {
+  id: string;
+  senderId: string;
+  recipientId: string;
+  content: string;
+  createdAt: string;
+  readAt: string | null;
+};
+
 export type ApiPublicUserDto = {
   id: string;
   username: string;

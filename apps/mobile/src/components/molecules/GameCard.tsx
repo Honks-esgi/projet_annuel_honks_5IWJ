@@ -1,4 +1,5 @@
-import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../design/tokens';
@@ -38,7 +39,7 @@ export function GameCard({ game, onPress, selectable = false, selected = false }
     >
       {/* Cover image or placeholder */}
       {game.coverUrl ? (
-        <Image source={{ uri: game.coverUrl }} style={styles.cover} resizeMode="cover" />
+        <Image source={{ uri: game.coverUrl }} style={styles.cover} contentFit="cover" />
       ) : (
         <View style={styles.coverPlaceholder}>
           <HText variant="displayLg" color={colors.textMuted} style={styles.initial}>

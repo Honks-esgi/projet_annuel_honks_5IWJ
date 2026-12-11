@@ -2,14 +2,17 @@ import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing } from '../../design/tokens';
 import { HText } from '../atoms/HText';
+import { HAvatar } from '../atoms/HAvatar';
 import { StatusDot } from '../atoms/StatusDot';
 
 export type FriendListItem = {
-  id:          string;
-  name:        string;
-  status:      'online' | 'away' | 'offline';
-  avatarUrl:   string | null;
-  currentGame: string | null;
+  id:           string;
+  friendshipId?: string;
+  name:         string;
+  status:       'online' | 'away' | 'offline';
+  avatarUrl:    string | null;
+  currentGame:  string | null;
+  unread?:      number;
 };
 
 type Props = {
@@ -37,7 +40,7 @@ export function FriendRow({ friend, onPress, selectable = false, selected = fals
     <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.7}>
       {/* Avatar + status dot */}
       <View style={styles.avatarWrap}>
-        <View style={styles.avatar} />
+        <HAvatar uri={friend.avatarUrl} size={AVATAR} />
         <View style={styles.dot}>
           <StatusDot status={friend.status} size={10} />
         </View>
@@ -51,10 +54,16 @@ export function FriendRow({ friend, onPress, selectable = false, selected = fals
         </HText>
       </View>
 
-      {/* Right: selection radio or more button */}
+      {/* Right: unread badge / selection radio / more button */}
       {selectable ? (
         <View style={[styles.radio, selected && styles.radioSelected]}>
           {selected && <Ionicons name="checkmark" size={13} color={colors.textOnAccent} />}
+        </View>
+      ) : (friend.unread ?? 0) > 0 ? (
+        <View style={styles.unreadBadge}>
+          <HText variant="caption" color={colors.textOnAccent} style={styles.unreadText}>
+            {friend.unread}
+          </HText>
         </View>
       ) : (
         <TouchableOpacity style={styles.moreBtn} onPress={onPress}>
@@ -80,12 +89,6 @@ const styles = StyleSheet.create({
     height:   AVATAR,
     position: 'relative',
     marginRight: spacing.md,
-  },
-  avatar: {
-    width:           AVATAR,
-    height:          AVATAR,
-    borderRadius:    AVATAR / 2,
-    backgroundColor: colors.surfaceAlt,
   },
   dot: { position: 'absolute', bottom: 1, right: 1 },
   info: { flex: 1, gap: 2 },
@@ -117,4 +120,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
     borderColor:     colors.accent,
   },
+  unreadBadge: {
+    minWidth:        20,
+    height:          20,
+    borderRadius:    10,
+    backgroundColor: colors.accent,
+    alignItems:      'center',
+    justifyContent:  'center',
+    paddingHorizontal: 4,
+  },
+  unreadText: { fontSize: 11, fontFamily: 'Syne_700Bold' },
 });
