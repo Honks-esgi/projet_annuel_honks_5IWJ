@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { resolve as resolvePath } from 'node:path';
+import { resolve as resolvePath, basename } from 'node:path';
 import {
   BadRequestException,
   Body,
@@ -116,8 +116,8 @@ export class UsersController {
     // validate magic bytes — sharp throws on non-image input, stripping polyglot payloads
     // shortcut: disk-only; S3 path needs a streaming re-encode before upload
     if (!useS3 && file.path) {
-      // resolve to constrain path to the known upload dir before any fs operation
-      const safePath = resolvePath(AVATAR_DIR, file.filename);
+      // basename strips any directory components — path traversal defence before resolve
+      const safePath = resolvePath(AVATAR_DIR, basename(file.filename));
       await sharp(safePath)
         .metadata()
         .catch(async () => {
