@@ -10,6 +10,7 @@ export class UserDto {
   status: UserStatus;
   role: UserRole;
   createdAt: Date;
+  birthDate: string | null;
   notifHonks: boolean;
   notifSessions: boolean;
   notifFriendRequests: boolean;

@@ -127,7 +127,7 @@ export function EditProfileScreen() {
               value={value ?? ''}
               onChangeText={onChange}
               placeholder="AAAA-MM-JJ"
-              keyboardType="numeric"
+              keyboardType="default"
               error={errors.birthDate?.message}
             />
           )}
