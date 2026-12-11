@@ -21,6 +21,12 @@ export function useReceivedHonks() {
   const [error, setError]           = useState<string | null>(null);
   const [pendingId, setPendingId]   = useState<string | null>(null);
   const focused = useRef(true);
+  const rawRef  = useRef<{ honks: ApiHonkDto[]; friends: ApiFriendDto[] } | null>(null);
+
+  const derive = useCallback(() => {
+    if (!rawRef.current || !userId) return;
+    setHonks(toReceivedHonks(rawRef.current.honks, userId, { friends: rawRef.current.friends }));
+  }, [userId]);
 
   const load = useCallback(async () => {
     if (!userId) return;
@@ -30,6 +36,7 @@ export function useReceivedHonks() {
         api.get<ApiFriendDto[]>('/friends'),
       ]);
       if (!focused.current) return;
+      rawRef.current = { honks: received, friends };
       setHonks(toReceivedHonks(received, userId, { friends }));
       setError(null);
     } catch (e) {
@@ -47,6 +54,12 @@ export function useReceivedHonks() {
       return () => { focused.current = false; };
     }, [load]),
   );
+
+  // re-derive "il y a X min" every minute without network call
+  useEffect(() => {
+    const id = setInterval(derive, 60_000);
+    return () => clearInterval(id);
+  }, [derive]);
 
   // reload on socket events
   useEffect(() => {

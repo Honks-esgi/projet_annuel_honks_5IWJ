@@ -10,6 +10,7 @@ type Props = {
   avatarUri?: string | null;
   notificationCount?: number;
   onBellPress?: () => void;
+  onAvatarPress?: () => void;
 };
 
 function greeting(): string {
@@ -19,10 +20,10 @@ function greeting(): string {
 
 const AVATAR_SIZE = 44;
 
-export function TopAppBar({ userName, avatarUri, notificationCount = 0, onBellPress }: Props) {
+export function TopAppBar({ userName, avatarUri, notificationCount = 0, onBellPress, onAvatarPress }: Props) {
   return (
     <View style={styles.container}>
-      <View style={styles.left}>
+      <TouchableOpacity style={styles.left} onPress={onAvatarPress} activeOpacity={0.7} disabled={!onAvatarPress}>
         <View style={styles.avatarWrap}>
           <HAvatar uri={avatarUri} size={AVATAR_SIZE} />
           <View style={styles.statusDot}>
@@ -33,7 +34,7 @@ export function TopAppBar({ userName, avatarUri, notificationCount = 0, onBellPr
           <HText variant="label" color={colors.textMuted}>{greeting()}</HText>
           <HText variant="body" color={colors.textPrimary} style={styles.name}>{userName}</HText>
         </View>
-      </View>
+      </TouchableOpacity>
 
       <TouchableOpacity style={styles.bellBtn} onPress={onBellPress}>
         <Ionicons name="notifications-outline" size={22} color={colors.textPrimary} />

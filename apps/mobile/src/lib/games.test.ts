@@ -36,7 +36,7 @@ describe('filterGames', () => {
 
 describe('toGameItem', () => {
   it('uses the IGDB id as identifier for the honk wizard', () => {
-    expect(toGameItem({ igdbId: 1905, name: 'Fortnite', coverUrl: null, platforms: ['PC'] })).toEqual({
+    expect(toGameItem({ igdbId: 1905, name: 'Fortnite', coverUrl: null, platforms: ['PC'], isFavorite: false })).toEqual({
       id: '1905', name: 'Fortnite', coverUrl: null, isFavorite: false, platforms: ['PC'],
     });
   });

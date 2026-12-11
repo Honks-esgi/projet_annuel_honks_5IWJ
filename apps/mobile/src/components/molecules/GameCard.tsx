@@ -14,16 +14,17 @@ export type GameItem = {
 };
 
 type Props = {
-  game:       GameItem;
-  onPress?:   () => void;
-  selectable?: boolean;
-  selected?:   boolean;
+  game:            GameItem;
+  onPress?:        () => void;
+  onFavorite?:     () => void;
+  selectable?:     boolean;
+  selected?:       boolean;
 };
 
 const CARD_WIDTH  = 106;
 const CARD_HEIGHT = 141;
 
-export function GameCard({ game, onPress, selectable = false, selected = false }: Props) {
+export function GameCard({ game, onPress, onFavorite, selectable = false, selected = false }: Props) {
   const initial = game.name.charAt(0);
   const showAccentBorder = selected || game.isFavorite;
   const borderWidth = selected ? 2 : 1;
@@ -56,11 +57,21 @@ export function GameCard({ game, onPress, selectable = false, selected = false }
         end={{ x: 0, y: 1 }}
       />
 
-      {/* Badge: checkmark when selected, star when favorite-only */}
+      {/* Badge: checkmark when selected; star toggle when not in select mode */}
       {selectable && selected ? (
         <View style={styles.badgeWrap}>
           <Ionicons name="checkmark" size={12} color={colors.textOnAccent} />
         </View>
+      ) : onFavorite ? (
+        <TouchableOpacity
+          style={[styles.badgeWrap, styles.badgeStar]}
+          onPress={onFavorite}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={game.isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+        >
+          <Ionicons name={game.isFavorite ? 'star' : 'star-outline'} size={10} color={colors.accent} />
+        </TouchableOpacity>
       ) : game.isFavorite ? (
         <View style={[styles.badgeWrap, styles.badgeStar]}>
           <Ionicons name="star" size={10} color={colors.accent} />

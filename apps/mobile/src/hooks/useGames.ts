@@ -42,5 +42,21 @@ export function useGames() {
     if (focused.current) setRefreshing(false);
   }, [load]);
 
-  return { games, loading, refreshing, error, refresh };
+  const toggleFavorite = useCallback(async (id: string) => {
+    const igdbId = Number(id);
+    let wasFavorite = false;
+    setGames((prev) => prev.map((g) => {
+      if (g.id !== id) return g;
+      wasFavorite = g.isFavorite;
+      return { ...g, isFavorite: !g.isFavorite };
+    }));
+    try {
+      if (wasFavorite) await api.delete(`/games/${igdbId}/favorite`);
+      else await api.post(`/games/${igdbId}/favorite`, {});
+    } catch {
+      setGames((prev) => prev.map((g) => g.id === id ? { ...g, isFavorite: !g.isFavorite } : g));
+    }
+  }, []);
+
+  return { games, loading, refreshing, error, refresh, toggleFavorite };
 }

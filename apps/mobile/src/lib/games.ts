@@ -21,7 +21,7 @@ export function toGameItem(g: ApiGameDto): GameItem {
     id: String(g.igdbId),
     name: g.name,
     coverUrl: g.coverUrl,
-    isFavorite: false,
+    isFavorite: g.isFavorite,
     platforms: g.platforms,
   };
 }

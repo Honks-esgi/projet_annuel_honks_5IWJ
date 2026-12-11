@@ -53,12 +53,14 @@ export function EditProfileScreen() {
       firstName: user?.firstName ?? '',
       lastName:  user?.lastName ?? '',
       username:  user?.username ?? '',
+      birthDate: user?.birthDate ?? '',
     },
   });
 
   const onSubmit = async (data: ProfileFormData) => {
+    const payload = { ...data, birthDate: data.birthDate || null };
     try {
-      setUser(await api.patch<AuthUser & { createdAt: string }>('/users/me', data));
+      setUser(await api.patch<AuthUser & { createdAt: string }>('/users/me', payload));
       router.back();
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Erreur inconnue';
@@ -114,6 +116,20 @@ export function EditProfileScreen() {
           name="username"
           render={({ field: { onChange, value } }) => (
             <HTextInput label="Nom d'utilisateur" value={value} onChangeText={onChange} autoCapitalize="none" error={errors.username?.message} />
+          )}
+        />
+        <Controller
+          control={control}
+          name="birthDate"
+          render={({ field: { onChange, value } }) => (
+            <HTextInput
+              label="Date de naissance"
+              value={value ?? ''}
+              onChangeText={onChange}
+              placeholder="AAAA-MM-JJ"
+              keyboardType="numeric"
+              error={errors.birthDate?.message}
+            />
           )}
         />
         {errors.root && (

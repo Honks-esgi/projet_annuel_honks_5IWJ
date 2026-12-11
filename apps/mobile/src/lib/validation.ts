@@ -34,10 +34,17 @@ export const registerSchema = z
     path: ['confirmPassword'],
   });
 
+const ISO_DATE = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Format attendu : AAAA-MM-JJ')
+  .optional()
+  .or(z.literal(''));
+
 export const profileSchema = z.object({
   firstName: NAME,
   lastName: NAME,
   username: USERNAME,
+  birthDate: ISO_DATE,
 });
 
 export type LoginFormData = z.infer<typeof loginSchema>;
