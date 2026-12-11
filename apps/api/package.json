@@ -52,6 +52,7 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.2",
     "dotenv": "^16.4.7",
+    "expo-server-sdk": "^8.0.0",
     "helmet": "^8.3.0",
     "multer-s3": "^3.0.1",
     "nest-winston": "^2.0.0",

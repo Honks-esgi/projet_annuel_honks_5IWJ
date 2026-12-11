@@ -64,4 +64,8 @@ export class UpdateUserDto {
   @IsOptional()
   @IsBoolean()
   notifInvitations?: boolean;
+
+  @IsOptional()
+  @IsString()
+  expoPushToken?: string | null;
 }
