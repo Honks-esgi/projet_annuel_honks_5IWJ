@@ -55,6 +55,16 @@ export class EnvironmentVariables {
   @IsString()
   JWT_REFRESH_EXPIRES_IN: string = '7d';
 
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  THROTTLE_AUTH_LIMIT: number = 5;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1000)
+  THROTTLE_AUTH_TTL_MS: number = 60_000;
+
   @IsOptional()
   @IsString()
   TRUST_PROXY?: string;

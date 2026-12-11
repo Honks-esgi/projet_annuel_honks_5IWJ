@@ -12,6 +12,7 @@ describe('validateEnv', () => {
     const env = validateEnv({ ...base, PORT: '4000' });
     expect(env.PORT).toBe(4000);
     expect(env.JWT_EXPIRES_IN).toBe('15m');
+    expect(env.THROTTLE_AUTH_LIMIT).toBe(5);
   });
 
   it('accepts discrete DB_* variables instead of DATABASE_URL', () => {
