@@ -13,6 +13,7 @@ export function toUserDto(u: User): UserDto {
     status: u.status,
     role: u.role,
     createdAt: u.createdAt,
+    birthDate: u.birthDate,
     notifHonks: u.notifHonks,
     notifSessions: u.notifSessions,
     notifFriendRequests: u.notifFriendRequests,

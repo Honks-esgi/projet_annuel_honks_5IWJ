@@ -5,15 +5,16 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  UseGuards,
 } from '@nestjs/common';
-import { Throttle } from '@nestjs/throttler';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { CurrentUserId } from '../common/decorators/current-user-id.decorator';
 import { ChangePasswordDto } from '../users/dto/change-password.dto';
 import { DeleteAccountDto } from '../users/dto/delete-account.dto';
 import { AccountService } from './account.service';
 import { TokensDto } from './dto/auth-response.dto';
 
-// actions that require the current password — auth profile (env-configurable, default 5/60s)
+@UseGuards(ThrottlerGuard)
 @Throttle({ auth: {} })
 @Controller('users/me')
 export class AccountController {

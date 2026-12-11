@@ -229,8 +229,11 @@ export function FriendsScreen() {
         onClose={() => setSelectedFriend(null)}
         onMessage={() => {
           if (!selectedFriend) return;
+          const { id, name, avatarUrl } = selectedFriend;
           setSelectedFriend(null);
-          router.push({ pathname: '/(app)/conversation/[userId]', params: { userId: selectedFriend.id, name: selectedFriend.name, avatarUrl: selectedFriend.avatarUrl ?? '' } } as any);
+          setTimeout(() => {
+            router.push({ pathname: '/(app)/conversation/[userId]', params: { userId: id, name, avatarUrl: avatarUrl ?? '' } } as any);
+          }, 300);
         }}
         onRemove={() => { if (selectedFriend) void removeFriend(selectedFriend); }}
       />

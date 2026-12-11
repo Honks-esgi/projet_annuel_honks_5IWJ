@@ -60,6 +60,7 @@ export class AuthService {
     ) {
       throw new UnauthorizedException('Invalid refresh token');
     }
+    await this.usersService.markLogin(user.id);
     return this.generateTokens(user);
   }
 
