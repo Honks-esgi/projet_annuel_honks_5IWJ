@@ -14,6 +14,7 @@ import {
 } from './session-participant.entity';
 import { Session, SessionStatus } from './session.entity';
 import { Honk } from '../honks/honk.entity';
+import { User } from '../users/user.entity';
 
 // who to notify once the transaction is committed
 export type SessionChange = { sessionId: string; participantIds: string[] };
@@ -149,11 +150,19 @@ export class SessionsService {
       where: { id: In(sessions.map((s) => s.honkId)) },
     });
     const honkMap = new Map(honks.map((h) => [h.id, h]));
+    const allUserIds = [...new Set(present.map((p) => p.userId))];
+    const users = allUserIds.length
+      ? await this.dataSource
+          .getRepository(User)
+          .find({ where: { id: In(allUserIds) } })
+      : [];
+    const avatarMap = new Map(users.map((u) => [u.id, u.avatarUrl]));
     return sessions.map((s) =>
       this.toDto(
         s,
         present.filter((p) => p.sessionId === s.id),
         honkMap.get(s.honkId)?.gameId ?? 0,
+        avatarMap,
       ),
     );
   }
@@ -219,6 +228,7 @@ export class SessionsService {
     session: Session,
     participants: SessionParticipant[],
     gameId = 0,
+    avatarMap: Map<string, string | null> = new Map(),
   ): SessionDto {
     return {
       id: session.id,
@@ -231,6 +241,7 @@ export class SessionsService {
         userId: p.userId,
         role: p.role,
         joinedAt: p.joinedAt,
+        avatarUrl: avatarMap.get(p.userId) ?? null,
       })),
     };
   }

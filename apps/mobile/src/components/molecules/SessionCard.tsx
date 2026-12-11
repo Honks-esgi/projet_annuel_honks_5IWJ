@@ -2,12 +2,13 @@ import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Image } from 'expo-image';
 import { colors, radii } from '../../design/tokens';
 import { HText } from '../atoms/HText';
+import { HAvatar } from '../atoms/HAvatar';
 
 export type SessionData = {
   id:       string;
   game:     string;
   coverUrl: string | null;
-  players:  { id: string; role: string }[];
+  players:  { id: string; role: string; avatarUrl?: string | null }[];
 };
 
 type Props = { session: SessionData; onLeave?: () => void };
@@ -37,8 +38,10 @@ export function SessionCard({ session, onLeave }: Props) {
       {/* Overlapping avatars */}
       <View style={styles.right}>
         <View style={styles.avatars}>
-          {(session.players.length > 0 ? session.players.slice(0, 3) : [0, 1, 2]).map((_, i) => (
-            <View key={i} style={[styles.playerAvatar, { marginLeft: i > 0 ? -12 : 0, zIndex: 3 - i }]} />
+          {session.players.slice(0, 3).map((p, i) => (
+            <View key={p.id} style={{ marginLeft: i > 0 ? -12 : 0, zIndex: 3 - i }}>
+              <HAvatar uri={p.avatarUrl ?? null} size={32} />
+            </View>
           ))}
         </View>
         {onLeave && (
@@ -100,12 +103,4 @@ const styles = StyleSheet.create({
     borderColor:       colors.danger,
   },
   leaveBtnText: { fontSize: 10, letterSpacing: 0.5 },
-  playerAvatar: {
-    width:        32,
-    height:       32,
-    borderRadius: 16,
-    backgroundColor: colors.surfaceAlt,
-    borderWidth:  1,
-    borderColor:  colors.bg,
-  },
 });

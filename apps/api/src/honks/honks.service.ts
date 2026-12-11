@@ -4,8 +4,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { DataSource, EntityManager, In, LessThan } from 'typeorm';
 import { EventsGateway } from '../events/events.gateway';
 import { FriendsService } from '../friends/friends.service';
 import { GamesService } from '../games/games.service';
@@ -28,7 +29,7 @@ export class HonksService {
   ) {}
 
   async create(creatorId: string, dto: CreateHonkDto): Promise<HonkDto> {
-    await this.gamesService.findById(dto.gameId);
+    const game = await this.gamesService.findById(dto.gameId);
     const recipientIds = [...new Set(dto.recipientIds)].filter(
       (id) => id !== creatorId,
     );
@@ -53,7 +54,7 @@ export class HonksService {
       const recipients = await em
         .getRepository(HonkRecipient)
         .save(recipientIds.map((userId) => ({ honkId: honk.id, userId })));
-      return this.toDto(honk, recipients);
+      return this.toDto(honk, recipients, game.name);
     });
     // after commit, clients reload immediately
     this.events.emitToMany(recipientIds, 'honk:received', created);
@@ -92,7 +93,14 @@ export class HonksService {
       if (action === 'accept') {
         joined = await this.sessionsService.joinForHonk(em, honk, userId);
       }
-      return this.toDto(honk, await recipients.find({ where: { honkId } }));
+      const game = await this.gamesService
+        .findById(honk.gameId)
+        .catch(() => ({ name: `#${honk.gameId}` }));
+      return this.toDto(
+        honk,
+        await recipients.find({ where: { honkId } }),
+        game.name,
+      );
     });
     this.events.emit(dto.creatorId, 'honk:responded', dto);
     this.notifySession(joined, 'session:updated', { joinedUserId: userId });
@@ -143,6 +151,16 @@ export class HonksService {
     this.notifySession(ended, 'session:ended');
   }
 
+  @Cron('0 * * * *')
+  async cleanExpiredHonks(): Promise<void> {
+    await this.dataSource
+      .getRepository(Honk)
+      .update(
+        { status: HonkStatus.ACTIVE, expiresAt: LessThan(new Date()) },
+        { status: HonkStatus.EXPIRED },
+      );
+  }
+
   private notifySession(
     change: SessionChange | null,
     event: string,
@@ -155,13 +173,24 @@ export class HonksService {
 
   private async withRecipients(honks: Honk[]): Promise<HonkDto[]> {
     if (!honks.length) return [];
-    const all = await this.dataSource.getRepository(HonkRecipient).find({
-      where: { honkId: In(honks.map((h) => h.id)) },
-    });
+    const [all, games] = await Promise.all([
+      this.dataSource.getRepository(HonkRecipient).find({
+        where: { honkId: In(honks.map((h) => h.id)) },
+      }),
+      Promise.all(
+        [...new Set(honks.map((h) => h.gameId))].map((id) =>
+          this.gamesService
+            .findById(id)
+            .catch(() => ({ igdbId: id, name: `#${id}` })),
+        ),
+      ),
+    ]);
+    const gameNames = new Map(games.map((g) => [g.igdbId, g.name]));
     return honks.map((h) =>
       this.toDto(
         h,
         all.filter((r) => r.honkId === h.id),
+        gameNames.get(h.gameId) ?? `#${h.gameId}`,
       ),
     );
   }
@@ -173,11 +202,16 @@ export class HonksService {
     return honk.status;
   }
 
-  private toDto(honk: Honk, recipients: HonkRecipient[]): HonkDto {
+  private toDto(
+    honk: Honk,
+    recipients: HonkRecipient[],
+    gameName: string,
+  ): HonkDto {
     return {
       id: honk.id,
       creatorId: honk.creatorId,
       gameId: honk.gameId,
+      gameName,
       message: honk.message,
       status: this.effectiveStatus(honk),
       expiresAt: honk.expiresAt,

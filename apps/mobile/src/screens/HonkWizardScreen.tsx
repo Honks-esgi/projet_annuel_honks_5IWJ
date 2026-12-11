@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  ScrollView, StyleSheet, TextInput, View,
+  ActivityIndicator, ScrollView, StyleSheet, TextInput, View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -36,6 +36,7 @@ export function HonkWizardScreen() {
   const [allGames, setAllGames]     = useState<GameItem[]>([]);
   const [allFriends, setAllFriends] = useState<FriendListItem[]>([]);
   const [allFlocks, setAllFlocks]   = useState<ApiFlockDto[]>([]);
+  const [loading, setLoading]       = useState(true);
   const [sending, setSending]       = useState(false);
   const [error, setError]           = useState<string | null>(null);
 
@@ -69,6 +70,8 @@ export function HonkWizardScreen() {
         }
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : 'Chargement impossible');
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     }
     void loadData();
@@ -232,6 +235,7 @@ export function HonkWizardScreen() {
       {/* ── STEP 1: Choose game ── */}
       {step === 1 && (
         <>
+          {loading && <ActivityIndicator color={colors.accent} style={{ marginTop: spacing.xl }} />}
           <ScrollView
             style={styles.scroll}
             contentContainerStyle={styles.stepContent}

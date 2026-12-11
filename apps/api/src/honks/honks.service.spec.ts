@@ -67,7 +67,9 @@ describe('HonksService', () => {
     };
     friends = { areAllFriends: jest.fn().mockResolvedValue(true) };
     events = { emit: jest.fn(), emitToMany: jest.fn() };
-    games = { findById: jest.fn().mockResolvedValue({ igdbId: 570 }) };
+    games = {
+      findById: jest.fn().mockResolvedValue({ igdbId: 570, name: 'Test Game' }),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { api } from '../lib/api';
-import type { ApiFriendDto, ApiGameDto, ApiHonkDto } from '../lib/api-types';
+import type { ApiFriendDto, ApiHonkDto } from '../lib/api-types';
 import { toReceivedHonks, type ReceivedHonk } from '../lib/honks';
 import { useAuthStore } from '../store/auth';
 import { useNotifStore } from '../store/notifs';
@@ -25,13 +25,12 @@ export function useReceivedHonks() {
   const load = useCallback(async () => {
     if (!userId) return;
     try {
-      const [received, friends, games] = await Promise.all([
+      const [received, friends] = await Promise.all([
         api.get<ApiHonkDto[]>('/honks/received'),
         api.get<ApiFriendDto[]>('/friends'),
-        api.get<ApiGameDto[]>('/games'),
       ]);
       if (!focused.current) return;
-      setHonks(toReceivedHonks(received, userId, { friends, games }));
+      setHonks(toReceivedHonks(received, userId, { friends }));
       setError(null);
     } catch (e) {
       if (focused.current) setError(message(e, 'Impossible de charger les Honks'));

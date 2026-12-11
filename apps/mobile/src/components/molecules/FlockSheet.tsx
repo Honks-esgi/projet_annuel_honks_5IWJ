@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Alert, Animated, Modal, ScrollView, StyleSheet,
+  Alert, Animated, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet,
   TextInput, TouchableOpacity, TouchableWithoutFeedback, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,6 +31,7 @@ export function FlockSheet({ visible, flock, friends, onClose, onSaved, onDelete
   const [name, setName]           = useState('');
   const [memberIds, setMemberIds] = useState<Set<string>>(new Set());
   const [saving, setSaving]       = useState(false);
+  const [error, setError]         = useState<string | null>(null);
 
   useEffect(() => {
     if (visible) {
@@ -57,12 +58,15 @@ export function FlockSheet({ visible, flock, friends, onClose, onSaved, onDelete
   const save = async () => {
     if (!name.trim() || saving) return;
     setSaving(true);
+    setError(null);
     try {
       if (mode === 'create') {
         const created = await api.post<ApiFlockDto>('/flocks', { name: name.trim() });
-        await Promise.all(
-          [...memberIds].map((userId) => api.post(`/flocks/${created.id}/members`, { userId }).catch(() => {})),
+        const results = await Promise.allSettled(
+          [...memberIds].map((userId) => api.post(`/flocks/${created.id}/members`, { userId })),
         );
+        const failed = results.filter((r) => r.status === 'rejected').length;
+        if (failed > 0) setError(`${failed} membre(s) non ajouté(s)`);
         const full = await api.get<ApiFlockDto>(`/flocks/${created.id}`);
         onSaved(full);
       } else if (flock) {
@@ -72,15 +76,19 @@ export function FlockSheet({ visible, flock, friends, onClose, onSaved, onDelete
         const existing = new Set(flock.members.map((m) => m.userId));
         const toAdd    = [...memberIds].filter((id) => !existing.has(id));
         const toRemove = [...existing].filter((id) => !memberIds.has(id));
-        await Promise.all([
-          ...toAdd.map((userId) => api.post(`/flocks/${flock.id}/members`, { userId }).catch(() => {})),
-          ...toRemove.map((userId) => api.delete(`/flocks/${flock.id}/members/${userId}`).catch(() => {})),
+        const results = await Promise.allSettled([
+          ...toAdd.map((userId) => api.post(`/flocks/${flock.id}/members`, { userId })),
+          ...toRemove.map((userId) => api.delete(`/flocks/${flock.id}/members/${userId}`)),
         ]);
+        const failed = results.filter((r) => r.status === 'rejected').length;
+        if (failed > 0) setError(`${failed} modification(s) non appliquée(s)`);
         const updated = await api.get<ApiFlockDto>(`/flocks/${flock.id}`);
         onSaved(updated);
       }
       close();
-    } catch { /* silent */ } finally {
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Enregistrement échoué');
+    } finally {
       setSaving(false);
     }
   };
@@ -103,6 +111,7 @@ export function FlockSheet({ visible, flock, friends, onClose, onSaved, onDelete
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={close}>
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <TouchableWithoutFeedback onPress={close}>
         <View style={styles.overlay} />
       </TouchableWithoutFeedback>
@@ -154,6 +163,10 @@ export function FlockSheet({ visible, flock, friends, onClose, onSaved, onDelete
           )}
         </ScrollView>
 
+        {error && (
+          <HText variant="label" color={colors.danger} accessibilityRole="alert">{error}</HText>
+        )}
+
         {/* Save */}
         <TouchableOpacity
           style={[styles.saveBtn, (!name.trim() || saving) && styles.saveBtnDisabled]}
@@ -165,11 +178,13 @@ export function FlockSheet({ visible, flock, friends, onClose, onSaved, onDelete
           </HText>
         </TouchableOpacity>
       </Animated.View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  flex:       { flex: 1 },
   overlay:    { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
   sheet: {
     position:        'absolute',
