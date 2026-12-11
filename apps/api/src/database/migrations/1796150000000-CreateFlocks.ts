@@ -8,8 +8,7 @@ export class CreateFlocks1796150000000 implements MigrationInterface {
         "name"      varchar(50) NOT NULL,
         "ownerId"   uuid NOT NULL,
         "createdAt" timestamptz NOT NULL DEFAULT now(),
-        CONSTRAINT "PK_flock" PRIMARY KEY ("id"),
-        CONSTRAINT "FK_flock_owner" FOREIGN KEY ("ownerId") REFERENCES "user"("id") ON DELETE CASCADE
+        CONSTRAINT "PK_flock" PRIMARY KEY ("id")
       );
       CREATE INDEX "IDX_flock_owner" ON "flock" ("ownerId");
 
@@ -17,9 +16,7 @@ export class CreateFlocks1796150000000 implements MigrationInterface {
         "flockId" uuid NOT NULL,
         "userId"  uuid NOT NULL,
         "addedAt" timestamptz NOT NULL DEFAULT now(),
-        CONSTRAINT "PK_flock_member" PRIMARY KEY ("flockId", "userId"),
-        CONSTRAINT "FK_flock_member_flock" FOREIGN KEY ("flockId") REFERENCES "flock"("id") ON DELETE CASCADE,
-        CONSTRAINT "FK_flock_member_user"  FOREIGN KEY ("userId")  REFERENCES "user"("id")  ON DELETE CASCADE
+        CONSTRAINT "PK_flock_member" PRIMARY KEY ("flockId", "userId")
       );
     `);
   }

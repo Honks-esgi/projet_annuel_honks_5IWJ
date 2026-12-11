@@ -10,9 +10,7 @@ export class CreateMessages1796160000000 implements MigrationInterface {
         "content"     text NOT NULL,
         "createdAt"   timestamptz NOT NULL DEFAULT now(),
         "readAt"      timestamptz,
-        CONSTRAINT "PK_message" PRIMARY KEY ("id"),
-        CONSTRAINT "FK_message_sender"    FOREIGN KEY ("senderId")    REFERENCES "user"("id") ON DELETE CASCADE,
-        CONSTRAINT "FK_message_recipient" FOREIGN KEY ("recipientId") REFERENCES "user"("id") ON DELETE CASCADE
+        CONSTRAINT "PK_message" PRIMARY KEY ("id")
       );
       CREATE INDEX "IDX_message_sender"       ON "message" ("senderId");
       CREATE INDEX "IDX_message_recipient"    ON "message" ("recipientId");
