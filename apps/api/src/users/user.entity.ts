@@ -70,6 +70,9 @@ export class User {
   @Column({ default: true })
   notifInvitations: boolean;
 
+  @Column({ type: 'text', nullable: true, select: false })
+  expoPushToken: string | null;
+
   @Column({ type: 'timestamptz', nullable: true })
   lastLoginAt: Date | null;
 

@@ -12,6 +12,7 @@ export function makeUser(overrides: Partial<User> = {}): User {
     firstName: 'Alice',
     lastName: 'Liddell',
     birthDate: null,
+    expoPushToken: null,
     avatarUrl: null,
     status: UserStatus.ONLINE,
     role: UserRole.USER,
