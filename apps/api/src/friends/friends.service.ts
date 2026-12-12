@@ -8,6 +8,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { EventsGateway } from '../events/events.gateway';
+import { PushService } from '../notifications/push.service';
 import { toPublicUserDto } from '../users/dto/user.mapper';
 import { UsersService } from '../users/users.service';
 import { FriendDto, FriendRequestDto, FriendshipDto } from './dto/friend.dto';
@@ -20,6 +21,7 @@ export class FriendsService {
     private readonly repo: Repository<Friendship>,
     private readonly usersService: UsersService,
     private readonly events: EventsGateway,
+    private readonly push: PushService,
   ) {}
 
   async sendRequest(
@@ -37,6 +39,9 @@ export class FriendsService {
     if (existing && existing.status !== FriendshipStatus.DECLINED) {
       throw new ConflictException('Friendship already exists');
     }
+    const [senderUser] = await Promise.all([
+      this.usersService.findById(currentUserId),
+    ]);
     const saved = await this.repo.save({
       ...(existing ?? {}),
       requesterId: currentUserId,
@@ -45,6 +50,12 @@ export class FriendsService {
     } as Friendship);
     const dto = this.toFriendshipDto(saved);
     this.events.emit(targetUserId, 'friend_request:received', dto);
+    void this.push
+      .send([targetUserId], {
+        title: "Nouvelle demande d'ami",
+        body: `${senderUser.username} veut être ton ami`,
+      })
+      .catch(() => {});
     return dto;
   }
 
@@ -114,6 +125,13 @@ export class FriendsService {
     const dto = this.toFriendshipDto(await this.repo.save(f));
     if (action === 'accept') {
       this.events.emit(f.requesterId, 'friend_request:accepted', dto);
+      const acceptor = await this.usersService.findById(currentUserId);
+      void this.push
+        .send([f.requesterId], {
+          title: 'Demande acceptée',
+          body: `${acceptor.username} a accepté ta demande d'ami`,
+        })
+        .catch(() => {});
     }
     return dto;
   }

@@ -1,15 +1,32 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, In, IsNull, Repository } from 'typeorm';
 import { EventsGateway } from '../events/events.gateway';
 import { FriendsService } from '../friends/friends.service';
-import { MessageDto, SendMessageDto } from './dto/message.dto';
+import { User } from '../users/user.entity';
+import {
+  ConversationSummaryDto,
+  MessageDto,
+  ReactionDto,
+  SendMessageDto,
+} from './dto/message.dto';
+import { MessageReaction } from './message-reaction.entity';
 import { Message } from './message.entity';
+
+const ALLOWED_EMOJIS = ['👍', '👎', '❤️', '😢', '😊'] as const;
 
 @Injectable()
 export class MessagesService {
   constructor(
     @InjectRepository(Message) private readonly messages: Repository<Message>,
+    @InjectRepository(MessageReaction)
+    private readonly reactions: Repository<MessageReaction>,
+    @InjectDataSource() private readonly dataSource: DataSource,
     private readonly events: EventsGateway,
     private readonly friends: FriendsService,
   ) {}
@@ -30,8 +47,9 @@ export class MessagesService {
         readAt: null,
       }),
     );
-    this.events.emit(dto.recipientId, 'message:received', this.toDto(msg));
-    return this.toDto(msg);
+    const result = this.toDto(msg, senderId, []);
+    this.events.emit(dto.recipientId, 'message:received', result);
+    return result;
   }
 
   async getConversation(
@@ -56,7 +74,111 @@ export class MessagesService {
     }
 
     const rows = await qb.getMany();
-    return rows.reverse().map((m) => this.toDto(m));
+    const messageIds = rows.map((m) => m.id);
+    const allReactions = messageIds.length
+      ? await this.reactions.findBy({ messageId: In(messageIds) })
+      : [];
+
+    return rows.reverse().map((m) =>
+      this.toDto(
+        m,
+        userId,
+        allReactions.filter((r) => r.messageId === m.id),
+      ),
+    );
+  }
+
+  async getConversations(userId: string): Promise<ConversationSummaryDto[]> {
+    type ConvRow = {
+      partner_id: string;
+      last_message: string;
+      last_message_at: Date;
+      unread_count: number;
+    };
+    const rows: ConvRow[] = await this.messages.query(
+      `WITH ranked AS (
+        SELECT
+          CASE WHEN "senderId" = $1 THEN "recipientId" ELSE "senderId" END as partner_id,
+          content,
+          "createdAt",
+          CASE WHEN "recipientId" = $1 AND "readAt" IS NULL THEN 1 ELSE 0 END as is_unread,
+          ROW_NUMBER() OVER (
+            PARTITION BY CASE WHEN "senderId" = $1 THEN "recipientId" ELSE "senderId" END
+            ORDER BY "createdAt" DESC
+          ) as rn
+        FROM message
+        WHERE "senderId" = $1 OR "recipientId" = $1
+      ),
+      unread_counts AS (
+        SELECT partner_id, SUM(is_unread)::int as unread_count
+        FROM ranked GROUP BY partner_id
+      ),
+      latest AS (
+        SELECT partner_id, content as last_message, "createdAt" as last_message_at
+        FROM ranked WHERE rn = 1
+      )
+      SELECT l.partner_id, l.last_message, l.last_message_at, u.unread_count
+      FROM latest l
+      JOIN unread_counts u ON u.partner_id = l.partner_id
+      ORDER BY l.last_message_at DESC`,
+      [userId],
+    );
+
+    if (!rows.length) return [];
+
+    const users = await this.dataSource
+      .getRepository(User)
+      .findBy({ id: In(rows.map((r) => r.partner_id)) });
+    const userMap = new Map(users.map((u) => [u.id, u]));
+
+    return rows.map((r) => {
+      const u = userMap.get(r.partner_id);
+      return {
+        userId: r.partner_id,
+        username: u?.username ?? '',
+        firstName: u?.firstName ?? '',
+        lastName: u?.lastName ?? '',
+        avatarUrl: u?.avatarUrl ?? null,
+        lastMessage: r.last_message,
+        lastMessageAt: r.last_message_at,
+        unreadCount: r.unread_count,
+      };
+    });
+  }
+
+  async toggleReaction(
+    userId: string,
+    messageId: string,
+    emoji: string,
+  ): Promise<MessageDto> {
+    if (!(ALLOWED_EMOJIS as readonly string[]).includes(emoji)) {
+      throw new BadRequestException('Invalid emoji');
+    }
+
+    const msg = await this.messages.findOne({ where: { id: messageId } });
+    if (!msg) throw new NotFoundException('Message not found');
+    if (msg.senderId !== userId && msg.recipientId !== userId) {
+      throw new ForbiddenException('Not a participant');
+    }
+
+    const existing = await this.reactions.findOne({
+      where: { messageId, userId, emoji },
+    });
+    if (existing) {
+      await this.reactions.delete(existing.id);
+    } else {
+      await this.reactions.save(
+        this.reactions.create({ messageId, userId, emoji }),
+      );
+    }
+
+    const msgReactions = await this.reactions.findBy({ messageId });
+    const dto = this.toDto(msg, userId, msgReactions);
+
+    const otherId = msg.senderId === userId ? msg.recipientId : msg.senderId;
+    this.events.emit(otherId, 'message:reaction', dto);
+
+    return dto;
   }
 
   async markRead(readerId: string, otherUserId: string): Promise<void> {
@@ -79,7 +201,22 @@ export class MessagesService {
     });
   }
 
-  private toDto(m: Message): MessageDto {
+  private toDto(
+    m: Message,
+    currentUserId: string,
+    msgReactions: MessageReaction[],
+  ): MessageDto {
+    const emojiMap = new Map<string, { count: number; mine: boolean }>();
+    for (const r of msgReactions) {
+      const existing = emojiMap.get(r.emoji) ?? { count: 0, mine: false };
+      emojiMap.set(r.emoji, {
+        count: existing.count + 1,
+        mine: existing.mine || r.userId === currentUserId,
+      });
+    }
+    const reactions: ReactionDto[] = Array.from(emojiMap.entries()).map(
+      ([emoji, { count, mine }]) => ({ emoji, count, mine }),
+    );
     return {
       id: m.id,
       senderId: m.senderId,
@@ -87,6 +224,7 @@ export class MessagesService {
       content: m.content,
       createdAt: m.createdAt,
       readAt: m.readAt,
+      reactions,
     };
   }
 }

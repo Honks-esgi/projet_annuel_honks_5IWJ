@@ -20,6 +20,7 @@ export function HonksScreen() {
   const [tabIdx, setTabIdx] = useState(0);
   const { honks, loading, refreshing, error, pendingId, refresh, respond } = useReceivedHonks();
   const honksVersion = useNotifStore((s) => s.honksVersion);
+  const messageBadge = useNotifStore((s) => Object.values(s.unreadMessages).reduce((a, b) => a + b, 0));
 
   const [sentHonks, setSentHonks]       = useState<ApiHonkDto[]>([]);
   const [sentLoading, setSentLoading]   = useState(false);
@@ -98,7 +99,7 @@ export function HonksScreen() {
                   <HText variant="body" color={colors.textPrimary} style={styles.sentGame}>{h.gameName ?? `#${h.gameId}`}</HText>
                   <HText variant="caption" color={colors.textMuted}>{h.recipients.length} destinataire{h.recipients.length > 1 ? 's' : ''}</HText>
                 </View>
-                {h.status === 'ACTIVE' ? (
+                {h.status === 'ACTIVE' && h.recipients.some((r) => r.response === 'PENDING') ? (
                   <TouchableOpacity
                     style={[styles.cancelBtn, cancellingId === h.id && { opacity: 0.5 }]}
                     disabled={cancellingId === h.id}
@@ -107,9 +108,18 @@ export function HonksScreen() {
                     <HText variant="label" color={colors.danger} style={styles.cancelText}>ANNULER</HText>
                   </TouchableOpacity>
                 ) : (
-                  <HText variant="caption" color={colors.textMuted} style={styles.cancelText}>
-                    {h.status === 'CANCELLED' ? 'ANNULÉ' : 'EXPIRÉ'}
-                  </HText>
+                  (() => {
+                    const label = h.status === 'CANCELLED' ? 'ANNULÉ'
+                      : h.status === 'ACTIVE' && h.recipients.every((r) => r.response === 'DECLINED') ? 'REFUSÉ'
+                      : h.status === 'ACTIVE' && h.recipients.every((r) => r.response === 'ACCEPTED') ? 'ACCEPTÉ'
+                      : 'EXPIRÉ';
+                    const labelColor = (label === 'REFUSÉ' || label === 'ANNULÉ') ? colors.danger
+                      : label === 'EXPIRÉ' ? colors.textMuted
+                      : colors.accent;
+                    return (
+                      <HText variant="caption" color={labelColor} style={styles.cancelText}>{label}</HText>
+                    );
+                  })()
                 )}
               </View>
             ))
@@ -152,7 +162,7 @@ export function HonksScreen() {
         </ScrollView>
       )}
 
-      <BottomNavBar activeTab="honks" honkBadge={pending.length} />
+      <BottomNavBar activeTab="honks" honkBadge={pending.length} messageBadge={messageBadge} />
     </SafeAreaView>
   );
 }

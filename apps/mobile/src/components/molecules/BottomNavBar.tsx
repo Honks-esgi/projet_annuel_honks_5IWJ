@@ -15,11 +15,11 @@ type TabConfig = {
 };
 
 const TABS: TabConfig[] = [
-  { key: 'home',     label: 'HOME',  icon: 'home-outline',            iconActive: 'home' },
-  { key: 'friends',  label: 'AMIS',  icon: 'people-outline',          iconActive: 'people' },
-  { key: 'games',    label: 'JEUX',  icon: 'game-controller-outline', iconActive: 'game-controller' },
-  { key: 'honks',    label: 'HONKS', icon: 'megaphone-outline',       iconActive: 'megaphone' },
-  { key: 'settings', label: 'PARAMS',icon: 'settings-outline',        iconActive: 'settings' },
+  { key: 'home',     label: 'HOME',   icon: 'home-outline',            iconActive: 'home' },
+  { key: 'honks',    label: 'HONKS',  icon: 'megaphone-outline',       iconActive: 'megaphone' },
+  { key: 'friends',  label: 'SOCIAL', icon: 'people-outline',          iconActive: 'people' },
+  { key: 'games',    label: 'JEUX',   icon: 'game-controller-outline', iconActive: 'game-controller' },
+  { key: 'settings', label: 'PARAMS', icon: 'settings-outline',        iconActive: 'settings' },
 ];
 
 const TAB_ROUTES: Record<Tab, string> = {
@@ -30,9 +30,9 @@ const TAB_ROUTES: Record<Tab, string> = {
   settings: '/(app)/settings',
 };
 
-type Props = { activeTab: Tab; honkBadge?: number; onTabPress?: (tab: Tab) => void };
+type Props = { activeTab: Tab; honkBadge?: number; messageBadge?: number; onTabPress?: (tab: Tab) => void };
 
-export function BottomNavBar({ activeTab, honkBadge = 0, onTabPress }: Props) {
+export function BottomNavBar({ activeTab, honkBadge = 0, messageBadge = 0, onTabPress }: Props) {
   const insets = useSafeAreaInsets();
 
   const handlePress = (tab: Tab) => {
@@ -59,13 +59,20 @@ export function BottomNavBar({ activeTab, honkBadge = 0, onTabPress }: Props) {
               />
               {tab.key === 'honks' && honkBadge > 0 && (
                 <View style={styles.badge}>
-                  <HText variant="caption" color={colors.textOnAccent} style={styles.badgeText}>
+                  <HText variant="caption" color={colors.textOnAccent} style={styles.badgeText} allowFontScaling={false}>
                     {honkBadge}
                   </HText>
                 </View>
               )}
+              {tab.key === 'friends' && messageBadge > 0 && (
+                <View style={[styles.badge, styles.badgeDot]}>
+                  <HText variant="caption" color={colors.textOnAccent} style={styles.badgeText} allowFontScaling={false}>
+                    {messageBadge}
+                  </HText>
+                </View>
+              )}
             </View>
-            <HText variant="navLabel" color={color} style={styles.tabLabel}>{tab.label}</HText>
+            <HText variant="navLabel" color={color} style={styles.tabLabel} allowFontScaling={false}>{tab.label}</HText>
           </TouchableOpacity>
         );
       })}
@@ -108,6 +115,7 @@ const styles = StyleSheet.create({
     alignItems:      'center',
     justifyContent:  'center',
   },
+  badgeDot: { backgroundColor: colors.danger },
   badgeText: { fontSize: 9, lineHeight: 9 },
   tabLabel:  { fontSize: 10, letterSpacing: 0.5 },
 });

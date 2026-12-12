@@ -12,7 +12,6 @@ import { useAuthStore } from '../store/auth';
 import { useNotifStore } from '../store/notifs';
 import { toReceivedHonks, type ReceivedHonk } from '../lib/honks';
 import type { ApiFriendDto, ApiFriendRequestDto, ApiHonkDto } from '../lib/api-types';
-import { fullName } from '../lib/format';
 
 type UnreadConvo = { friendId: string; name: string; avatarUrl: string | null; count: number };
 
@@ -26,6 +25,7 @@ export function NotificationsScreen() {
   const honksVersion    = useNotifStore((s) => s.honksVersion);
   const friendsVersion  = useNotifStore((s) => s.friendsVersion);
   const unreadMessages  = useNotifStore((s) => s.unreadMessages);
+  const messageBadge    = useNotifStore((s) => Object.values(s.unreadMessages).reduce((a, b) => a + b, 0));
   const clearHonks          = useNotifStore((s) => s.clearHonks);
   const clearFriendRequests = useNotifStore((s) => s.clearFriendRequests);
 
@@ -47,7 +47,7 @@ export function NotificationsScreen() {
           .filter(([, c]) => c > 0)
           .map(([id, count]) => {
             const f = friendMap.get(id);
-            return { friendId: id, name: f ? fullName(f) : 'Joueur', avatarUrl: f?.avatarUrl ?? null, count };
+            return { friendId: id, name: f ? f.username : 'Joueur', avatarUrl: f?.avatarUrl ?? null, count };
           }),
       );
       setError(null);
@@ -102,10 +102,7 @@ export function NotificationsScreen() {
               <View key={r.id} style={styles.row}>
                 <HAvatar uri={r.requester?.avatarUrl} size={40} />
                 <View style={styles.rowText}>
-                  <HText variant="body" color={colors.textPrimary}>
-                    {r.requester?.firstName} {r.requester?.lastName}
-                  </HText>
-                  <HText variant="caption" color={colors.textMuted}>@{r.requester?.username}</HText>
+                  <HText variant="body" color={colors.textPrimary}>@{r.requester?.username}</HText>
                 </View>
                 <View style={styles.actions}>
                   <TouchableOpacity
@@ -179,7 +176,7 @@ export function NotificationsScreen() {
         )}
       </ScrollView>
 
-      <BottomNavBar activeTab="home" />
+      <BottomNavBar activeTab="home" messageBadge={messageBadge} />
     </SafeAreaView>
   );
 }
