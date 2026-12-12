@@ -195,10 +195,7 @@ export function AddFriendSheet({ visible, onClose, onAdded }: Props) {
             ) : scanResult ? (
               <View style={styles.scanResult}>
                 <HAvatar uri={scanResult.avatarUrl} size={64} />
-                <HText variant="body" color={colors.textPrimary}>
-                  {scanResult.firstName} {scanResult.lastName}
-                </HText>
-                <HText variant="label" color={colors.textMuted}>@{scanResult.username}</HText>
+                <HText variant="body" color={colors.textPrimary}>@{scanResult.username}</HText>
                 <HButton
                   variant="primary"
                   label="Envoyer une demande"
@@ -242,10 +239,7 @@ export function AddFriendSheet({ visible, onClose, onAdded }: Props) {
               <View key={u.id} style={styles.resultRow}>
                 <HAvatar uri={u.avatarUrl} size={36} />
                 <View style={styles.resultInfo}>
-                  <HText variant="body" color={colors.textPrimary}>
-                    {u.firstName} {u.lastName}
-                  </HText>
-                  <HText variant="label" color={colors.textMuted}>@{u.username}</HText>
+                  <HText variant="body" color={colors.textPrimary}>@{u.username}</HText>
                 </View>
                 {pendingIds.has(u.id) ? (
                   <ActivityIndicator size="small" color={colors.textMuted} />

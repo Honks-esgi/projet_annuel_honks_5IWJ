@@ -18,11 +18,28 @@ import { FlockSheet } from '../components/molecules/FlockSheet';
 import { BottomNavBar } from '../components/molecules/BottomNavBar';
 import { api } from '../lib/api';
 import { useNotifStore } from '../store/notifs';
-import type { ApiFriendDto, ApiFriendRequestDto, ApiFlockDto } from '../lib/api-types';
+import type { ApiFriendDto, ApiFriendRequestDto, ApiFlockDto, ApiConversationDto } from '../lib/api-types';
 import { toUiStatus, type ApiUserStatus } from '../lib/user-status';
-import { fullName } from '../lib/format';
+import { HAvatar } from '../components/atoms/HAvatar';
 
-const TABS = ['AMIS', 'FLOCKS'];
+function formatConvTime(date: Date | string): string {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfYesterday = new Date(startOfToday.getTime() - 86400000);
+  const dow = startOfToday.getDay();
+  const isoOffset = dow === 0 ? 6 : dow - 1;
+  const startOfWeek = new Date(startOfToday.getTime() - isoOffset * 86400000);
+  if (d >= startOfToday) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (d >= startOfYesterday) return 'hier';
+  if (d >= startOfWeek) {
+    const days = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
+    return days[d.getDay()];
+  }
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+const TABS = ['AMIS', 'FLOCKS', 'MESSAGES'];
 
 export function FriendsScreen() {
   const [tabIdx, setTabIdx]                 = useState(0);
@@ -31,6 +48,8 @@ export function FriendsScreen() {
   const [error, setError]                   = useState<string | null>(null);
   const friendsVersion  = useNotifStore((s) => s.friendsVersion);
   const unreadMessages  = useNotifStore((s) => s.unreadMessages);
+  const messagesVersion = useNotifStore((s) => s.messagesVersion);
+  const messageBadge    = useNotifStore((s) => Object.values(s.unreadMessages).reduce((a, b) => a + b, 0));
 
   const [friendRequests, setFriendRequests] = useState<FriendRequest[]>([]);
   const [friendsOnline, setFriendsOnline]   = useState<FriendListItem[]>([]);
@@ -42,6 +61,10 @@ export function FriendsScreen() {
   const [addSheetOpen, setAddSheetOpen]   = useState(false);
   const [showAllOffline, setShowAllOffline] = useState(false);
   const [flockSheet, setFlockSheet]        = useState<{ flock: ApiFlockDto | null } | null>(null);
+
+  const [conversations, setConversations]   = useState<ApiConversationDto[]>([]);
+  const [convsLoading, setConvsLoading]     = useState(false);
+  const [convsError, setConvsError]         = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -57,7 +80,7 @@ export function FriendsScreen() {
         const toListItem = (f: ApiFriendDto): FriendListItem => ({
           id:           f.userId,
           friendshipId: f.friendshipId,
-          name:         fullName(f),
+          name:         f.username,
           status:       toUiStatus(f.status as ApiUserStatus),
           avatarUrl:    f.avatarUrl,
           currentGame:  null,
@@ -71,7 +94,7 @@ export function FriendsScreen() {
         setFriendRequests(
           requests.map((r): FriendRequest => ({
             id:        r.id,
-            name:      fullName(r.requester),
+            name:      r.requester.username,
             avatarUrl: r.requester.avatarUrl,
             status:    'pending',
           })),
@@ -89,13 +112,16 @@ export function FriendsScreen() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [friendsVersion]);
 
-  // update unread badges live without full reload
   useEffect(() => {
+    if (tabIdx !== 2) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setFriendsOnline((prev) => prev.map((f) => ({ ...f, unread: unreadMessages[f.id] ?? 0 })));
-     
-    setFriendsOffline((prev) => prev.map((f) => ({ ...f, unread: unreadMessages[f.id] ?? 0 })));
-  }, [unreadMessages]);
+    setConvsLoading(true);
+    setConvsError(null);
+    api.get<ApiConversationDto[]>('/messages/conversations')
+      .then(setConversations)
+      .catch((e: unknown) => setConvsError(e instanceof Error ? e.message : 'Chargement impossible'))
+      .finally(() => setConvsLoading(false));
+  }, [tabIdx, messagesVersion]);
 
   const respondRequest = async (id: string, action: 'accept' | 'decline') => {
     try {
@@ -128,13 +154,13 @@ export function FriendsScreen() {
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
       <HScreenHeader
-        title="Amis"
+        title="Social"
         right={
           tabIdx === 0 ? (
             <HButton variant="primary" size="auto" icon="add" label="AJOUTER" onPress={() => setAddSheetOpen(true)} />
-          ) : (
+          ) : tabIdx === 1 ? (
             <HButton variant="primary" size="auto" icon="add" label="FLOCK" onPress={() => setFlockSheet({ flock: null })} />
-          )
+          ) : null
         }
       />
 
@@ -180,7 +206,7 @@ export function FriendsScreen() {
               {onlineFiltered.map((f) => (
                 <FriendRow
                   key={f.id}
-                  friend={f}
+                  friend={{ ...f, unread: unreadMessages[f.id] ?? 0 }}
                   onPress={() => setSelectedFriend(f)}
                 />
               ))}
@@ -189,7 +215,7 @@ export function FriendsScreen() {
             <View style={styles.section}>
               <HSectionHeader title="HORS LIGNE" badge={`${offlineFiltered.length}`} />
               {visibleOffline.map((f) => (
-                <FriendRow key={f.id} friend={f} onPress={() => setSelectedFriend(f)} />
+                <FriendRow key={f.id} friend={{ ...f, unread: unreadMessages[f.id] ?? 0 }} onPress={() => setSelectedFriend(f)} />
               ))}
               {!showAllOffline && hiddenCount > 0 && (
                 <TouchableOpacity style={styles.moreRow} onPress={() => setShowAllOffline(true)}>
@@ -198,7 +224,7 @@ export function FriendsScreen() {
               )}
             </View>
           </>
-        ) : (
+        ) : tabIdx === 1 ? (
           <View style={styles.section}>
             {flocks.length === 0 ? (
               <HText variant="label" color={colors.textMuted} style={styles.empty}>
@@ -214,10 +240,45 @@ export function FriendsScreen() {
               ))
             )}
           </View>
+        ) : (
+          <View style={styles.section}>
+            {convsLoading ? (
+              <ActivityIndicator color={colors.accent} style={{ marginTop: spacing.xxl }} />
+            ) : convsError ? (
+              <HText variant="label" color={colors.danger} accessibilityRole="alert" style={styles.empty}>{convsError}</HText>
+            ) : conversations.length === 0 ? (
+              <HText variant="label" color={colors.textMuted} style={styles.empty}>Aucune conversation</HText>
+            ) : (
+              conversations.map((c) => (
+                <TouchableOpacity
+                  key={c.userId}
+                  style={styles.convRow}
+                  onPress={() => router.push({ pathname: '/(app)/conversation/[userId]', params: { userId: c.userId, name: c.username, avatarUrl: c.avatarUrl ?? '' } } as any)}
+                  activeOpacity={0.8}
+                >
+                  <HAvatar uri={c.avatarUrl} size={40} />
+                  <View style={styles.convInfo}>
+                    <HText variant="body" color={colors.textPrimary} style={styles.convName}>{c.username}</HText>
+                    <HText variant="caption" color={colors.textMuted} numberOfLines={1}>{c.lastMessage}</HText>
+                  </View>
+                  <View style={styles.convRight}>
+                    <HText variant="caption" color={colors.textMuted}>
+                      {formatConvTime(c.lastMessageAt)}
+                    </HText>
+                    {c.unreadCount > 0 && (
+                      <View style={styles.unreadBadge}>
+                        <HText variant="caption" color={colors.textOnAccent} style={styles.unreadText}>{c.unreadCount}</HText>
+                      </View>
+                    )}
+                  </View>
+                </TouchableOpacity>
+              ))
+            )}
+          </View>
         )}
       </ScrollView>
 
-      <BottomNavBar activeTab="friends" />
+      <BottomNavBar activeTab="friends" messageBadge={messageBadge} />
 
       <AddFriendSheet
         visible={addSheetOpen}
@@ -274,4 +335,27 @@ const styles = StyleSheet.create({
   section: { gap: spacing.lg },
   moreRow: { paddingTop: spacing.md, alignItems: 'center' },
   empty:   { textAlign: 'center', paddingVertical: spacing.xl },
+  convRow: {
+    flexDirection:   'row',
+    alignItems:      'center',
+    gap:             spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius:    10,
+    padding:         spacing.md,
+    borderWidth:     1,
+    borderColor:     colors.border,
+  },
+  convInfo:  { flex: 1, gap: 2 },
+  convName:  { fontFamily: 'Syne_700Bold', fontSize: 14 },
+  convRight: { alignItems: 'flex-end', minWidth: 36, gap: 4 },
+  unreadBadge: {
+    backgroundColor: colors.accent,
+    borderRadius:    10,
+    minWidth:        20,
+    height:          20,
+    alignItems:      'center',
+    justifyContent:  'center',
+    paddingHorizontal: 4,
+  },
+  unreadText: { fontSize: 11, fontFamily: 'Syne_700Bold' },
 });

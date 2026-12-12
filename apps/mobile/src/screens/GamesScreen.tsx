@@ -11,6 +11,7 @@ import { HScreenHeader } from '../components/molecules/HScreenHeader';
 import { GameCard, type GameItem } from '../components/molecules/GameCard';
 import { BottomNavBar } from '../components/molecules/BottomNavBar';
 import { useGames } from '../hooks/useGames';
+import { useNotifStore } from '../store/notifs';
 import { filterGames, PLATFORM_FILTERS, type PlatformFilter } from '../lib/games';
 
 function openWizard(game: GameItem) {
@@ -18,6 +19,7 @@ function openWizard(game: GameItem) {
 }
 
 export function GamesScreen() {
+  const messageBadge = useNotifStore((s) => Object.values(s.unreadMessages).reduce((a, b) => a + b, 0));
   const [activeFilter, setActiveFilter] = useState<PlatformFilter>('TOUS');
   const [query, setQuery]               = useState('');
   const { games, loading, refreshing, error, refresh, toggleFavorite } = useGames();
@@ -117,7 +119,7 @@ export function GamesScreen() {
         )}
       </ScrollView>
 
-      <BottomNavBar activeTab="games" />
+      <BottomNavBar activeTab="games" messageBadge={messageBadge} />
     </SafeAreaView>
   );
 }

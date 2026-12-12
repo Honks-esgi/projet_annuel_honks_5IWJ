@@ -12,6 +12,7 @@ import { FriendsService } from '../friends/friends.service';
 import { GamesService } from '../games/games.service';
 import { PushService } from '../notifications/push.service';
 import { SessionChange, SessionsService } from '../sessions/sessions.service';
+import { User } from '../users/user.entity';
 import { CreateHonkDto } from './dto/create-honk.dto';
 import { HonkDto, HonkRecipientDto } from './dto/honk.dto';
 import { HonkRecipient, HonkResponse } from './honk-recipient.entity';
@@ -60,9 +61,12 @@ export class HonksService {
     });
     // after commit, clients reload immediately
     this.events.emitToMany(recipientIds, 'honk:received', created);
+    const creator = await this.dataSource
+      .getRepository(User)
+      .findOne({ where: { id: creatorId }, select: { username: true } });
     void this.push.send(recipientIds, {
       title: 'Nouveau Honk !',
-      body: `${created.gameName ?? 'Un ami'} t'invite a jouer`,
+      body: `${creator?.username ?? 'Un ami'} t'invite à jouer à ${created.gameName ?? 'un jeu'}`,
       data: { type: 'honk:received', honkId: created.id },
     });
     return created;
@@ -112,9 +116,12 @@ export class HonksService {
     this.events.emit(dto.creatorId, 'honk:responded', dto);
     this.notifySession(joined, 'session:updated', { joinedUserId: userId });
     if (action === 'accept') {
+      const responder = await this.dataSource
+        .getRepository(User)
+        .findOne({ where: { id: userId }, select: { username: true } });
       void this.push.send([dto.creatorId], {
         title: 'Honk back !',
-        body: `Un ami accepte de jouer a ${dto.gameName ?? 'votre jeu'}`,
+        body: `${responder?.username ?? 'Un ami'} accepte de jouer à ${dto.gameName ?? 'votre jeu'}`,
         data: { type: 'honk:responded', honkId: dto.id },
       });
     }

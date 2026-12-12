@@ -26,6 +26,7 @@ export function SettingsScreen() {
   const user     = useAuthStore((s) => s.user);
   const storeLogout   = useAuthStore((s) => s.logout);
   const resetNotifs   = useNotifStore((s) => s.reset);
+  const messageBadge  = useNotifStore((s) => Object.values(s.unreadMessages).reduce((a, b) => a + b, 0));
 
   const logout = async () => {
     await api.post('/auth/logout').catch(() => undefined);
@@ -78,7 +79,7 @@ export function SettingsScreen() {
           </View>
           <View style={styles.userInfo}>
             <HText variant="body" color={colors.textPrimary} style={styles.userName}>
-              {user ? `${user.firstName} ${user.lastName}` : ''}
+              {user?.username ?? ''}
             </HText>
             <HText variant="label" color={colors.textMuted}>{user?.email ?? ''}</HText>
           </View>
@@ -185,7 +186,7 @@ export function SettingsScreen() {
         </HSettingsCard>
       </ScrollView>
 
-      <BottomNavBar activeTab="settings" />
+      <BottomNavBar activeTab="settings" messageBadge={messageBadge} />
     </SafeAreaView>
   );
 }

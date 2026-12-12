@@ -2,6 +2,7 @@ import { io, type Socket } from 'socket.io-client';
 import { API_URL, refreshSession } from '../lib/api';
 import { useAuthStore } from './auth';
 import { useNotifStore } from './notifs';
+import type { ApiMessageDto, SessionMessageDto } from '../lib/api-types';
 
 let socket: Socket | null = null;
 
@@ -46,6 +47,11 @@ export function connectSocket() {
   s.on('session:ended', notifs.sessionsChanged);
   s.on('message:received', (payload: { senderId: string }) => notifs.incMessages(payload.senderId));
   s.on('message:read', (payload: { byUserId: string }) => notifs.clearMessages(payload.byUserId));
+  s.on('message:reaction', (msg: ApiMessageDto) => notifs.setReactionUpdate(msg));
+  s.on('session:message', (msg: SessionMessageDto) => {
+    notifs.addSessionMessage(msg);
+    notifs.incSessionMessages(msg.sessionId);
+  });
 }
 
 export function disconnectSocket() {
