@@ -32,10 +32,12 @@ export type ApiSessionDto = {
   id: string;
   honkId: string;
   gameId: number;
+  gameName: string;
+  gameCoverUrl: string | null;
   creatorId: string;
   status: string;
   startedAt: string | null;
-  participants: { userId: string; role: string; avatarUrl: string | null }[];
+  participants: { userId: string; role: string; avatarUrl: string | null; username: string }[];
 };
 
 export type ApiFriendRequestDto = {
@@ -66,6 +68,8 @@ export type ApiFlockDto = {
   createdAt: string;
 };
 
+export type ApiReactionDto = { emoji: string; count: number; mine: boolean };
+
 export type ApiMessageDto = {
   id: string;
   senderId: string;
@@ -73,6 +77,28 @@ export type ApiMessageDto = {
   content: string;
   createdAt: string;
   readAt: string | null;
+  reactions: ApiReactionDto[];
+};
+
+export type SessionMessageDto = {
+  id: string;
+  sessionId: string;
+  senderId: string;
+  senderUsername: string;
+  senderAvatarUrl: string | null;
+  content: string;
+  createdAt: string;
+};
+
+export type ApiConversationDto = {
+  userId: string;
+  username: string;
+  firstName: string;
+  lastName: string;
+  avatarUrl: string | null;
+  lastMessage: string;
+  lastMessageAt: string;
+  unreadCount: number;
 };
 
 export type ApiPublicUserDto = {

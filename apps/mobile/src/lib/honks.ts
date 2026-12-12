@@ -45,7 +45,7 @@ export function toReceivedHonks(
       id: honk.id,
       from: {
         id: honk.creatorId,
-        name: creator ? `${creator.firstName} ${creator.lastName}` : 'Joueur',
+        name: creator?.username ?? 'Joueur',
         avatarUrl: creator?.avatarUrl ?? null,
       },
       game: honk.gameName ?? 'Jeu inconnu',

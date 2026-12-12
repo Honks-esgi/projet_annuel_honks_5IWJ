@@ -56,7 +56,7 @@ export function HonkWizardScreen() {
         const mappedGames = games.map(toGameItem);
         const mappedFriends: FriendListItem[] = friends.map((f) => ({
           id: f.userId,
-          name: `${f.firstName} ${f.lastName}`,
+          name: f.username,
           status: toUiStatus(f.status as ApiUserStatus),
           avatarUrl: f.avatarUrl,
           currentGame: null,
