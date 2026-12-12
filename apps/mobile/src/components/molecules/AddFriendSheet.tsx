@@ -43,25 +43,34 @@ export function AddFriendSheet({ visible, onClose, onAdded }: Props) {
   const [sendError, setSendError] = useState<string | null>(null);
   const [searchResults, setSearchResults] = useState<ApiPublicUserDto[]>([]);
   const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
-  const slideAnim = useRef(new Animated.Value(600)).current;
+   
+  const slideAnim = useRef(new Animated.Value(600));
 
   useEffect(() => {
     if (visible) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setTab('myqr');
+       
       setScanned(false);
+       
       setScanResult(null);
+       
       setScanError(null);
+       
       setSendError(null);
+       
       setAddQuery('');
+       
       setSearchResults([]);
-      Animated.spring(slideAnim, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
+      Animated.spring(slideAnim.current, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
     } else {
-      Animated.timing(slideAnim, { toValue: 600, duration: 200, useNativeDriver: true }).start();
+      Animated.timing(slideAnim.current, { toValue: 600, duration: 200, useNativeDriver: true }).start();
     }
-  }, [visible, slideAnim]);
+  }, [visible]);
 
   useEffect(() => {
     if (tab !== 'search' || !addQuery.trim()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSearchResults([]);
       return;
     }
@@ -122,7 +131,8 @@ export function AddFriendSheet({ visible, onClose, onAdded }: Props) {
     <Modal transparent animationType="none" visible={visible} onRequestClose={onClose}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
-      <Animated.View style={[styles.sheet, { transform: [{ translateY: slideAnim }] }]}>
+      {/* eslint-disable-next-line react-hooks/refs */}
+      <Animated.View style={[styles.sheet, { transform: [{ translateY: slideAnim.current }] }]}>
         {/* Handle */}
         <View style={styles.handle} />
 

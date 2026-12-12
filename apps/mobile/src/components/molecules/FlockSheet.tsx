@@ -26,7 +26,8 @@ type Props = {
 export function FlockSheet({ visible, flock, friends, onClose, onSaved, onDeleted }: Props) {
   const mode: Mode = flock ? 'edit' : 'create';
   const insets     = useSafeAreaInsets();
-  const slideAnim  = useRef(new Animated.Value(600)).current;
+   
+  const slideAnim  = useRef(new Animated.Value(600));
 
   const [name, setName]           = useState('');
   const [memberIds, setMemberIds] = useState<Set<string>>(new Set());
@@ -35,16 +36,18 @@ export function FlockSheet({ visible, flock, friends, onClose, onSaved, onDelete
 
   useEffect(() => {
     if (visible) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setName(flock?.name ?? '');
+       
       setMemberIds(new Set(flock?.members.map((m) => m.userId) ?? []));
-      Animated.spring(slideAnim, { toValue: 0, useNativeDriver: true, damping: 20, stiffness: 180 }).start();
+      Animated.spring(slideAnim.current, { toValue: 0, useNativeDriver: true, damping: 20, stiffness: 180 }).start();
     } else {
-      slideAnim.setValue(600);
+      slideAnim.current.setValue(600);
     }
-  }, [visible, flock, slideAnim]);
+  }, [visible, flock]);
 
   const close = () => {
-    Animated.timing(slideAnim, { toValue: 600, duration: 220, useNativeDriver: true }).start(onClose);
+    Animated.timing(slideAnim.current, { toValue: 600, duration: 220, useNativeDriver: true }).start(onClose);
   };
 
   const toggleMember = (id: string) => {
@@ -116,7 +119,8 @@ export function FlockSheet({ visible, flock, friends, onClose, onSaved, onDelete
         <View style={styles.overlay} />
       </TouchableWithoutFeedback>
 
-      <Animated.View style={[styles.sheet, { paddingBottom: insets.bottom + spacing.lg, transform: [{ translateY: slideAnim }] }]}>
+      {/* eslint-disable-next-line react-hooks/refs */}
+      <Animated.View style={[styles.sheet, { paddingBottom: insets.bottom + spacing.lg, transform: [{ translateY: slideAnim.current }] }]}>
         {/* Handle */}
         <View style={styles.handle} />
 

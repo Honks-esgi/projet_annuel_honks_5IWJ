@@ -24,7 +24,15 @@ export function mockRepo(): MockRepo {
   };
 }
 
-export function mockDataSource(repos: Map<unknown, MockRepo>) {
+type MockDataSource = {
+  em: { getRepository: (entity: unknown) => MockRepo };
+  getRepository: (entity: unknown) => MockRepo;
+  transaction: (
+    cb: (manager: { getRepository: (entity: unknown) => MockRepo }) => unknown,
+  ) => unknown;
+};
+
+export function mockDataSource(repos: Map<unknown, MockRepo>): MockDataSource {
   const getRepository = (entity: unknown) => {
     const repo = repos.get(entity);
     if (!repo) throw new Error(`No mock repository for ${String(entity)}`);
