@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 import { api } from '../lib/api';
 
@@ -31,7 +32,7 @@ export function usePushToken(userId: string | undefined): void {
       if (Platform.OS === 'android') {
         await Notifications.setNotificationChannelAsync('default', {
           name: 'Honks',
-          importance: Notifications.AndroidImportance.MAX,
+          importance: AndroidImportance.MAX,
         });
       }
 

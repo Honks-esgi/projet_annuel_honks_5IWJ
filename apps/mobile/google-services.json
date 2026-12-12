@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "225680974235",
+    "project_id": "honks-98b68",
+    "storage_bucket": "honks-98b68.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:225680974235:android:976beb692b440fd5a3c13e",
+        "android_client_info": {
+          "package_name": "fr.honks.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC-XL2abqJc5PtJpBELubsQTAdjXY1FfW8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

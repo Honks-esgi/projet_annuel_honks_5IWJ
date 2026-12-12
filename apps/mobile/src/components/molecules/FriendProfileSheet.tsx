@@ -34,23 +34,24 @@ function statusColor(status: FriendListItem['status']): string {
 
 export function FriendProfileSheet({ friend, visible, onClose, onMessage, onRemove }: Props) {
   const insets     = useSafeAreaInsets();
-  const slideAnim  = useRef(new Animated.Value(500)).current;
+   
+  const slideAnim  = useRef(new Animated.Value(500));
 
   useEffect(() => {
     if (visible) {
-      Animated.spring(slideAnim, {
+      Animated.spring(slideAnim.current, {
         toValue:         0,
         useNativeDriver: true,
         damping:         20,
         stiffness:       180,
       }).start();
     } else {
-      slideAnim.setValue(500);
+      slideAnim.current.setValue(500);
     }
-  }, [visible, slideAnim]);
+  }, [visible]);
 
   const handleClose = () => {
-    Animated.timing(slideAnim, {
+    Animated.timing(slideAnim.current, {
       toValue:         500,
       duration:        220,
       useNativeDriver: true,
@@ -66,7 +67,8 @@ export function FriendProfileSheet({ friend, visible, onClose, onMessage, onRemo
       </TouchableWithoutFeedback>
 
       <Animated.View
-        style={[styles.sheet, { paddingBottom: insets.bottom + spacing.xl, transform: [{ translateY: slideAnim }] }]}
+        // eslint-disable-next-line react-hooks/refs
+        style={[styles.sheet, { paddingBottom: insets.bottom + spacing.xl, transform: [{ translateY: slideAnim.current }] }]}
       >
         <View style={styles.handleWrap}>
           <View style={styles.handle} />

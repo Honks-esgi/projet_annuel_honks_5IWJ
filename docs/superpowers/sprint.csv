@@ -1,0 +1,140 @@
+Tâche,Sprint,Personne,Statut,Catégorie,Priorité
+  Architecture NestJS + structure clean arch,S0,P1,À faire,Backend,Critique
+  Docker Compose dev (API + PostgreSQL),S0,P1,À faire,Infra,Critique
+  Fichier .env.example complet,S0,P1,À faire,Backend,Critique
+  Figma — tokens couleurs + typo,S0,P2,À faire,Design,Critique
+  Figma — composants (boutons / cartes / inputs),S0,P2,À faire,Design,Critique
+  Figma — tous les écrans haute fidélité (STITCH),S0,P2,À faire,Design,Critique
+  Export assets mobile (icon / splash),S0,P2,À faire,Design,Critique
+  Provisioning VPS (Ubuntu 24.04),S0,P3,À faire,Infra,Critique
+  Docker Registry auto-hébergé,S0,P3,À faire,Infra,Critique
+  DNS + Nginx + SSL (Let's Encrypt),S0,P3,À faire,Infra,Critique
+  Firewall UFW (ports 80/443/22),S0,P3,À faire,Infra,Critique
+  Création apps OAuth (Google + Discord),S0,P3,À faire,Infra,Critique
+  Compte IGDB (Twitch Developer),S0,P3,À faire,Infra,Critique
+  GitHub Projects — board Kanban,S0,P3,À faire,Gestion,Critique
+  GitHub Actions — pipeline CI (lint + build),S0,P3,À faire,Infra,Critique
+  Domaine User + entités TypeORM (User / UserAuth / UserDevice),S1,P1,À faire,Backend,Critique
+  Use cases auth email (register / login / refresh),S1,P1,À faire,Backend,Critique
+  Brute force lockout (5 échecs → 15 min),S1,P1,À faire,Backend,Critique
+  Password expiry 60 jours,S1,P1,À faire,Backend,Critique
+  Reset password par email,S1,P1,À faire,Backend,Critique
+  Tests unitaires — RegisterUseCase + LoginUseCase,S1,P1,À faire,Tests,Critique
+  Expo Router — structure dossiers + layout,S1,P2,À faire,Mobile,Critique
+  Polices Syne + IBM Plex Mono (expo-font),S1,P2,À faire,Mobile,Critique
+  Tokens design (src/theme/tokens.ts),S1,P2,À faire,Mobile,Critique
+  Composants ButtonPrimary / Secondary / Ghost + TextInput,S1,P2,À faire,Mobile,Critique
+  Écran Login (DESIGN §4.1),S1,P2,À faire,Mobile,Critique
+  Écran Register (DESIGN §4.2),S1,P2,À faire,Mobile,Critique
+  JWT persistance (expo-secure-store + refresh auto),S1,P2,À faire,Mobile,Critique
+  OAuth Google + Discord — Passport strategies,S1,P3,À faire,Backend,Critique
+  Magic Link — génération token + envoi email + verify,S1,P3,À faire,Backend,Critique
+  2FA TOTP — Enable / Verify / Disable use cases,S1,P3,À faire,Backend,Critique
+  Endpoint POST /users/me/devices (FCM token),S1,P3,À faire,Backend,Critique
+  HonkModule — CreateHonkUseCase + ExpireHonksCron,S2,P1,À faire,Backend,Critique
+  HonkModule — RespondToHonkUseCase (HONK_BACK / NO_HONK),S2,P1,À faire,Backend,Critique
+  SessionModule — CreateSessionUseCase (auto sur 1er HONK_BACK),S2,P1,À faire,Backend,Critique
+  Endpoints POST /honks + PATCH /honks/:id/respond,S2,P1,À faire,Backend,Critique
+  Tests — CreateHonkUseCase + RespondToHonkUseCase,S2,P1,À faire,Tests,Critique
+  Composant HonkCard (gradient / timer countdown / HONK BACK),S2,P2,À faire,Mobile,Critique
+  Composants SessionCard + AvatarStack + StatusDot + Badge,S2,P2,À faire,Mobile,Critique
+  BottomTabBar avec badges notifications,S2,P2,À faire,Mobile,Critique
+  Écran Dashboard (DESIGN §4.3),S2,P2,À faire,Mobile,Critique
+  Tab Honks — Reçus / Envoyés / Historique (DESIGN §4.6),S2,P2,À faire,Mobile,Critique
+  NotificationModule + PushNotificationService (Expo SDK),S2,P3,À faire,Backend,Critique
+  Push branché sur HONK_RECEIVED / HONK_ACCEPTED / SESSION_CREATED,S2,P3,À faire,Backend,Critique
+  FriendshipModule — send / accept / refuse / getAll,S2,P3,À faire,Backend,Haute
+  expo-notifications — permissions + enregistrement FCM,S2,P3,À faire,Mobile,Critique
+  SessionModule — invitations (InviteToSession / Respond),S3,P1,À faire,Backend,Haute
+  SessionModule — LeaveSession + GetActiveSessions,S3,P1,À faire,Backend,Haute
+  Tests SessionModule complet,S3,P1,À faire,Tests,Haute
+  Flow création Honk — Step 1 : Jeu (DESIGN §4.7),S3,P2,À faire,Mobile,Critique
+  Flow création Honk — Step 2 : Destinataires (mixte AMI/FLOCK),S3,P2,À faire,Mobile,Critique
+  Flow création Honk — Step 3 : Envoyer + écran succès,S3,P2,À faire,Mobile,Critique
+  WebSocket Gateway — rooms userId + auth JWT,S3,P3,À faire,Backend,Haute
+  Events WS : honk:received / honk:response / session:created / user:status,S3,P3,À faire,Backend,Haute
+  Client WS mobile (socket.io-client + Zustand store),S3,P3,À faire,Mobile,Haute
+  Endpoint PATCH /users/me/status,S3,P3,À faire,Backend,Haute
+  IgdbService — auth Twitch + searchGames + getGameById,S4,P1,À faire,Backend,Haute
+  GameModule — SearchGames / ToggleFavorite / GetFavorites,S4,P1,À faire,Backend,Haute
+  Tests GameModule (mock HTTP IGDB),S4,P1,À faire,Tests,Haute
+  Composant GameCard + FilterChip,S4,P2,À faire,Mobile,Haute
+  Écran Jeux — search / filter / favoris / catalogue (DESIGN §4.4),S4,P2,À faire,Mobile,Haute
+  Composants FriendRow + FriendRequestCard + BottomSheet,S4,P2,À faire,Mobile,Haute
+  Écran Amis (DESIGN §4.5),S4,P2,À faire,Mobile,Haute
+  Écran Profile/[id],S4,P2,À faire,Mobile,Haute
+  FlockModule — create / join (inviteCode) / leave / manage / kick,S4,P3,À faire,Backend,Haute
+  BlockUserUseCase + exclusion des résultats,S4,P3,À faire,Backend,Haute
+  Endpoint GET /users/search,S4,P3,À faire,Backend,Haute
+  Rate limiting — throttler global + /auth strict,S5,P1,À faire,Backend,Haute
+  Helmet — headers HTTP sécurisés,S5,P1,À faire,Backend,Haute
+  class-validator sur tous les DTOs,S5,P1,À faire,Backend,Haute
+  Index PostgreSQL (honks.status / users.email / etc.),S5,P1,À faire,Backend,Haute
+  Health check GET /health,S5,P1,À faire,Backend,Haute
+  Logger Pino structuré + correlation ID,S5,P1,À faire,Backend,Haute
+  Écran Paramètres (DESIGN §4.8),S5,P2,À faire,Mobile,Haute
+  Écran Flock/[id] — membres / rôles / honker / admin,S5,P2,À faire,Mobile,Haute
+  Écran Session/[id] — participants / inviter / quitter,S5,P2,À faire,Mobile,Haute
+  Empty states + skeleton screens (toutes sections),S5,P2,À faire,Mobile,Haute
+  GlitchTip — deploy VPS + SDK API + SDK mobile,S5,P3,À faire,Infra,Haute
+  Uptime Kuma — deploy + monitors + alerting Discord/email,S5,P3,À faire,Infra,Haute
+  Umami — deploy + site Honks + tracking events,S5,P3,À faire,Infra,Haute
+  Tests unitaires — FlockModule + SessionModule + GameModule,S6,P1,À faire,Tests,Normale
+  Tests fonctionnels supertest (register / login lockout / honk / session),S6,P1,À faire,Tests,Normale
+  Couverture 70%+ sur domain/ et application/,S6,P1,À faire,Tests,Normale
+  Maestro — setup + tests login / register / honk flow complet,S6,P2,À faire,Tests,Normale
+  Accessibilité — accessibilityLabel + contraste WCAG AA,S6,P2,À faire,Mobile,Normale
+  Ansible playbook — Docker / UFW / Nginx / Certbot reproductible,S6,P3,À faire,Infra,Normale
+  Script backup PostgreSQL (pg_dump → .sql.gz),S6,P3,À faire,Infra,Normale
+  Backup 3-2-1 (local + Block Storage + S3 externe),S6,P3,À faire,Infra,Normale
+  Cron backup quotidien + test restauration pg_restore,S6,P3,À faire,Infra,Normale
+  Migrations TypeORM finalisées + seed préprod,S7,P1,À faire,Backend,Normale
+  docker-compose.preprod.yml,S7,P1,À faire,Infra,Normale
+  Pipeline CD — build image → push registry → deploy préprod,S7,P1,À faire,Infra,Normale
+  EAS setup (eas.json) — profils dev / preview / production,S7,P2,À faire,Mobile,Normale
+  Build APK preview + distribution équipe,S7,P2,À faire,Mobile,Normale
+  QA device — tous les flows critiques PRD §5,S7,P2,À faire,QA,Normale
+  Bug fixes QA Sprint 7,S7,P2,À faire,QA,Normale
+  Uptime Kuma préprod + Umami préprod,S7,P3,À faire,Infra,Normale
+  GlitchTip — test crash volontaire préprod,S7,P3,À faire,QA,Normale
+  README + Swagger API (preprod.api.honks.app/docs),S7,P3,À faire,Docs,Normale
+  Export données RGPD (POST /users/me/export),S8,P1,À faire,RGPD,Normale
+  Suppression compte (DELETE /users/me — soft puis hard delete),S8,P1,À faire,RGPD,Normale
+  Anonymisation PII dans les logs + table DataConsent,S8,P1,À faire,RGPD,Normale
+  Audit sécurité final (CORS strict / headers / secrets),S8,P1,À faire,Backend,Normale
+  Écrans légaux — CGU + Politique confidentialité + Contact,S8,P2,À faire,RGPD,Normale
+  Cookie consent — modal bottom sheet (accepter / refuser),S8,P2,À faire,RGPD,Normale
+  Checkbox CGU dans l'écran Register,S8,P2,À faire,RGPD,Normale
+  Haptics (expo-haptics) + polish UI final,S8,P2,À faire,Mobile,Normale
+  docker-compose.prod.yml + secrets prod séparés,S8,P3,À faire,Infra,Normale
+  Test restauration backup prod (pg_restore),S8,P3,À faire,Infra,Normale
+  Log rotation Nginx + API (100 Mo / 7 jours),S8,P3,À faire,Infra,Normale
+  Migrations + premier deploy production,S9,P1,À faire,Infra,Critique
+  Pipeline CD production (tag :latest + approbation manuelle),S9,P1,À faire,Infra,Critique
+  Smoke test production (register / login / honk / push),S9,P1,À faire,QA,Critique
+  Assets stores — icon / screenshots ×5 / descriptions FR+EN,S9,P2,À faire,Mobile,Critique
+  EAS build production (iOS + Android),S9,P2,À faire,Mobile,Critique
+  Soumission Google Play (internal track),S9,P2,À faire,Mobile,Critique
+  Soumission TestFlight (iOS beta),S9,P2,À faire,Mobile,Critique
+  Uptime Kuma prod + Umami prod configurés,S9,P3,À faire,Infra,Critique
+  README final — setup local en 3 commandes,S9,P3,À faire,Docs,Critique
+  Archive livrable + upload MyGES,S9,P3,À faire,Docs,Critique
+  Démo — storyboard 4 flows métier (PRD §5),S9,P3,À faire,Gestion,Critique
+
+  Cookie consent — modal bottom sheet (accepter / refuser),S8,P2,À faire,RGPD,Normale
+  Checkbox CGU dans l'écran Register,S8,P2,À faire,RGPD,Normale
+  Haptics (expo-haptics) + polish UI final,S8,P2,À faire,Mobile,Normale
+  docker-compose.prod.yml + secrets prod séparés,S8,P3,À faire,Infra,Normale
+  Test restauration backup prod (pg_restore),S8,P3,À faire,Infra,Normale
+  Log rotation Nginx + API (100 Mo / 7 jours),S8,P3,À faire,Infra,Normale
+  Migrations + premier deploy production,S9,P1,À faire,Infra,Critique
+  Pipeline CD production (tag :latest + approbation manuelle),S9,P1,À faire,Infra,Critique
+  Smoke test production (register / login / honk / push),S9,P1,À faire,QA,Critique
+  Assets stores — icon / screenshots ×5 / descriptions FR+EN,S9,P2,À faire,Mobile,Critique
+  EAS build production (iOS + Android),S9,P2,À faire,Mobile,Critique
+  Soumission Google Play (internal track),S9,P2,À faire,Mobile,Critique
+  Soumission TestFlight (iOS beta),S9,P2,À faire,Mobile,Critique
+  Uptime Kuma prod + Umami prod configurés,S9,P3,À faire,Infra,Critique
+  README final — setup local en 3 commandes,S9,P3,À faire,Docs,Critique
+  Archive livrable + upload MyGES,S9,P3,À faire,Docs,Critique
+  Démo — storyboard 4 flows métier (PRD §5),S9,P3,À faire,Gestion,Critique
