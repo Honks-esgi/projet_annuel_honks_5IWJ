@@ -50,7 +50,9 @@ export function ConversationScreen({ friendId, friendName, friendAvatarUrl }: Pr
   }, [friendId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
+     
     clearMsgs(friendId);
     void api.patch(`/messages/conversation/${friendId}/read`, {}).catch(() => {});
   }, [load, friendId, clearMsgs]);
@@ -58,7 +60,9 @@ export function ConversationScreen({ friendId, friendName, friendAvatarUrl }: Pr
   // reload when a new message arrives via socket
   useEffect(() => {
     if (messagesVersion === 0) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
+     
     clearMsgs(friendId);
     void api.patch(`/messages/conversation/${friendId}/read`, {}).catch(() => {});
   // eslint-disable-next-line react-hooks/exhaustive-deps

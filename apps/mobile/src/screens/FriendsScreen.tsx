@@ -91,7 +91,9 @@ export function FriendsScreen() {
 
   // update unread badges live without full reload
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setFriendsOnline((prev) => prev.map((f) => ({ ...f, unread: unreadMessages[f.id] ?? 0 })));
+     
     setFriendsOffline((prev) => prev.map((f) => ({ ...f, unread: unreadMessages[f.id] ?? 0 })));
   }, [unreadMessages]);
 
