@@ -38,6 +38,61 @@ const IGDB_PLATFORM_MAP: Record<number, string> = {
 // IGDB categories: 0 = main_game, 8 = remake, 9 = remaster, 10 = expanded_game, 11 = port
 const MAIN_GAME_CATEGORIES = new Set([0, 8, 9, 10, 11]);
 
+// IGDB only returns genres/themes in English; map them to French for mobile users
+const IGDB_GENRE_FR_MAP: Record<string, string> = {
+  // Genres
+  'Point-and-click': 'Point & Click',
+  Fighting: 'Combat',
+  Shooter: 'Tir',
+  Music: 'Musique',
+  Platform: 'Plateforme',
+  Puzzle: 'Réflexion',
+  Racing: 'Course',
+  'Real Time Strategy (RTS)': 'Stratégie temps réel (RTS)',
+  'Role-playing (RPG)': 'RPG',
+  Simulator: 'Simulation',
+  Sport: 'Sport',
+  Strategy: 'Stratégie',
+  'Turn-based strategy (TBS)': 'Stratégie tour par tour',
+  Tactical: 'Tactique',
+  "Hack and slash/Beat 'em up": "Beat 'em up",
+  'Quiz/Trivia': 'Quiz',
+  Pinball: 'Flipper',
+  Adventure: 'Aventure',
+  Indie: 'Indépendant',
+  Arcade: 'Arcade',
+  'Visual Novel': 'Visual Novel',
+  'Card & Board Game': 'Jeu de cartes / plateau',
+  MOBA: 'MOBA',
+  // Themes (used as fallback when genres is empty)
+  Action: 'Action',
+  Fantasy: 'Fantaisie',
+  'Science fiction': 'Science-fiction',
+  Horror: 'Horreur',
+  Thriller: 'Thriller',
+  Survival: 'Survie',
+  Historical: 'Historique',
+  Stealth: 'Infiltration',
+  Comedy: 'Comédie',
+  Business: 'Gestion',
+  Drama: 'Drame',
+  'Non-fiction': 'Non-fiction',
+  Sandbox: 'Bac à sable',
+  Educational: 'Éducatif',
+  Kids: 'Enfants',
+  'Open world': 'Monde ouvert',
+  Warfare: 'Guerre',
+  Party: 'Party game',
+  '4X (explore, expand, exploit, and exterminate)': '4X',
+  Erotic: 'Érotique',
+  Mystery: 'Mystère',
+  Romance: 'Romance',
+};
+
+function translateGenre(name: string): string {
+  return IGDB_GENRE_FR_MAP[name] ?? name;
+}
+
 interface IgdbGameItem {
   id: number;
   name: string;
@@ -245,8 +300,8 @@ export class GameLookupService {
       }
     }
 
-    const genres = (item.genres ?? []).map((g) => g.name);
-    const themes = (item.themes ?? []).map((t) => t.name);
+    const genres = (item.genres ?? []).map((g) => translateGenre(g.name));
+    const themes = (item.themes ?? []).map((t) => translateGenre(t.name));
 
     return {
       igdbId: item.id,

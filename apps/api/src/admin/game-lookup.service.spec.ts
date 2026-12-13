@@ -87,7 +87,7 @@ describe('GameLookupService (IGDB)', () => {
       slug: 'elden-ring',
       coverUrl:
         'https://images.igdb.com/igdb/image/upload/t_cover_big/co4jni.jpg',
-      genres: ['Action', 'Fantasy'],
+      genres: ['Action', 'Fantaisie'],
       platforms: ['PC', 'PS5', 'Xbox'],
       onlineMax: 4,
       offlineMax: 1,
@@ -129,6 +129,7 @@ describe('GameLookupService (IGDB)', () => {
       igdbId: 1905,
       name: 'Fortnite',
       platforms: ['PC', 'Switch', 'Mobile'],
+      genres: ['Tir'],
       onlineMax: 100,
       offlineMax: 0,
       source: 'igdb',
