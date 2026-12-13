@@ -23,7 +23,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
-      contents: write # github release
+      contents: read
+    outputs:
+      download_url: ${{ steps.build.outputs.download_url }}
     steps:
       - name: Require the EXPO_TOKEN secret
         env:
@@ -61,8 +63,15 @@ jobs:
           fi
           echo "download_url=$DOWNLOAD_URL" >> "$GITHUB_OUTPUT"
 
+  release:
+    name: Publish GitHub pre-release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # github release
+    steps:
       - name: Download APK
-        run: curl --fail -L "${{ steps.build.outputs.download_url }}" -o honks.apk
+        run: curl --fail -L "${{ needs.build.outputs.download_url }}" -o honks.apk
 
       - name: Publish pre-release
         env:
