@@ -122,7 +122,11 @@ export default function DownloadPage() {
           </h2>
 
           {error && (
-            <ErrorBanner message={error} onRetry={() => void loadReleases()} />
+            <ErrorBanner
+              message={error}
+              onRetry={() => void loadReleases()}
+              retryLabel="Réessayer"
+            />
           )}
 
           {isLoading ? (

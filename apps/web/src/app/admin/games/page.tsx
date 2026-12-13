@@ -1,6 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 import {
   Edit3,
   Eye,
@@ -14,9 +19,11 @@ import {
 import { AdminShell } from "@/components/layout/AdminShell";
 import { TopAppBar } from "@/components/layout/TopAppBar";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Input } from "@/components/ui/Input";
 import { SearchBar } from "@/components/ui/SearchBar";
 import { EmptyState, ErrorBanner, Skeleton } from "@/components/ui/StateViews";
+import { useAdminData } from "@/hooks/useAdminData";
 import { cn, toSafeHttpUrl } from "@/lib/utils";
 import { adminService } from "@/services/admin.service";
 import type {
@@ -49,15 +56,18 @@ const EMPTY_FORM: GameFormState = {
   active: true,
 };
 
+interface GamesData {
+  games: AdminGame[];
+  platforms: AdminPlatform[];
+}
+
 export default function AdminGamesPage() {
-  const [games, setGames] = useState<AdminGame[]>([]);
-  const [platforms, setPlatforms] = useState<AdminPlatform[]>([]);
   const [search, setSearch] = useState("");
   const [selectedPlatform, setSelectedPlatform] = useState("ALL");
-  const [isLoading, setIsLoading] = useState(true);
   const [mutatingId, setMutatingId] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
+  const [confirmDeleteGame, setConfirmDeleteGame] = useState<AdminGame | null>(
+    null,
+  );
   const [editingGame, setEditingGame] = useState<AdminGame | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState<GameFormState>(EMPTY_FORM);
@@ -67,53 +77,32 @@ export default function AdminGamesPage() {
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<GameLookupSuggestion[]>([]);
 
-  const loadData = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const [gamesList, platformsList] = await Promise.all([
-        adminService.listGames(),
-        adminService.listPlatforms(),
-      ]);
-      setGames(gamesList);
-      setPlatforms(platformsList);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Impossible de charger les jeux."
-      );
-    } finally {
-      setIsLoading(false);
-    }
+  const fetchGamesData = useCallback(async (): Promise<GamesData> => {
+    const [gamesList, platformsList] = await Promise.all([
+      adminService.listGames(),
+      adminService.listPlatforms(),
+    ]);
+    return { games: gamesList, platforms: platformsList };
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      try {
-        const [gamesList, platformsList] = await Promise.all([
-          adminService.listGames(),
-          adminService.listPlatforms(),
-        ]);
-        if (active) {
-          setGames(gamesList);
-          setPlatforms(platformsList);
-        }
-      } catch (err) {
-        if (active) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Impossible de charger les jeux."
-          );
-        }
-      } finally {
-        if (active) setIsLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, []);
+  const {
+    data,
+    setData,
+    isLoading,
+    error,
+    setError,
+    refresh: refreshData,
+  } = useAdminData(fetchGamesData, "Failed to load games.");
+
+  const games = useMemo(() => data?.games ?? [], [data]);
+  const platforms = useMemo(() => data?.platforms ?? [], [data]);
+
+  const setGames = useCallback(
+    (updater: (prev: AdminGame[]) => AdminGame[]) => {
+      setData((prev) => (prev ? { ...prev, games: updater(prev.games) } : prev));
+    },
+    [setData],
+  );
 
   const filteredGames = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -121,7 +110,7 @@ export default function AdminGamesPage() {
       const matchesPlatform =
         selectedPlatform === "ALL" ||
         g.platforms.some((p) =>
-          p.toUpperCase().includes(selectedPlatform.toUpperCase())
+          p.toUpperCase().includes(selectedPlatform.toUpperCase()),
         );
       const matchesQuery =
         !q ||
@@ -160,13 +149,15 @@ export default function AdminGamesPage() {
   };
 
   const applySuggestion = (s: GameLookupSuggestion) => {
-    const availableLabels = new Set(platforms.map((p) => p.label.toUpperCase()));
+    const availableLabels = new Set(
+      platforms.map((p) => p.label.toUpperCase()),
+    );
     const matchedPlatforms = s.platforms
       .map((sp) => {
         const match = platforms.find(
           (p) =>
             p.label.toUpperCase() === sp.toUpperCase() ||
-            p.key.toUpperCase() === sp.toUpperCase()
+            p.key.toUpperCase() === sp.toUpperCase(),
         );
         return match ? match.label : availableLabels.size === 0 ? sp : null;
       })
@@ -179,7 +170,8 @@ export default function AdminGamesPage() {
       slug: s.slug,
       coverUrl: s.coverUrl ?? prev.coverUrl,
       genres: s.genres.join(", "),
-      platforms: matchedPlatforms.length > 0 ? matchedPlatforms : prev.platforms,
+      platforms:
+        matchedPlatforms.length > 0 ? matchedPlatforms : prev.platforms,
       onlineMax: String(s.onlineMax),
       offlineMax: String(s.offlineMax),
     }));
@@ -190,7 +182,7 @@ export default function AdminGamesPage() {
   const handleAutoFill = async () => {
     const query = (lookupQuery || form.name).trim();
     if (query.length < 2) {
-      setLookupError("Entre au moins 2 caractères pour rechercher un jeu.");
+      setLookupError("Enter at least 2 characters to search for a game.");
       return;
     }
     setIsLookingUp(true);
@@ -199,7 +191,9 @@ export default function AdminGamesPage() {
       const results = await adminService.lookupGames(query);
       if (results.length === 0) {
         setSuggestions([]);
-        setLookupError("Aucun jeu trouvé. Tu peux remplir les champs manuellement.");
+        setLookupError(
+          "No game found. You can fill in the fields manually.",
+        );
         return;
       }
       if (results.length === 1) {
@@ -211,7 +205,7 @@ export default function AdminGamesPage() {
       setLookupError(
         err instanceof Error
           ? err.message
-          : "Erreur lors de la recherche automatique."
+          : "Error during automatic lookup.",
       );
     } finally {
       setIsLookingUp(false);
@@ -230,6 +224,14 @@ export default function AdminGamesPage() {
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    const rawCover = form.coverUrl.trim();
+    const safeCoverUrl = rawCover ? toSafeHttpUrl(rawCover) : null;
+    if (rawCover && !safeCoverUrl) {
+      setError("Cover URL must start with http:// or https://.");
+      return;
+    }
+
     setIsSaving(true);
     try {
       const genres = form.genres
@@ -241,7 +243,7 @@ export default function AdminGamesPage() {
         const updated = await adminService.updateGame(editingGame.igdbId, {
           name: form.name.trim(),
           slug: form.slug.trim(),
-          coverUrl: form.coverUrl.trim() || null,
+          coverUrl: safeCoverUrl,
           genres,
           platforms: form.platforms,
           onlineMax: Number(form.onlineMax) || 0,
@@ -249,14 +251,16 @@ export default function AdminGamesPage() {
           active: form.active,
         });
         setGames((prev) =>
-          prev.map((g) => (g.igdbId === editingGame.igdbId ? updated : g))
+          prev.map((g) =>
+            g.igdbId === editingGame.igdbId ? { ...g, ...updated } : g,
+          ),
         );
       } else {
         const created = await adminService.createGame({
           igdbId: Number(form.igdbId),
           name: form.name.trim(),
           slug: form.slug.trim(),
-          coverUrl: form.coverUrl.trim() || null,
+          coverUrl: safeCoverUrl,
           genres,
           platforms: form.platforms,
           onlineMax: Number(form.onlineMax) || 0,
@@ -268,7 +272,7 @@ export default function AdminGamesPage() {
       setShowModal(false);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Erreur lors de l'enregistrement."
+        err instanceof Error ? err.message : "Failed to save game.",
       );
     } finally {
       setIsSaving(false);
@@ -282,10 +286,10 @@ export default function AdminGamesPage() {
         active: !game.active,
       });
       setGames((prev) =>
-        prev.map((g) => (g.igdbId === game.igdbId ? updated : g))
+        prev.map((g) => (g.igdbId === game.igdbId ? { ...g, ...updated } : g)),
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur de mise à jour.");
+      setError(err instanceof Error ? err.message : "Failed to update game.");
     } finally {
       setMutatingId(null);
     }
@@ -296,9 +300,10 @@ export default function AdminGamesPage() {
     try {
       await adminService.deleteGame(game.igdbId);
       setGames((prev) => prev.filter((g) => g.igdbId !== game.igdbId));
+      setConfirmDeleteGame(null);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Impossible de supprimer ce jeu."
+        err instanceof Error ? err.message : "Failed to delete game.",
       );
     } finally {
       setMutatingId(null);
@@ -310,8 +315,8 @@ export default function AdminGamesPage() {
   return (
     <AdminShell>
       <TopAppBar
-        title="Catalogue des jeux"
-        subtitle={`${games.filter((g) => g.active).length} actifs sur ${games.length}`}
+        title="Game Catalog"
+        subtitle={`${games.filter((g) => g.active).length} active out of ${games.length}`}
         rightAction={
           <Button
             variant="primary"
@@ -319,7 +324,7 @@ export default function AdminGamesPage() {
             onClick={openCreateModal}
             leftIcon={<Plus className="h-4 w-4" />}
           >
-            Ajouter un jeu
+            Add game
           </Button>
         }
       />
@@ -329,7 +334,7 @@ export default function AdminGamesPage() {
           <SearchBar
             value={search}
             onChange={setSearch}
-            placeholder="Rechercher un jeu ou un genre..."
+            placeholder="Search a game or genre..."
           />
 
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
@@ -340,10 +345,10 @@ export default function AdminGamesPage() {
                 "px-3.5 py-1.5 rounded-full font-mono text-xs uppercase tracking-wider border transition-all duration-200 shrink-0 cursor-pointer",
                 selectedPlatform === "ALL"
                   ? "bg-brand-yellow text-canvas border-brand-yellow font-semibold"
-                  : "bg-surface text-text-secondary border-subtle hover:border-text-muted"
+                  : "bg-surface text-text-secondary border-subtle hover:border-text-muted",
               )}
             >
-              Tous
+              All
             </button>
             {platforms.map((p) => (
               <button
@@ -354,7 +359,7 @@ export default function AdminGamesPage() {
                   "px-3.5 py-1.5 rounded-full font-mono text-xs uppercase tracking-wider border transition-all duration-200 shrink-0 cursor-pointer",
                   selectedPlatform === p.label
                     ? "bg-brand-yellow text-canvas border-brand-yellow font-semibold"
-                    : "bg-surface text-text-secondary border-subtle hover:border-text-muted"
+                    : "bg-surface text-text-secondary border-subtle hover:border-text-muted",
                 )}
               >
                 {p.label}
@@ -363,7 +368,7 @@ export default function AdminGamesPage() {
           </div>
         </div>
 
-        {error && <ErrorBanner message={error} onRetry={loadData} />}
+        {error && <ErrorBanner message={error} onRetry={refreshData} />}
 
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -374,27 +379,30 @@ export default function AdminGamesPage() {
         ) : filteredGames.length === 0 ? (
           <EmptyState
             icon={<Gamepad2 className="h-5 w-5" />}
-            title="Aucun jeu trouvé"
-            description="Ajoute un nouveau jeu ou modifie tes filtres."
+            title="No games found"
+            description="Add a new game or adjust your filters."
           />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredGames.map((game) => {
               const busy = mutatingId === game.igdbId;
+              const safeCoverUrl = toSafeHttpUrl(game.coverUrl);
               return (
                 <article
                   key={game.igdbId}
                   className={cn(
                     "rounded-2xl bg-card border p-4 flex flex-col gap-4 shadow-card transition-all duration-200",
-                    game.active ? "border-subtle" : "border-status-danger/35 opacity-75"
+                    game.active
+                      ? "border-subtle"
+                      : "border-status-danger/35 opacity-75",
                   )}
                 >
                   <div className="flex gap-3.5 min-w-0">
                     <div className="h-24 w-18 rounded-xl overflow-hidden bg-elevated border border-subtle shrink-0">
-                      {game.coverUrl ? (
+                      {safeCoverUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
-                          src={game.coverUrl}
+                          src={safeCoverUrl}
                           alt={game.name}
                           className="h-full w-full object-cover"
                         />
@@ -414,10 +422,10 @@ export default function AdminGamesPage() {
                             "px-2 py-0.5 rounded-md font-mono text-xs font-semibold shrink-0",
                             game.active
                               ? "bg-status-online/15 text-status-online"
-                              : "bg-status-danger/15 text-status-danger"
+                              : "bg-status-danger/15 text-status-danger",
                           )}
                         >
-                          {game.active ? "ACTIF" : "MASQUÉ"}
+                          {game.active ? "ACTIVE" : "HIDDEN"}
                         </span>
                       </div>
                       <p className="font-mono text-xs text-text-muted truncate">
@@ -450,7 +458,7 @@ export default function AdminGamesPage() {
                         )
                       }
                     >
-                      {game.active ? "Masquer" : "Activer"}
+                      {game.active ? "Hide" : "Enable"}
                     </Button>
                     <Button
                       variant="secondary"
@@ -459,17 +467,17 @@ export default function AdminGamesPage() {
                       onClick={() => openEditModal(game)}
                       leftIcon={<Edit3 className="h-3.5 w-3.5" />}
                     >
-                      Éditer
+                      Edit
                     </Button>
                     <Button
                       variant="danger"
                       size="sm"
                       disabled={busy}
-                      onClick={() => handleDelete(game)}
-                      aria-label={`Supprimer ${game.name}`}
+                      onClick={() => setConfirmDeleteGame(game)}
+                      aria-label={`Delete ${game.name}`}
                       leftIcon={<Trash2 className="h-3.5 w-3.5" />}
                     >
-                      Suppr.
+                      Delete
                     </Button>
                   </div>
                 </article>
@@ -493,7 +501,7 @@ export default function AdminGamesPage() {
           >
             <div className="flex items-center justify-between">
               <h2 className="font-display font-extrabold text-xl text-text-primary">
-                {editingGame ? `Modifier ${editingGame.name}` : "Nouveau jeu"}
+                {editingGame ? `Edit ${editingGame.name}` : "New game"}
               </h2>
               <button
                 type="button"
@@ -508,8 +516,8 @@ export default function AdminGamesPage() {
               <div className="flex flex-col sm:flex-row gap-2 sm:items-end">
                 <div className="flex-1">
                   <Input
-                    label="Pré-remplissage automatique (modifiable ensuite)"
-                    placeholder="Ex: Hollow Knight, Elden Ring, Counter-Strike 2..."
+                    label="IGDB Auto-fill (editable afterwards)"
+                    placeholder="e.g. Hollow Knight, Elden Ring, Grand Theft Auto VI..."
                     value={lookupQuery}
                     onChange={(e) => setLookupQuery(e.target.value)}
                     onKeyDown={(e) => {
@@ -528,7 +536,7 @@ export default function AdminGamesPage() {
                   onClick={() => void handleAutoFill()}
                   leftIcon={<Sparkles className="h-4 w-4 text-brand-yellow" />}
                 >
-                  Auto-remplir
+                  Auto-fill
                 </Button>
               </div>
 
@@ -541,41 +549,44 @@ export default function AdminGamesPage() {
               {suggestions.length > 0 && (
                 <div className="space-y-1.5 pt-1">
                   <p className="font-mono text-xs uppercase tracking-wider text-text-muted">
-                    Choisir un résultat à appliquer :
+                    Select a result to apply:
                   </p>
                   <div className="space-y-1.5 max-h-48 overflow-y-auto">
-                    {suggestions.map((s) => (
-                      <button
-                        key={`${s.source}-${s.igdbId}-${s.slug}`}
-                        type="button"
-                        onClick={() => applySuggestion(s)}
-                        className="w-full flex items-center gap-3 p-2 rounded-xl bg-card border border-subtle hover:border-brand-yellow text-left transition-all duration-200 cursor-pointer"
-                      >
-                        <div className="h-12 w-9 rounded-lg bg-elevated overflow-hidden shrink-0 flex items-center justify-center">
-                          {s.coverUrl ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={s.coverUrl}
-                              alt={s.name}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <Gamepad2 className="h-4 w-4 text-text-muted" />
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="font-display font-bold text-sm text-text-primary truncate">
-                            {s.name}
-                          </p>
-                          <p className="font-mono text-xs text-text-muted truncate">
-                            {s.genres.join(", ")} · {s.platforms.join(", ")}
-                          </p>
-                        </div>
-                        <span className="px-2 py-0.5 rounded-md bg-elevated font-mono text-xs text-text-secondary shrink-0">
-                          {s.source}
-                        </span>
-                      </button>
-                    ))}
+                    {suggestions.map((s) => {
+                      const safeSuggestionCover = toSafeHttpUrl(s.coverUrl);
+                      return (
+                        <button
+                          key={`${s.source}-${s.igdbId}-${s.slug}`}
+                          type="button"
+                          onClick={() => applySuggestion(s)}
+                          className="w-full flex items-center gap-3 p-2 rounded-xl bg-card border border-subtle hover:border-brand-yellow text-left transition-all duration-200 cursor-pointer"
+                        >
+                          <div className="h-12 w-9 rounded-lg bg-elevated overflow-hidden shrink-0 flex items-center justify-center">
+                            {safeSuggestionCover ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={safeSuggestionCover}
+                                alt={s.name}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <Gamepad2 className="h-4 w-4 text-text-muted" />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="font-display font-bold text-sm text-text-primary truncate">
+                              {s.name}
+                            </p>
+                            <p className="font-mono text-xs text-text-muted truncate">
+                              {s.genres.join(", ")} · {s.platforms.join(", ")}
+                            </p>
+                          </div>
+                          <span className="px-2 py-0.5 rounded-md bg-elevated font-mono text-xs text-text-secondary shrink-0">
+                            {s.source}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -599,7 +610,7 @@ export default function AdminGamesPage() {
             </div>
 
             <Input
-              label="Nom du jeu"
+              label="Game Name"
               required
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -608,9 +619,11 @@ export default function AdminGamesPage() {
             <div className="flex items-end gap-3">
               <div className="flex-1">
                 <Input
-                  label="URL Cover (IGDB / Steam)"
+                  label="Cover URL (IGDB / HTTPS)"
                   value={form.coverUrl}
-                  onChange={(e) => setForm({ ...form, coverUrl: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, coverUrl: e.target.value })
+                  }
                 />
               </div>
               {safePreviewUrl && (
@@ -626,7 +639,7 @@ export default function AdminGamesPage() {
             </div>
 
             <Input
-              label="Genres (séparés par virgule)"
+              label="Genres (comma-separated)"
               required
               value={form.genres}
               onChange={(e) => setForm({ ...form, genres: e.target.value })}
@@ -634,12 +647,12 @@ export default function AdminGamesPage() {
 
             <div className="space-y-2">
               <p className="font-mono text-xs uppercase tracking-wider text-text-secondary">
-                Plateformes disponibles
+                Available Platforms
               </p>
               <div className="flex flex-wrap gap-2">
                 {platforms.map((p) => {
                   const selected = form.platforms.some(
-                    (fp) => fp.toUpperCase() === p.label.toUpperCase()
+                    (fp) => fp.toUpperCase() === p.label.toUpperCase(),
                   );
                   return (
                     <button
@@ -650,7 +663,7 @@ export default function AdminGamesPage() {
                         "px-3 py-1.5 rounded-xl border font-mono text-xs uppercase transition-all duration-200 cursor-pointer",
                         selected
                           ? "bg-brand-yellow text-canvas border-brand-yellow font-semibold"
-                          : "bg-surface text-text-secondary border-subtle"
+                          : "bg-surface text-text-secondary border-subtle",
                       )}
                     >
                       {p.label}
@@ -662,7 +675,7 @@ export default function AdminGamesPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <Input
-                label="Joueurs Online Max"
+                label="Max Online Players"
                 type="number"
                 value={form.onlineMax}
                 onChange={(e) =>
@@ -670,7 +683,7 @@ export default function AdminGamesPage() {
                 }
               />
               <Input
-                label="Joueurs Offline Max"
+                label="Max Offline Players"
                 type="number"
                 value={form.offlineMax}
                 onChange={(e) =>
@@ -685,15 +698,32 @@ export default function AdminGamesPage() {
                 type="button"
                 onClick={() => setShowModal(false)}
               >
-                Annuler
+                Cancel
               </Button>
               <Button type="submit" variant="primary" isLoading={isSaving}>
-                Enregistrer
+                Save
               </Button>
             </div>
           </form>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(confirmDeleteGame)}
+        title="Delete this game?"
+        description={
+          confirmDeleteGame
+            ? `Game "${confirmDeleteGame.name}" will be permanently deleted from the catalog.`
+            : ""
+        }
+        confirmLabel="Delete"
+        isLoading={
+          Boolean(confirmDeleteGame) && mutatingId === confirmDeleteGame?.igdbId
+        }
+        onCancel={() => setConfirmDeleteGame(null)}
+        onConfirm={() => {
+          if (confirmDeleteGame) void handleDelete(confirmDeleteGame);
+        }}
+      />
     </AdminShell>
   );
 }

@@ -66,7 +66,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </div>
 
         <nav
-          aria-label="Navigation administration"
+          aria-label="Admin navigation"
           className="flex-1 px-3 py-5 flex flex-col gap-1.5"
         >
           {NAV_ITEMS.map((item) => {
@@ -98,7 +98,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <div className="p-4 border-t border-subtle space-y-3">
           <div className="flex items-center gap-2 px-2 text-xs text-text-muted font-mono">
             <ShieldCheck className="h-4 w-4 text-status-online shrink-0" />
-            <span className="truncate">Back-office sécurisé</span>
+            <span className="truncate">Secured Back-office</span>
           </div>
           <button
             type="button"
@@ -106,7 +106,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             className="w-full h-10 rounded-xl bg-status-danger/10 text-status-danger border border-status-danger/30 font-mono text-xs uppercase tracking-wider flex items-center justify-center gap-2 hover:bg-status-danger/20 active:scale-95 transition-all duration-200 cursor-pointer"
           >
             <LogOut className="h-4 w-4" />
-            <span>Déconnexion</span>
+            <span>Sign out</span>
           </button>
         </div>
       </aside>
@@ -116,7 +116,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
       </main>
 
       <nav
-        aria-label="Navigation mobile admin"
+        aria-label="Mobile admin navigation"
         className="md:hidden fixed bottom-0 inset-x-0 h-18 bg-canvas/95 backdrop-blur-md border-t border-subtle z-40 px-1 flex items-center justify-around"
       >
         {NAV_ITEMS.map((item) => {

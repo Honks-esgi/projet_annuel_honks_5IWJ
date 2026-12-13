@@ -1,21 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useMemo, useState, type FormEvent } from "react";
 import { Edit3, Eye, EyeOff, Layers, Plus, Trash2, X } from "lucide-react";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { TopAppBar } from "@/components/layout/TopAppBar";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Input } from "@/components/ui/Input";
 import { EmptyState, ErrorBanner, Skeleton } from "@/components/ui/StateViews";
+import { useAdminData } from "@/hooks/useAdminData";
 import { cn } from "@/lib/utils";
 import { adminService } from "@/services/admin.service";
 import type { AdminPlatform } from "@/types/admin";
 
 export default function AdminPlatformsPage() {
-  const [platforms, setPlatforms] = useState<AdminPlatform[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [mutatingId, setMutatingId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [confirmDeletePlatform, setConfirmDeletePlatform] =
+    useState<AdminPlatform | null>(null);
 
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<AdminPlatform | null>(null);
@@ -24,45 +25,28 @@ export default function AdminPlatformsPage() {
   const [sortOrderInput, setSortOrderInput] = useState("0");
   const [isSaving, setIsSaving] = useState(false);
 
-  const loadPlatforms = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const list = await adminService.listPlatforms();
-      setPlatforms(list);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Impossible de charger les plateformes."
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  const fetchPlatforms = useCallback(
+    () => adminService.listPlatforms(),
+    [],
+  );
 
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      try {
-        const list = await adminService.listPlatforms();
-        if (active) setPlatforms(list);
-      } catch (err) {
-        if (active) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Impossible de charger les plateformes."
-          );
-        }
-      } finally {
-        if (active) setIsLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, []);
+  const {
+    data,
+    setData,
+    isLoading,
+    error,
+    setError,
+    refresh: refreshPlatforms,
+  } = useAdminData(fetchPlatforms, "Failed to load platforms.");
+
+  const platforms = useMemo(() => data ?? [], [data]);
+
+  const setPlatforms = useCallback(
+    (updater: (prev: AdminPlatform[]) => AdminPlatform[]) => {
+      setData((prev) => updater(prev ?? []));
+    },
+    [setData],
+  );
 
   const openCreate = () => {
     setEditing(null);
@@ -92,7 +76,7 @@ export default function AdminPlatformsPage() {
           sortOrder: Number(sortOrderInput) || 0,
         });
         setPlatforms((prev) =>
-          prev.map((p) => (p.id === editing.id ? updated : p))
+          prev.map((p) => (p.id === editing.id ? { ...p, ...updated } : p))
         );
       } else {
         const created = await adminService.createPlatform({
@@ -106,7 +90,7 @@ export default function AdminPlatformsPage() {
       setShowForm(false);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Erreur lors de l'enregistrement."
+        err instanceof Error ? err.message : "Failed to save platform."
       );
     } finally {
       setIsSaving(false);
@@ -119,9 +103,11 @@ export default function AdminPlatformsPage() {
       const updated = await adminService.updatePlatform(p.id, {
         active: !p.active,
       });
-      setPlatforms((prev) => prev.map((item) => (item.id === p.id ? updated : item)));
+      setPlatforms((prev) =>
+        prev.map((item) => (item.id === p.id ? { ...item, ...updated } : item))
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur de mise à jour.");
+      setError(err instanceof Error ? err.message : "Failed to update platform.");
     } finally {
       setMutatingId(null);
     }
@@ -132,9 +118,10 @@ export default function AdminPlatformsPage() {
     try {
       await adminService.deletePlatform(p.id);
       setPlatforms((prev) => prev.filter((item) => item.id !== p.id));
+      setConfirmDeletePlatform(null);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Impossible de supprimer."
+        err instanceof Error ? err.message : "Failed to delete platform."
       );
     } finally {
       setMutatingId(null);
@@ -144,8 +131,8 @@ export default function AdminPlatformsPage() {
   return (
     <AdminShell>
       <TopAppBar
-        title="Plateformes de jeu"
-        subtitle="Remplace PLATFORM_TABS via GET /api/v1/platforms"
+        title="Game Platforms"
+        subtitle="Manage available platforms"
         rightAction={
           <Button
             variant="primary"
@@ -153,13 +140,13 @@ export default function AdminPlatformsPage() {
             onClick={openCreate}
             leftIcon={<Plus className="h-4 w-4" />}
           >
-            Ajouter
+            Add
           </Button>
         }
       />
 
       <div className="p-4 sm:p-6 lg:p-8 space-y-6 animate-fade-in">
-        {error && <ErrorBanner message={error} onRetry={loadPlatforms} />}
+        {error && <ErrorBanner message={error} onRetry={refreshPlatforms} />}
 
         {showForm && (
           <form
@@ -168,7 +155,7 @@ export default function AdminPlatformsPage() {
           >
             <div className="flex items-center justify-between">
               <p className="font-mono text-xs uppercase tracking-wider text-brand-yellow">
-                {editing ? `Modifier ${editing.label}` : "Nouvelle plateforme"}
+                {editing ? `Edit ${editing.label}` : "New platform"}
               </p>
               <button
                 type="button"
@@ -181,19 +168,19 @@ export default function AdminPlatformsPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <Input
-                label="Clé technique (ex: SWITCH)"
+                label="Key (e.g. SWITCH)"
                 required
                 value={keyInput}
                 onChange={(e) => setKeyInput(e.target.value)}
               />
               <Input
-                label="Libellé affiché (ex: Switch)"
+                label="Display label (e.g. Switch)"
                 required
                 value={labelInput}
                 onChange={(e) => setLabelInput(e.target.value)}
               />
               <Input
-                label="Ordre d'affichage"
+                label="Sort order"
                 type="number"
                 value={sortOrderInput}
                 onChange={(e) => setSortOrderInput(e.target.value)}
@@ -206,10 +193,10 @@ export default function AdminPlatformsPage() {
                 type="button"
                 onClick={() => setShowForm(false)}
               >
-                Annuler
+                Cancel
               </Button>
               <Button type="submit" variant="primary" isLoading={isSaving}>
-                Enregistrer
+                Save
               </Button>
             </div>
           </form>
@@ -223,8 +210,8 @@ export default function AdminPlatformsPage() {
         ) : platforms.length === 0 ? (
           <EmptyState
             icon={<Layers className="h-5 w-5" />}
-            title="Aucune plateforme configurée"
-            description="Ajoute les plateformes disponibles pour le filtre de jeux mobile & web."
+            title="No platforms configured"
+            description="Add platforms available for game filtering on mobile & web."
           />
         ) : (
           <div className="space-y-3">
@@ -278,7 +265,7 @@ export default function AdminPlatformsPage() {
                         )
                       }
                     >
-                      {p.active ? "Désactiver" : "Activer"}
+                      {p.active ? "Disable" : "Enable"}
                     </Button>
                     <Button
                       variant="secondary"
@@ -287,16 +274,16 @@ export default function AdminPlatformsPage() {
                       onClick={() => openEdit(p)}
                       leftIcon={<Edit3 className="h-3.5 w-3.5" />}
                     >
-                      Éditer
+                      Edit
                     </Button>
                     <Button
                       variant="danger"
                       size="sm"
                       disabled={busy}
-                      onClick={() => handleDelete(p)}
+                      onClick={() => setConfirmDeletePlatform(p)}
                       leftIcon={<Trash2 className="h-3.5 w-3.5" />}
                     >
-                      Supprimer
+                      Delete
                     </Button>
                   </div>
                 </article>
@@ -305,6 +292,25 @@ export default function AdminPlatformsPage() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmDeletePlatform)}
+        title="Delete this platform?"
+        description={
+          confirmDeletePlatform
+            ? `Platform "${confirmDeletePlatform.label}" will be permanently deleted.`
+            : ""
+        }
+        confirmLabel="Delete"
+        isLoading={
+          Boolean(confirmDeletePlatform) &&
+          mutatingId === confirmDeletePlatform?.id
+        }
+        onCancel={() => setConfirmDeletePlatform(null)}
+        onConfirm={() => {
+          if (confirmDeletePlatform) void handleDelete(confirmDeletePlatform);
+        }}
+      />
     </AdminShell>
   );
 }

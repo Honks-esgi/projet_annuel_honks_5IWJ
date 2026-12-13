@@ -114,5 +114,5 @@ export interface GameLookupSuggestion {
   platforms: string[];
   onlineMax: number;
   offlineMax: number;
-  source: "igdb" | "steam+wikidata" | "steam" | "wikidata";
+  source: "igdb";
 }

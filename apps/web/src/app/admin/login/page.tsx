@@ -22,10 +22,10 @@ export default function AdminLoginPage() {
     const errors: Record<string, string> = {};
 
     if (username.trim().length < 3) {
-      errors.username = "Le pseudo doit contenir au moins 3 caractères.";
+      errors.username = "Username must be at least 3 characters.";
     }
     if (password.length < 6) {
-      errors.password = "Le mot de passe doit contenir au moins 6 caractères.";
+      errors.password = "Password must be at least 6 characters.";
     }
 
     if (Object.keys(errors).length > 0) {
@@ -40,7 +40,7 @@ export default function AdminLoginPage() {
       router.push("/admin");
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : "Identifiants invalides."
+        err instanceof Error ? err.message : "Invalid credentials."
       );
     } finally {
       setIsSubmitting(false);
@@ -67,7 +67,7 @@ export default function AdminLoginPage() {
               </span>
             </div>
             <p className="text-sm text-text-secondary mt-1">
-              Console d&apos;administration de la plateforme.
+              Platform administration console.
             </p>
           </div>
         </div>
@@ -77,7 +77,7 @@ export default function AdminLoginPage() {
         <form onSubmit={onFormSubmit} className="space-y-4" noValidate>
           <Input
             id="admin-username"
-            label="Identifiant Admin"
+            label="Admin Username"
             type="text"
             placeholder="admin"
             value={username}
@@ -89,7 +89,7 @@ export default function AdminLoginPage() {
 
           <Input
             id="admin-password"
-            label="Mot de passe"
+            label="Password"
             type="password"
             placeholder="••••••••"
             value={password}
@@ -108,7 +108,7 @@ export default function AdminLoginPage() {
               isLoading={isSubmitting}
               leftIcon={<ShieldCheck className="h-4 w-4" />}
             >
-              Accéder au back-office
+              Sign in to back-office
             </Button>
           </div>
         </form>

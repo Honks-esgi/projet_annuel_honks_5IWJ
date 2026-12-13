@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -12,6 +12,8 @@ import {
   Users,
 } from "lucide-react";
 import { AdminShell } from "@/components/layout/AdminShell";
+import { useAdminData } from "@/hooks/useAdminData";
+import { mapUserStatus, toSafeHttpUrl } from "@/lib/utils";
 import { TopAppBar } from "@/components/layout/TopAppBar";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
@@ -19,105 +21,65 @@ import { ErrorBanner, Skeleton } from "@/components/ui/StateViews";
 import { adminService } from "@/services/admin.service";
 import type { AdminSession, AdminStats, AdminUser } from "@/types/admin";
 
-function mapStatus(status: AdminUser["status"]) {
-  if (status === "ONLINE") return "online" as const;
-  if (status === "AWAY") return "absent" as const;
-  return "offline" as const;
+interface OverviewData {
+  stats: AdminStats;
+  recentUsers: AdminUser[];
+  sessions: AdminSession[];
 }
 
 export default function AdminDashboardPage() {
-  const [stats, setStats] = useState<AdminStats | null>(null);
-  const [recentUsers, setRecentUsers] = useState<AdminUser[]>([]);
-  const [sessions, setSessions] = useState<AdminSession[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const loadData = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const [statsRes, usersRes, sessionsRes] = await Promise.all([
-        adminService.getStats(),
-        adminService.listUsers(),
-        adminService.listSessions(),
-      ]);
-      setStats(statsRes);
-      setRecentUsers(usersRes.slice(0, 5));
-      setSessions(sessionsRes.filter((s) => s.status === "ACTIVE").slice(0, 4));
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Impossible de charger les statistiques admin."
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      try {
-        const [statsRes, usersRes, sessionsRes] = await Promise.all([
-          adminService.getStats(),
-          adminService.listUsers(),
-          adminService.listSessions(),
-        ]);
-        if (active) {
-          setStats(statsRes);
-          setRecentUsers(usersRes.slice(0, 5));
-          setSessions(
-            sessionsRes.filter((s) => s.status === "ACTIVE").slice(0, 4)
-          );
-        }
-      } catch (err) {
-        if (active) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Impossible de charger les statistiques admin."
-          );
-        }
-      } finally {
-        if (active) setIsLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
+  const fetchOverview = useCallback(async (): Promise<OverviewData> => {
+    const [statsRes, usersRes, sessionsRes] = await Promise.all([
+      adminService.getStats(),
+      adminService.listUsers(),
+      adminService.listSessions(),
+    ]);
+    return {
+      stats: statsRes,
+      recentUsers: usersRes.slice(0, 5),
+      sessions: sessionsRes.filter((s) => s.status === "ACTIVE").slice(0, 4),
     };
   }, []);
+
+  const { data, isLoading, error, refresh: refreshData } = useAdminData(
+    fetchOverview,
+    "Failed to load admin statistics.",
+  );
+
+  const stats = data?.stats ?? null;
+  const recentUsers = data?.recentUsers ?? [];
+  const sessions = data?.sessions ?? [];
 
   const kpis = stats
     ? [
         {
-          label: "Utilisateurs",
+          label: "Users",
           value: stats.totalUsers,
-          sub: `${stats.onlineUsers} en ligne · ${stats.activeUsers} actifs`,
+          sub: `${stats.onlineUsers} online · ${stats.activeUsers} active`,
           href: "/admin/users",
           icon: Users,
           accent: "text-brand-yellow",
         },
         {
-          label: "Jeux catalogue",
+          label: "Game Catalog",
           value: stats.totalGames,
-          sub: `${stats.activeGames} disponibles`,
+          sub: `${stats.activeGames} available`,
           href: "/admin/games",
           icon: Gamepad2,
           accent: "text-status-online",
         },
         {
-          label: "Plateformes",
+          label: "Platforms",
           value: stats.totalPlatforms,
-          sub: `${stats.activePlatforms} actives`,
+          sub: `${stats.activePlatforms} active`,
           href: "/admin/platforms",
           icon: Layers,
           accent: "text-brand-yellow",
         },
         {
-          label: "Sessions Live",
+          label: "Live Sessions",
           value: stats.activeSessions,
-          sub: `${stats.activeHonks} honks actifs`,
+          sub: `${stats.activeHonks} active honks`,
           href: "/admin/sessions",
           icon: Radio,
           accent: "text-status-online",
@@ -128,22 +90,22 @@ export default function AdminDashboardPage() {
   return (
     <AdminShell>
       <TopAppBar
-        title="Vue d'ensemble"
-        subtitle="Pilotage Honks"
+        title="Overview"
+        subtitle="Honks Control"
         rightAction={
           <Button
             variant="secondary"
             size="sm"
-            onClick={loadData}
+            onClick={refreshData}
             leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
           >
-            Actualiser
+            Refresh
           </Button>
         }
       />
 
       <div className="p-4 sm:p-6 lg:p-8 space-y-8 animate-fade-in">
-        {error && <ErrorBanner message={error} onRetry={loadData} />}
+        {error && <ErrorBanner message={error} onRetry={refreshData} />}
 
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {isLoading
@@ -182,7 +144,7 @@ export default function AdminDashboardPage() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <h2 className="font-display font-extrabold text-lg text-text-primary">
-                  Sessions en cours
+                  Active Sessions
                 </h2>
                 <span className="h-2.5 w-2.5 rounded-full bg-status-online animate-pulse-live" />
               </div>
@@ -190,7 +152,7 @@ export default function AdminDashboardPage() {
                 href="/admin/sessions"
                 className="inline-flex items-center gap-1 font-mono text-xs uppercase tracking-wider text-text-secondary hover:text-brand-yellow"
               >
-                <span>Gérer</span>
+                <span>Manage</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
@@ -204,7 +166,7 @@ export default function AdminDashboardPage() {
               <div className="rounded-2xl bg-surface border border-dashed border-subtle p-6 text-center space-y-1">
                 <Bell className="h-5 w-5 text-text-muted mx-auto" />
                 <p className="text-sm text-text-secondary">
-                  Aucune session active en ce moment.
+                  No active sessions right now.
                 </p>
               </div>
             ) : (
@@ -219,8 +181,8 @@ export default function AdminDashboardPage() {
                         {s.gameName}
                       </p>
                       <p className="font-mono text-xs text-text-muted truncate">
-                        Hôte : @{s.creatorUsername} · {s.participants.length}{" "}
-                        joueurs
+                        Host: @{s.creatorUsername} · {s.participants.length}{" "}
+                        players
                       </p>
                     </div>
                     <span className="px-2.5 py-1 rounded-full bg-status-online/15 text-status-online font-mono text-xs font-semibold shrink-0">
@@ -235,13 +197,13 @@ export default function AdminDashboardPage() {
           <section className="rounded-3xl bg-card border border-subtle p-5 space-y-4 shadow-card">
             <div className="flex items-center justify-between">
               <h2 className="font-display font-extrabold text-lg text-text-primary">
-                Derniers utilisateurs
+                Recent Users
               </h2>
               <Link
                 href="/admin/users"
                 className="inline-flex items-center gap-1 font-mono text-xs uppercase tracking-wider text-text-secondary hover:text-brand-yellow"
               >
-                <span>Tout voir</span>
+                <span>View all</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
@@ -260,9 +222,9 @@ export default function AdminDashboardPage() {
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <Avatar
-                        initials={u.username.slice(0, 2).toUpperCase()}
-                        src={u.avatarUrl ?? undefined}
-                        status={mapStatus(u.status)}
+                        initials={(u.username ?? "").slice(0, 2).toUpperCase() || "?"}
+                        src={toSafeHttpUrl(u.avatarUrl) ?? undefined}
+                        status={mapUserStatus(u.status)}
                         size="sm"
                       />
                       <div className="min-w-0">

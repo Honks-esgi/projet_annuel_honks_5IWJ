@@ -1,75 +1,69 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Ban, Bell, Radio, Users } from "lucide-react";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { TopAppBar } from "@/components/layout/TopAppBar";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { SegmentedTabs, type TabOption } from "@/components/ui/SegmentedTabs";
 import { EmptyState, ErrorBanner, Skeleton } from "@/components/ui/StateViews";
+import { useAdminData } from "@/hooks/useAdminData";
 import { cn } from "@/lib/utils";
 import { adminService } from "@/services/admin.service";
 import type { AdminHonk, AdminSession } from "@/types/admin";
 
 type SupervisionTab = "sessions" | "honks";
 
+interface SupervisionData {
+  sessions: AdminSession[];
+  honks: AdminHonk[];
+}
+
 export default function AdminSessionsPage() {
   const [tab, setTab] = useState<SupervisionTab>("sessions");
-  const [sessions, setSessions] = useState<AdminSession[]>([]);
-  const [honks, setHonks] = useState<AdminHonk[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [mutatingId, setMutatingId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<
+    | { type: "session"; item: AdminSession }
+    | { type: "honk"; item: AdminHonk }
+    | null
+  >(null);
 
-  const loadData = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const [sessionsList, honksList] = await Promise.all([
-        adminService.listSessions(),
-        adminService.listHonks(),
-      ]);
-      setSessions(sessionsList);
-      setHonks(honksList);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Impossible de charger les sessions et honks."
+  const fetchSupervision = useCallback(async (): Promise<SupervisionData> => {
+    const [sessionsList, honksList] = await Promise.all([
+      adminService.listSessions(),
+      adminService.listHonks(),
+    ]);
+    return { sessions: sessionsList, honks: honksList };
+  }, []);
+
+  const {
+    data,
+    setData,
+    isLoading,
+    error,
+    setError,
+    refresh: refreshData,
+  } = useAdminData(fetchSupervision, "Failed to load sessions and honks.");
+
+  const sessions = useMemo(() => data?.sessions ?? [], [data]);
+  const honks = useMemo(() => data?.honks ?? [], [data]);
+
+  const setSessions = useCallback(
+    (updater: (prev: AdminSession[]) => AdminSession[]) => {
+      setData((prev) =>
+        prev ? { ...prev, sessions: updater(prev.sessions) } : prev,
       );
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+    },
+    [setData],
+  );
 
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      try {
-        const [sessionsList, honksList] = await Promise.all([
-          adminService.listSessions(),
-          adminService.listHonks(),
-        ]);
-        if (active) {
-          setSessions(sessionsList);
-          setHonks(honksList);
-        }
-      } catch (err) {
-        if (active) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Impossible de charger les sessions et honks."
-          );
-        }
-      } finally {
-        if (active) setIsLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, []);
+  const setHonks = useCallback(
+    (updater: (prev: AdminHonk[]) => AdminHonk[]) => {
+      setData((prev) => (prev ? { ...prev, honks: updater(prev.honks) } : prev));
+    },
+    [setData],
+  );
 
   const handleDisband = async (sessionId: string) => {
     setMutatingId(sessionId);
@@ -82,11 +76,12 @@ export default function AdminSessionsPage() {
             : s
         )
       );
+      setConfirmAction(null);
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Impossible de dissoudre cette session."
+          : "Failed to disband this session."
       );
     } finally {
       setMutatingId(null);
@@ -100,9 +95,10 @@ export default function AdminSessionsPage() {
       setHonks((prev) =>
         prev.map((h) => (h.id === honkId ? { ...h, status: "CANCELLED" } : h))
       );
+      setConfirmAction(null);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Impossible d'annuler ce Honk."
+        err instanceof Error ? err.message : "Failed to cancel this Honk."
       );
     } finally {
       setMutatingId(null);
@@ -125,14 +121,14 @@ export default function AdminSessionsPage() {
   return (
     <AdminShell>
       <TopAppBar
-        title="Supervision Temps Réel"
-        subtitle="Modération des sessions & honks"
+        title="Live Supervision"
+        subtitle="Sessions & Honks moderation"
       />
 
       <div className="p-4 sm:p-6 lg:p-8 space-y-6 animate-fade-in">
         <SegmentedTabs options={tabs} value={tab} onChange={setTab} />
 
-        {error && <ErrorBanner message={error} onRetry={loadData} />}
+        {error && <ErrorBanner message={error} onRetry={refreshData} />}
 
         {isLoading ? (
           <div className="space-y-3">
@@ -143,8 +139,8 @@ export default function AdminSessionsPage() {
           sessions.length === 0 ? (
             <EmptyState
               icon={<Radio className="h-5 w-5" />}
-              title="Aucune session enregistrée"
-              description="Les sessions créées par les joueurs apparaîtront ici."
+              title="No sessions recorded"
+              description="Sessions created by players will appear here."
             />
           ) : (
             <div className="space-y-3">
@@ -170,13 +166,13 @@ export default function AdminSessionsPage() {
                       </span>
                     </div>
                     <p className="font-mono text-xs text-text-secondary">
-                      Hôte : @{s.creatorUsername}
+                      Host: @{s.creatorUsername}
                     </p>
                     <div className="flex flex-wrap items-center gap-1.5 text-xs text-text-muted">
                       <Users className="h-3.5 w-3.5" />
                       <span>
                         {s.participants.map((p) => `@${p.username}`).join(", ") ||
-                          "Aucun participant actif"}
+                          "No active participants"}
                       </span>
                     </div>
                   </div>
@@ -186,10 +182,10 @@ export default function AdminSessionsPage() {
                       variant="danger"
                       size="sm"
                       isLoading={mutatingId === s.id}
-                      onClick={() => handleDisband(s.id)}
+                      onClick={() => setConfirmAction({ type: "session", item: s })}
                       leftIcon={<Ban className="h-3.5 w-3.5" />}
                     >
-                      Dissoudre
+                      Disband
                     </Button>
                   )}
                 </article>
@@ -199,8 +195,8 @@ export default function AdminSessionsPage() {
         ) : honks.length === 0 ? (
           <EmptyState
             icon={<Bell className="h-5 w-5" />}
-            title="Aucun Honk enregistré"
-            description="Les signaux envoyés par les utilisateurs apparaîtront ici."
+            title="No Honks recorded"
+            description="Honks sent by users will appear here."
           />
         ) : (
           <div className="space-y-3">
@@ -228,7 +224,7 @@ export default function AdminSessionsPage() {
                     </span>
                   </div>
                   <p className="font-mono text-xs text-text-secondary">
-                    De @{h.creatorUsername} →{" "}
+                    From @{h.creatorUsername} →{" "}
                     {h.recipients.map((r) => `@${r.username}`).join(", ")}
                   </p>
                   {h.message && (
@@ -243,10 +239,10 @@ export default function AdminSessionsPage() {
                     variant="danger"
                     size="sm"
                     isLoading={mutatingId === h.id}
-                    onClick={() => handleCancelHonk(h.id)}
+                    onClick={() => setConfirmAction({ type: "honk", item: h })}
                     leftIcon={<Ban className="h-3.5 w-3.5" />}
                   >
-                    Annuler
+                    Cancel
                   </Button>
                 )}
               </article>
@@ -254,6 +250,37 @@ export default function AdminSessionsPage() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        title={
+          confirmAction?.type === "session"
+            ? "Disband this session?"
+            : "Cancel this Honk?"
+        }
+        description={
+          confirmAction?.type === "session"
+            ? `Session "${confirmAction.item.gameName}" hosted by @${confirmAction.item.creatorUsername} will be closed for all players.`
+            : confirmAction?.type === "honk"
+              ? `Honk "${confirmAction.item.gameName}" by @${confirmAction.item.creatorUsername} will be cancelled and its attached session will be closed.`
+              : ""
+        }
+        confirmLabel={
+          confirmAction?.type === "session" ? "Disband" : "Cancel Honk"
+        }
+        isLoading={
+          Boolean(confirmAction) && mutatingId === confirmAction?.item.id
+        }
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={() => {
+          if (!confirmAction) return;
+          if (confirmAction.type === "session") {
+            void handleDisband(confirmAction.item.id);
+          } else {
+            void handleCancelHonk(confirmAction.item.id);
+          }
+        }}
+      />
     </AdminShell>
   );
 }

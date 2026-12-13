@@ -1,83 +1,58 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Shield, ShieldOff, Trash2, UserCheck, UserX, Users } from "lucide-react";
 import { AdminShell } from "@/components/layout/AdminShell";
 import { TopAppBar } from "@/components/layout/TopAppBar";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { SearchBar } from "@/components/ui/SearchBar";
 import { EmptyState, ErrorBanner, Skeleton } from "@/components/ui/StateViews";
-import { cn } from "@/lib/utils";
+import { useAdminData } from "@/hooks/useAdminData";
+import { cn, mapUserStatus, toSafeHttpUrl } from "@/lib/utils";
 import { adminService } from "@/services/admin.service";
 import type { AdminUser } from "@/types/admin";
 
 type UserFilter = "ALL" | "ADMIN" | "USER" | "INACTIVE";
 
-function mapStatus(status: AdminUser["status"]) {
-  if (status === "ONLINE") return "online" as const;
-  if (status === "AWAY") return "absent" as const;
-  return "offline" as const;
+interface UsersData {
+  users: AdminUser[];
+  currentAdminId: string;
 }
 
 export default function AdminUsersPage() {
-  const [users, setUsers] = useState<AdminUser[]>([]);
-  const [currentAdminId, setCurrentAdminId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<UserFilter>("ALL");
-  const [isLoading, setIsLoading] = useState(true);
   const [mutatingId, setMutatingId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [confirmDeleteUser, setConfirmDeleteUser] = useState<AdminUser | null>(null);
 
-  const loadUsers = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const [list, me] = await Promise.all([
-        adminService.listUsers(),
-        adminService.getMe(),
-      ]);
-      setUsers(list);
-      setCurrentAdminId(me.id);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Impossible de charger les utilisateurs."
-      );
-    } finally {
-      setIsLoading(false);
-    }
+  const fetchUsers = useCallback(async (): Promise<UsersData> => {
+    const [list, me] = await Promise.all([
+      adminService.listUsers(),
+      adminService.getMe(),
+    ]);
+    return { users: list, currentAdminId: me.id };
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      try {
-        const [list, me] = await Promise.all([
-          adminService.listUsers(),
-          adminService.getMe(),
-        ]);
-        if (active) {
-          setUsers(list);
-          setCurrentAdminId(me.id);
-        }
-      } catch (err) {
-        if (active) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Impossible de charger les utilisateurs."
-          );
-        }
-      } finally {
-        if (active) setIsLoading(false);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, []);
+  const {
+    data,
+    setData,
+    isLoading,
+    error,
+    setError,
+    refresh: refreshUsers,
+  } = useAdminData(fetchUsers, "Failed to load users.");
+
+  const users = useMemo(() => data?.users ?? [], [data]);
+  const currentAdminId = data?.currentAdminId ?? null;
+
+  const setUsers = useCallback(
+    (updater: (prev: AdminUser[]) => AdminUser[]) => {
+      setData((prev) => (prev ? { ...prev, users: updater(prev.users) } : prev));
+    },
+    [setData],
+  );
 
   const filteredUsers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -89,9 +64,9 @@ export default function AdminUsersPage() {
         (filter === "INACTIVE" && !u.isActive);
       const matchesSearch =
         !q ||
-        u.username.toLowerCase().includes(q) ||
-        u.email.toLowerCase().includes(q) ||
-        `${u.firstName} ${u.lastName}`.toLowerCase().includes(q);
+        (u.username ?? "").toLowerCase().includes(q) ||
+        (u.email ?? "").toLowerCase().includes(q) ||
+        `${u.firstName ?? ""} ${u.lastName ?? ""}`.toLowerCase().includes(q);
       return matchesFilter && matchesSearch;
     });
   }, [users, search, filter]);
@@ -103,10 +78,12 @@ export default function AdminUsersPage() {
       const updated = await adminService.updateUser(user.id, {
         isActive: !user.isActive,
       });
-      setUsers((prev) => prev.map((u) => (u.id === user.id ? updated : u)));
+      setUsers((prev) =>
+        prev.map((u) => (u.id === user.id ? { ...u, ...updated } : u))
+      );
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Erreur lors de la mise à jour."
+        err instanceof Error ? err.message : "Failed to update user."
       );
     } finally {
       setMutatingId(null);
@@ -121,10 +98,12 @@ export default function AdminUsersPage() {
       const updated = await adminService.updateUser(user.id, {
         role: nextRole,
       });
-      setUsers((prev) => prev.map((u) => (u.id === user.id ? updated : u)));
+      setUsers((prev) =>
+        prev.map((u) => (u.id === user.id ? { ...u, ...updated } : u))
+      );
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Erreur lors du changement de rôle."
+        err instanceof Error ? err.message : "Failed to update user role."
       );
     } finally {
       setMutatingId(null);
@@ -137,9 +116,10 @@ export default function AdminUsersPage() {
     try {
       await adminService.deleteUser(user.id);
       setUsers((prev) => prev.filter((u) => u.id !== user.id));
+      setConfirmDeleteUser(null);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Impossible de supprimer ce compte."
+        err instanceof Error ? err.message : "Failed to delete user."
       );
     } finally {
       setMutatingId(null);
@@ -149,8 +129,8 @@ export default function AdminUsersPage() {
   return (
     <AdminShell>
       <TopAppBar
-        title="Utilisateurs"
-        subtitle={`${users.length} comptes enregistrés`}
+        title="Users"
+        subtitle={`${users.length} registered accounts`}
       />
 
       <div className="p-4 sm:p-6 lg:p-8 space-y-6 animate-fade-in">
@@ -158,16 +138,16 @@ export default function AdminUsersPage() {
           <SearchBar
             value={search}
             onChange={setSearch}
-            placeholder="Rechercher par pseudo, nom ou email..."
+            placeholder="Search by username, name, or email..."
           />
 
           <div className="flex items-center gap-2 overflow-x-auto pb-1">
             {(
               [
-                { key: "ALL", label: "Tous" },
+                { key: "ALL", label: "All" },
                 { key: "ADMIN", label: "Admins" },
-                { key: "USER", label: "Joueurs" },
-                { key: "INACTIVE", label: "Désactivés" },
+                { key: "USER", label: "Players" },
+                { key: "INACTIVE", label: "Disabled" },
               ] as const
             ).map((pill) => (
               <button
@@ -187,7 +167,7 @@ export default function AdminUsersPage() {
           </div>
         </div>
 
-        {error && <ErrorBanner message={error} onRetry={loadUsers} />}
+        {error && <ErrorBanner message={error} onRetry={refreshUsers} />}
 
         {isLoading ? (
           <div className="space-y-3">
@@ -198,8 +178,8 @@ export default function AdminUsersPage() {
         ) : filteredUsers.length === 0 ? (
           <EmptyState
             icon={<Users className="h-5 w-5" />}
-            title="Aucun utilisateur trouvé"
-            description="Modifie tes filtres ou ta recherche pour afficher d'autres comptes."
+            title="No users found"
+            description="Adjust your filters or search query to see other accounts."
           />
         ) : (
           <div className="space-y-3">
@@ -216,9 +196,9 @@ export default function AdminUsersPage() {
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
                     <Avatar
-                      initials={u.username.slice(0, 2).toUpperCase()}
-                      src={u.avatarUrl ?? undefined}
-                      status={mapStatus(u.status)}
+                      initials={(u.username ?? "").slice(0, 2).toUpperCase() || "?"}
+                      src={toSafeHttpUrl(u.avatarUrl) ?? undefined}
+                      status={mapUserStatus(u.status)}
                       size="md"
                     />
                     <div className="min-w-0 space-y-0.5">
@@ -241,7 +221,7 @@ export default function AdminUsersPage() {
                         </span>
                         {!u.isActive && (
                           <span className="px-2 py-0.5 rounded-md bg-status-danger/15 text-status-danger font-mono text-xs font-semibold">
-                            DÉSACTIVÉ
+                            DISABLED
                           </span>
                         )}
                       </div>
@@ -265,7 +245,7 @@ export default function AdminUsersPage() {
                         )
                       }
                     >
-                      {u.isActive ? "Désactiver" : "Activer"}
+                      {u.isActive ? "Disable" : "Enable"}
                     </Button>
 
                     <Button
@@ -281,17 +261,17 @@ export default function AdminUsersPage() {
                         )
                       }
                     >
-                      {u.role === "ADMIN" ? "Passer USER" : "Passer ADMIN"}
+                      {u.role === "ADMIN" ? "Set Player" : "Set Admin"}
                     </Button>
 
                     <Button
                       variant="danger"
                       size="sm"
                       disabled={busy || isSelf}
-                      onClick={() => handleDelete(u)}
+                      onClick={() => setConfirmDeleteUser(u)}
                       leftIcon={<Trash2 className="h-3.5 w-3.5" />}
                     >
-                      Supprimer
+                      Delete
                     </Button>
                   </div>
                 </article>
@@ -300,6 +280,24 @@ export default function AdminUsersPage() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteUser)}
+        title="Delete this account?"
+        description={
+          confirmDeleteUser
+            ? `Account @${confirmDeleteUser.username} will be permanently deleted.`
+            : ""
+        }
+        confirmLabel="Delete"
+        isLoading={
+          Boolean(confirmDeleteUser) && mutatingId === confirmDeleteUser?.id
+        }
+        onCancel={() => setConfirmDeleteUser(null)}
+        onConfirm={() => {
+          if (confirmDeleteUser) void handleDelete(confirmDeleteUser);
+        }}
+      />
     </AdminShell>
   );
 }

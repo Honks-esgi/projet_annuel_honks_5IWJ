@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 
-export type AvatarStatus = "online" | "dnd" | "absent" | "offline";
-export type AvatarSize = "sm" | "md" | "lg" | "xl";
+type AvatarStatus = "online" | "dnd" | "absent" | "offline";
+type AvatarSize = "sm" | "md" | "lg" | "xl";
 
 interface AvatarProps {
   initials: string;

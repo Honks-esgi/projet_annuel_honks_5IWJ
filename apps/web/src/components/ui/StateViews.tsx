@@ -8,12 +8,14 @@ import { cn } from "@/lib/utils";
 interface ErrorBannerProps {
   message: string;
   onRetry?: () => void;
+  retryLabel?: string;
   className?: string;
 }
 
 export function ErrorBanner({
   message,
   onRetry,
+  retryLabel = "Retry",
   className,
 }: ErrorBannerProps) {
   return (
@@ -35,7 +37,7 @@ export function ErrorBanner({
           onClick={onRetry}
           leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
         >
-          Réessayer
+          {retryLabel}
         </Button>
       )}
     </div>
