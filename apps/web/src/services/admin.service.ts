@@ -1,4 +1,4 @@
-import { ApiClientError, apiClient } from "@/lib/api-client";
+import { apiClient } from "@/lib/api-client";
 import type {
   AdminGame,
   AdminHonk,
@@ -11,39 +11,12 @@ import type {
   GameLookupSuggestion,
 } from "@/types/admin";
 
-interface TokenPair {
-  access_token: string;
-  refresh_token: string;
-}
-
 export const adminService = {
   async login(username: string, password: string): Promise<AdminUser> {
-    const tokens = await apiClient<TokenPair>("/auth/login", {
+    return apiClient<AdminUser>("/api/admin/auth/login", {
       method: "POST",
       body: { username: username.trim(), password },
     });
-
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem("honks_access_token", tokens.access_token);
-      window.localStorage.setItem("honks_refresh_token", tokens.refresh_token);
-    }
-
-    const me = await apiClient<AdminUser>("/users/me", {
-      token: tokens.access_token,
-    });
-
-    if (me.role !== "ADMIN") {
-      if (typeof window !== "undefined") {
-        window.localStorage.removeItem("honks_access_token");
-        window.localStorage.removeItem("honks_refresh_token");
-      }
-      throw new ApiClientError(
-        "Accès refusé : ce back-office est réservé aux administrateurs.",
-        403
-      );
-    }
-
-    return me;
   },
 
   getMe(): Promise<AdminUser> {
@@ -51,14 +24,7 @@ export const adminService = {
   },
 
   async logout(): Promise<void> {
-    try {
-      await apiClient<void>("/auth/logout", { method: "POST" });
-    } finally {
-      if (typeof window !== "undefined") {
-        window.localStorage.removeItem("honks_access_token");
-        window.localStorage.removeItem("honks_refresh_token");
-      }
-    }
+    await apiClient<void>("/api/admin/auth/logout", { method: "POST" });
   },
 
   getStats(): Promise<AdminStats> {
