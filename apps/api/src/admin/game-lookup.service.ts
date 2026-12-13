@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 
 export interface GameLookupSuggestion {
   igdbId: number;
@@ -9,35 +14,49 @@ export interface GameLookupSuggestion {
   platforms: string[];
   onlineMax: number;
   offlineMax: number;
-  source: 'igdb' | 'steam+wikidata' | 'steam' | 'wikidata';
+  source: 'igdb';
 }
-
-const WIKIDATA_PLATFORM_MAP: Record<string, string> = {
-  Q1406: 'PC', // Microsoft Windows
-  Q14116: 'PC', // macOS
-  Q388: 'PC', // Linux
-  Q19610114: 'Switch', // Nintendo Switch
-  Q122761124: 'Switch', // Nintendo Switch 2
-  Q5014725: 'PS5', // PlayStation 4 (mapped to PlayStation family or PS5)
-  Q63184502: 'PS5', // PlayStation 5
-  Q13361286: 'Xbox', // Xbox One
-  Q98973368: 'Xbox', // Xbox Series X and Series S
-  Q94: 'Mobile', // Android
-  Q48493: 'Mobile', // iOS
-};
 
 const IGDB_PLATFORM_MAP: Record<number, string> = {
   6: 'PC', // PC (Microsoft Windows)
   14: 'PC', // Mac
   3: 'PC', // Linux
+  82: 'PC', // Web browser
+  92: 'PC', // SteamOS
   48: 'PS5', // PlayStation 4
   167: 'PS5', // PlayStation 5
+  9: 'PS5', // PlayStation 3
   49: 'Xbox', // Xbox One
   169: 'Xbox', // Xbox Series X|S
+  12: 'Xbox', // Xbox 360
   130: 'Switch', // Nintendo Switch
+  508: 'Switch', // Nintendo Switch 2
   34: 'Mobile', // Android
   39: 'Mobile', // iOS
 };
+
+// IGDB categories: 0 = main_game, 8 = remake, 9 = remaster, 10 = expanded_game, 11 = port
+const MAIN_GAME_CATEGORIES = new Set([0, 8, 9, 10, 11]);
+
+interface IgdbGameItem {
+  id: number;
+  name: string;
+  slug?: string;
+  category?: number;
+  cover?: { image_id?: string };
+  genres?: Array<{ name: string }>;
+  themes?: Array<{ name: string }>;
+  platforms?: number[];
+  game_modes?: Array<{ slug?: string }>;
+  multiplayer_modes?: Array<{
+    onlinemax?: number;
+    onlinecoopmax?: number;
+    offlinemax?: number;
+    offlinecoopmax?: number;
+    splitscreen?: boolean;
+  }>;
+  total_rating_count?: number;
+}
 
 function toSlug(value: string): string {
   return value
@@ -46,32 +65,6 @@ function toSlug(value: string): string {
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-}
-
-function inferPlayerCounts(categories: string[]): {
-  onlineMax: number;
-  offlineMax: number;
-} {
-  const lower = categories.map((c) => c.toLowerCase());
-  const hasMmo = lower.some((c) => c.includes('mmo'));
-  const hasOnline = lower.some(
-    (c) =>
-      c.includes('multi-player') ||
-      c.includes('online pvp') ||
-      c.includes('online co-op') ||
-      c.includes('cross-platform multiplayer'),
-  );
-  const hasLocalMulti = lower.some(
-    (c) =>
-      c.includes('shared/split screen') ||
-      c.includes('lan pvp') ||
-      c.includes('lan co-op'),
-  );
-  const hasSingle = lower.some((c) => c.includes('single-player'));
-
-  const onlineMax = hasMmo ? 64 : hasOnline ? 10 : 0;
-  const offlineMax = hasLocalMulti ? 4 : hasSingle ? 1 : 0;
-  return { onlineMax, offlineMax };
 }
 
 @Injectable()
@@ -83,28 +76,90 @@ export class GameLookupService {
     const trimmed = query.trim();
     if (trimmed.length < 2) {
       throw new BadRequestException(
-        'La recherche doit contenir au moins 2 caractères.',
+        'Search query must contain at least 2 characters.',
       );
     }
 
-    const igdbResults = await this.tryIgdbLookup(trimmed);
-    if (igdbResults && igdbResults.length > 0) {
-      return igdbResults;
+    let creds = await this.getTwitchCredentials();
+    if (!creds) {
+      throw new ServiceUnavailableException(
+        'IGDB auto-fill requires TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET.',
+      );
     }
 
-    return this.steamAndWikidataLookup(trimmed);
+    try {
+      let res = await this.queryIgdb(
+        trimmed,
+        creds.clientId,
+        creds.token,
+        true,
+      );
+      if (res.status === 401) {
+        this.twitchTokenCache = null;
+        creds = await this.getTwitchCredentials();
+        if (!creds) {
+          throw new ServiceUnavailableException(
+            'Unable to refresh Twitch token for IGDB.',
+          );
+        }
+        res = await this.queryIgdb(trimmed, creds.clientId, creds.token, true);
+      }
+      if (!res.ok) {
+        throw new ServiceUnavailableException(
+          `IGDB API responded with status ${res.status}.`,
+        );
+      }
+
+      let items = (await res.json()) as IgdbGameItem[];
+      if (items.length === 0) {
+        const retryRes = await this.queryIgdb(
+          trimmed,
+          creds.clientId,
+          creds.token,
+          false,
+        );
+        if (retryRes.ok) {
+          items = (await retryRes.json()) as IgdbGameItem[];
+        }
+      }
+
+      const mainGames = items.filter(
+        (item) =>
+          item.category === undefined ||
+          MAIN_GAME_CATEGORIES.has(item.category),
+      );
+      const pool = mainGames.length > 0 ? mainGames : items;
+
+      return pool
+        .slice()
+        .sort(
+          (a, b) =>
+            this.scoreIgdbItem(b, trimmed) - this.scoreIgdbItem(a, trimmed),
+        )
+        .slice(0, 5)
+        .map((item) => this.mapIgdbItem(item));
+    } catch (err) {
+      if (err instanceof ServiceUnavailableException) throw err;
+      this.logger.warn(`IGDB lookup failed: ${String(err)}`);
+      throw new ServiceUnavailableException(
+        'Unable to reach IGDB API at the moment.',
+      );
+    }
   }
 
-  private async getTwitchToken(): Promise<string | null> {
-    const clientId = process.env.TWITCH_CLIENT_ID;
-    const clientSecret = process.env.TWITCH_CLIENT_SECRET;
+  private async getTwitchCredentials(): Promise<{
+    token: string;
+    clientId: string;
+  } | null> {
+    const clientId = process.env.TWITCH_CLIENT_ID?.trim();
+    const clientSecret = process.env.TWITCH_CLIENT_SECRET?.trim();
     if (!clientId || !clientSecret) return null;
 
     if (
       this.twitchTokenCache &&
       this.twitchTokenCache.expiresAt > Date.now() + 60_000
     ) {
-      return this.twitchTokenCache.token;
+      return { token: this.twitchTokenCache.token, clientId };
     }
 
     const res = await fetch(
@@ -123,294 +178,105 @@ export class GameLookupService {
       token: data.access_token,
       expiresAt: Date.now() + (data.expires_in ?? 3600) * 1000,
     };
-    return data.access_token;
+    return { token: data.access_token, clientId };
   }
 
-  private async tryIgdbLookup(
+  private async queryIgdb(
     query: string,
-  ): Promise<GameLookupSuggestion[] | null> {
-    try {
-      const token = await this.getTwitchToken();
-      const clientId = process.env.TWITCH_CLIENT_ID;
-      if (!token || !clientId) return null;
+    clientId: string,
+    token: string,
+    onlyBaseVersions: boolean,
+  ): Promise<Response> {
+    const sanitized = query.replace(/"/g, '').trim();
+    const whereClause = onlyBaseVersions ? 'where version_parent = null; ' : '';
+    const body = `search "${sanitized}"; fields id,name,slug,category,cover.image_id,genres.name,themes.name,platforms,game_modes.slug,multiplayer_modes.onlinemax,multiplayer_modes.onlinecoopmax,multiplayer_modes.offlinemax,multiplayer_modes.offlinecoopmax,multiplayer_modes.splitscreen,total_rating_count; ${whereClause}limit 15;`;
+    return fetch('https://api.igdb.com/v4/games', {
+      method: 'POST',
+      headers: {
+        'Client-ID': clientId,
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'text/plain',
+      },
+      body,
+      signal: AbortSignal.timeout(6000),
+    });
+  }
 
-      const sanitized = query.replace(/"/g, '');
-      const body = `search "${sanitized}"; fields id,name,slug,cover.image_id,genres.name,platforms,multiplayer_modes.onlinemax,multiplayer_modes.offlinemax; limit 5;`;
-      const res = await fetch('https://api.igdb.com/v4/games', {
-        method: 'POST',
-        headers: {
-          'Client-ID': clientId,
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'text/plain',
-        },
-        body,
-        signal: AbortSignal.timeout(6000),
-      });
-      if (!res.ok) return null;
+  private mapIgdbItem(item: IgdbGameItem): GameLookupSuggestion {
+    const platforms = Array.from(
+      new Set(
+        (item.platforms ?? [])
+          .map((pid) => IGDB_PLATFORM_MAP[pid])
+          .filter((p): p is string => Boolean(p)),
+      ),
+    );
 
-      const items = (await res.json()) as Array<{
-        id: number;
-        name: string;
-        slug?: string;
-        cover?: { image_id?: string };
-        genres?: Array<{ name: string }>;
-        platforms?: number[];
-        multiplayer_modes?: Array<{ onlinemax?: number; offlinemax?: number }>;
-      }>;
+    const modes = item.multiplayer_modes ?? [];
+    let onlineMax = Math.max(
+      0,
+      ...modes.flatMap((m) => [m.onlinemax ?? 0, m.onlinecoopmax ?? 0]),
+    );
+    let offlineMax = Math.max(
+      0,
+      ...modes.flatMap((m) => [m.offlinemax ?? 0, m.offlinecoopmax ?? 0]),
+    );
 
-      return items.map((item) => {
-        const platforms = Array.from(
-          new Set(
-            (item.platforms ?? [])
-              .map((pid) => IGDB_PLATFORM_MAP[pid])
-              .filter((p): p is string => Boolean(p)),
-          ),
-        );
-        const onlineMax = Math.max(
-          0,
-          ...(item.multiplayer_modes ?? []).map((m) => m.onlinemax ?? 0),
-        );
-        const offlineMax = Math.max(
-          0,
-          ...(item.multiplayer_modes ?? []).map((m) => m.offlinemax ?? 0),
-        );
-
-        return {
-          igdbId: item.id,
-          name: item.name,
-          slug: item.slug || toSlug(item.name),
-          coverUrl: item.cover?.image_id
-            ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${item.cover.image_id}.jpg`
-            : null,
-          genres: (item.genres ?? []).map((g) => g.name),
-          platforms: platforms.length > 0 ? platforms : ['PC'],
-          onlineMax,
-          offlineMax,
-          source: 'igdb' as const,
-        };
-      });
-    } catch (err) {
-      this.logger.warn(`IGDB lookup failed, falling back: ${String(err)}`);
-      return null;
+    const gameModeSlugs = new Set(
+      (item.game_modes ?? []).map((gm) => gm.slug).filter(Boolean),
+    );
+    if (onlineMax === 0) {
+      if (gameModeSlugs.has('battle-royale')) onlineMax = 100;
+      else if (gameModeSlugs.has('massively-multiplayer-online-mmo'))
+        onlineMax = 64;
+      else if (
+        gameModeSlugs.has('multiplayer') ||
+        gameModeSlugs.has('co-operative')
+      )
+        onlineMax = 4;
     }
-  }
-
-  private async steamAndWikidataLookup(
-    query: string,
-  ): Promise<GameLookupSuggestion[]> {
-    const [steamItems, wikidataEntities] = await Promise.all([
-      this.searchSteam(query),
-      this.searchWikidataGames(query),
-    ]);
-
-    const steamEnriched = await Promise.all(
-      steamItems
-        .slice(0, 4)
-        .map((item) => this.enrichSteamItem(item, wikidataEntities)),
-    );
-
-    const results: GameLookupSuggestion[] = steamEnriched.filter(
-      (x): x is GameLookupSuggestion => x !== null,
-    );
-
-    // If Steam had no matches (e.g. console/non-Steam exclusives like Valorant, Fortnite),
-    // surface Wikidata game results directly.
-    if (results.length === 0) {
-      for (const wd of wikidataEntities.slice(0, 4)) {
-        const numericId =
-          Number.parseInt(wd.id.replace(/\D/g, ''), 10) || 100000;
-        results.push({
-          igdbId: numericId,
-          name: wd.label,
-          slug: wd.igdbSlug || toSlug(wd.label),
-          coverUrl: null,
-          genres: ['Action'],
-          platforms: wd.platforms.length > 0 ? wd.platforms : ['PC'],
-          onlineMax: 10,
-          offlineMax: 0,
-          source: 'wikidata',
-        });
+    if (offlineMax === 0) {
+      if (
+        gameModeSlugs.has('split-screen') ||
+        modes.some((m) => m.splitscreen)
+      ) {
+        offlineMax = 2;
+      } else if (gameModeSlugs.has('single-player')) {
+        offlineMax = 1;
       }
     }
 
-    return results;
+    const genres = (item.genres ?? []).map((g) => g.name);
+    const themes = (item.themes ?? []).map((t) => t.name);
+
+    return {
+      igdbId: item.id,
+      name: item.name,
+      slug: item.slug || toSlug(item.name),
+      coverUrl: item.cover?.image_id
+        ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${item.cover.image_id}.jpg`
+        : null,
+      genres: genres.length > 0 ? genres : themes,
+      platforms: platforms.length > 0 ? platforms : ['PC'],
+      onlineMax,
+      offlineMax,
+      source: 'igdb',
+    };
   }
 
-  private async searchSteam(query: string): Promise<
-    Array<{
-      id: number;
-      name: string;
-      platforms?: { windows?: boolean; mac?: boolean; linux?: boolean };
-    }>
-  > {
-    try {
-      const url = `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(query)}&l=english&cc=US`;
-      const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
-      if (!res.ok) return [];
-      const data = (await res.json()) as {
-        items?: Array<{
-          id: number;
-          name: string;
-          platforms?: { windows?: boolean; mac?: boolean; linux?: boolean };
-        }>;
-      };
-      return data.items ?? [];
-    } catch {
-      return [];
+  private scoreIgdbItem(item: IgdbGameItem, query: string): number {
+    const lowerName = item.name.toLowerCase();
+    const lowerQuery = query.toLowerCase();
+    let score = 0;
+    if (lowerName === lowerQuery) score += 10_000;
+    else if (lowerName.startsWith(lowerQuery)) score += 2_000;
+    if (
+      item.category === undefined ||
+      MAIN_GAME_CATEGORIES.has(item.category)
+    ) {
+      score += 5_000;
     }
-  }
-
-  private async enrichSteamItem(
-    item: { id: number; name: string },
-    wikidataEntities: Array<{
-      id: string;
-      label: string;
-      igdbSlug: string | null;
-      steamId: string | null;
-      platforms: string[];
-    }>,
-  ): Promise<GameLookupSuggestion | null> {
-    try {
-      const portraitUrl = `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${item.id}/library_600x900_2x.jpg`;
-      const [detailsRes, portraitHead] = await Promise.all([
-        fetch(
-          `https://store.steampowered.com/api/appdetails?appids=${item.id}&l=english`,
-          { signal: AbortSignal.timeout(5000) },
-        ),
-        fetch(portraitUrl, {
-          method: 'HEAD',
-          signal: AbortSignal.timeout(3000),
-        }).catch(() => null),
-      ]);
-
-      let name = item.name;
-      let genres: string[] = [];
-      let categories: string[] = [];
-      let headerImage: string | null = null;
-
-      if (detailsRes.ok) {
-        const json = (await detailsRes.json()) as Record<
-          string,
-          {
-            success?: boolean;
-            data?: {
-              name?: string;
-              header_image?: string;
-              genres?: Array<{ description: string }>;
-              categories?: Array<{ description: string }>;
-            };
-          }
-        >;
-        const entry = json[String(item.id)];
-        if (entry?.success && entry.data) {
-          name = entry.data.name || name;
-          genres = (entry.data.genres ?? []).map((g) => g.description);
-          categories = (entry.data.categories ?? []).map((c) => c.description);
-          headerImage = entry.data.header_image ?? null;
-        }
-      }
-
-      const coverUrl = portraitHead?.ok ? portraitUrl : headerImage;
-      const { onlineMax, offlineMax } = inferPlayerCounts(categories);
-
-      const matchedWd = wikidataEntities.find(
-        (wd) =>
-          wd.steamId === String(item.id) ||
-          wd.label.toLowerCase() === name.toLowerCase(),
-      );
-
-      const platforms = Array.from(
-        new Set(['PC', ...(matchedWd?.platforms ?? [])]),
-      );
-
-      return {
-        igdbId: item.id,
-        name,
-        slug: matchedWd?.igdbSlug || toSlug(name),
-        coverUrl,
-        genres: genres.length > 0 ? genres : ['Action'],
-        platforms,
-        onlineMax,
-        offlineMax,
-        source: matchedWd ? 'steam+wikidata' : 'steam',
-      };
-    } catch {
-      return null;
-    }
-  }
-
-  private async searchWikidataGames(query: string): Promise<
-    Array<{
-      id: string;
-      label: string;
-      igdbSlug: string | null;
-      steamId: string | null;
-      platforms: string[];
-    }>
-  > {
-    try {
-      const searchUrl = `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(query)}&language=en&format=json&limit=5`;
-      const searchRes = await fetch(searchUrl, {
-        signal: AbortSignal.timeout(4000),
-      });
-      if (!searchRes.ok) return [];
-
-      const searchJson = (await searchRes.json()) as {
-        search?: Array<{ id: string; label?: string; description?: string }>;
-      };
-      const gameHits = (searchJson.search ?? []).filter((hit) =>
-        (hit.description ?? '').toLowerCase().includes('game'),
-      );
-      if (gameHits.length === 0) return [];
-
-      const ids = gameHits.map((h) => h.id).join('|');
-      const entitiesUrl = `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${encodeURIComponent(ids)}&props=claims|labels&languages=en&format=json`;
-      const entitiesRes = await fetch(entitiesUrl, {
-        signal: AbortSignal.timeout(4000),
-      });
-      if (!entitiesRes.ok) return [];
-
-      const entitiesJson = (await entitiesRes.json()) as {
-        entities?: Record<
-          string,
-          {
-            labels?: { en?: { value?: string } };
-            claims?: {
-              P5794?: Array<{ mainsnak?: { datavalue?: { value?: string } } }>;
-              P1733?: Array<{ mainsnak?: { datavalue?: { value?: string } } }>;
-              P400?: Array<{
-                mainsnak?: { datavalue?: { value?: { id?: string } } };
-              }>;
-            };
-          }
-        >;
-      };
-
-      return gameHits.map((hit) => {
-        const entity = entitiesJson.entities?.[hit.id];
-        const claims = entity?.claims;
-        const igdbSlug = claims?.P5794?.[0]?.mainsnak?.datavalue?.value ?? null;
-        const steamId = claims?.P1733?.[0]?.mainsnak?.datavalue?.value ?? null;
-        const platforms = Array.from(
-          new Set(
-            (claims?.P400 ?? [])
-              .map((c) => c.mainsnak?.datavalue?.value?.id)
-              .filter((qid): qid is string => Boolean(qid))
-              .map((qid) => WIKIDATA_PLATFORM_MAP[qid])
-              .filter((p): p is string => Boolean(p)),
-          ),
-        );
-
-        return {
-          id: hit.id,
-          label: entity?.labels?.en?.value || hit.label || query,
-          igdbSlug,
-          steamId,
-          platforms,
-        };
-      });
-    } catch {
-      return [];
-    }
+    if (item.cover?.image_id) score += 500;
+    score += Math.min(item.total_rating_count ?? 0, 1_000);
+    return score;
   }
 }

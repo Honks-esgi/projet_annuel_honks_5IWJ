@@ -4,6 +4,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUrl,
   Min,
   MinLength,
 } from 'class-validator';
@@ -22,7 +23,10 @@ export class AdminCreateGameDto {
   slug: string;
 
   @IsOptional()
-  @IsString()
+  @IsUrl(
+    { protocols: ['http', 'https'], require_protocol: true },
+    { message: 'coverUrl must be a valid http(s) URL' },
+  )
   coverUrl?: string | null;
 
   @IsArray()
@@ -58,7 +62,10 @@ export class AdminUpdateGameDto {
   slug?: string;
 
   @IsOptional()
-  @IsString()
+  @IsUrl(
+    { protocols: ['http', 'https'], require_protocol: true },
+    { message: 'coverUrl must be a valid http(s) URL' },
+  )
   coverUrl?: string | null;
 
   @IsOptional()

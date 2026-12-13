@@ -63,7 +63,8 @@ export class PlatformsService {
     if (dto.sortOrder !== undefined) {
       platform.sortOrder = dto.sortOrder;
     }
-    return this.repo.save(platform);
+    await this.repo.save(platform);
+    return this.repo.findOneByOrFail({ id });
   }
 
   async remove(id: string): Promise<void> {

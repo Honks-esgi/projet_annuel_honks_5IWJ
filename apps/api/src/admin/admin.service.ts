@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, IsNull, Repository } from 'typeorm';
 import { EventsGateway } from '../events/events.gateway';
 import { Game } from '../games/game.entity';
 import { HonkRecipient } from '../honks/honk-recipient.entity';
@@ -95,7 +95,8 @@ export class AdminService {
     const user = await this.userRepo.findOne({ where: { id } });
     if (!user) throw new NotFoundException(`User ${id} not found`);
     Object.assign(user, dto);
-    return this.userRepo.save(user);
+    await this.userRepo.save(user);
+    return this.userRepo.findOneByOrFail({ id });
   }
 
   async deleteUser(id: string, currentAdminId: string) {
@@ -141,7 +142,8 @@ export class AdminService {
     if (!game) throw new NotFoundException(`Game ${igdbId} not found`);
     Object.assign(game, dto);
     game.updatedAt = new Date();
-    return this.gameRepo.save(game);
+    await this.gameRepo.save(game);
+    return this.gameRepo.findOneByOrFail({ igdbId });
   }
 
   async deleteGame(igdbId: number) {
@@ -158,17 +160,24 @@ export class AdminService {
     if (sessions.length === 0) return [];
 
     const sessionIds = sessions.map((s) => s.id);
-    const honkIds = sessions.map((s) => s.honkId);
-    const [participants, honks, games, users] = await Promise.all([
+    const honkIds = [...new Set(sessions.map((s) => s.honkId))];
+    const [participants, honks] = await Promise.all([
       this.participantRepo.find({ where: { sessionId: In(sessionIds) } }),
-      this.honkRepo.find({ where: { id: In(honkIds) } }),
-      this.gameRepo.find(),
-      this.userRepo.find(),
+      honkIds.length
+        ? this.honkRepo.find({ where: { id: In(honkIds) } })
+        : Promise.resolve([]),
     ]);
 
+    const gameIds = [...new Set(honks.map((h) => h.gameId))];
+    const userIds = [
+      ...new Set([
+        ...sessions.map((s) => s.creatorId),
+        ...participants.map((p) => p.userId),
+      ]),
+    ];
+
+    const { gameMap, userMap } = await this.loadGamesAndUsers(gameIds, userIds);
     const honkMap = new Map(honks.map((h) => [h.id, h]));
-    const gameMap = new Map(games.map((g) => [g.igdbId, g]));
-    const userMap = new Map(users.map((u) => [u.id, u]));
 
     return sessions.map((s) => {
       const honk = honkMap.get(s.honkId);
@@ -191,7 +200,7 @@ export class AdminService {
         honkId: s.honkId,
         creatorId: s.creatorId,
         creatorUsername: creator?.username ?? s.creatorId,
-        gameName: game?.name ?? `Jeu #${honk?.gameId ?? '?'}`,
+        gameName: game?.name ?? `Game #${honk?.gameId ?? '?'}`,
         gameCoverUrl: game?.coverUrl ?? null,
         status: s.status,
         startedAt: s.startedAt,
@@ -205,15 +214,16 @@ export class AdminService {
     const session = await this.sessionRepo.findOne({ where: { id } });
     if (!session) throw new NotFoundException(`Session ${id} not found`);
     const now = new Date();
-    const participants = await this.participantRepo.find({
-      where: { sessionId: id },
+    const activeParticipants = await this.participantRepo.find({
+      where: { sessionId: id, leftAt: IsNull() },
+      select: { userId: true },
     });
-    const presentIds: string[] = [];
-    for (const p of participants) {
-      if (!p.leftAt) {
-        presentIds.push(p.userId);
-        await this.participantRepo.save({ ...p, leftAt: now });
-      }
+    const presentIds = activeParticipants.map((p) => p.userId);
+    if (presentIds.length > 0) {
+      await this.participantRepo.update(
+        { sessionId: id, leftAt: IsNull() },
+        { leftAt: now },
+      );
     }
     session.status = SessionStatus.ENDED;
     session.endedAt = now;
@@ -229,14 +239,18 @@ export class AdminService {
     if (honks.length === 0) return [];
 
     const honkIds = honks.map((h) => h.id);
-    const [recipients, games, users] = await Promise.all([
-      this.recipientRepo.find({ where: { honkId: In(honkIds) } }),
-      this.gameRepo.find(),
-      this.userRepo.find(),
-    ]);
+    const recipients = await this.recipientRepo.find({
+      where: { honkId: In(honkIds) },
+    });
+    const gameIds = [...new Set(honks.map((h) => h.gameId))];
+    const userIds = [
+      ...new Set([
+        ...honks.map((h) => h.creatorId),
+        ...recipients.map((r) => r.userId),
+      ]),
+    ];
 
-    const gameMap = new Map(games.map((g) => [g.igdbId, g]));
-    const userMap = new Map(users.map((u) => [u.id, u]));
+    const { gameMap, userMap } = await this.loadGamesAndUsers(gameIds, userIds);
 
     return honks.map((h) => {
       const game = gameMap.get(h.gameId);
@@ -246,7 +260,7 @@ export class AdminService {
         creatorId: h.creatorId,
         creatorUsername: creator?.username ?? h.creatorId,
         gameId: h.gameId,
-        gameName: game?.name ?? `Jeu #${h.gameId}`,
+        gameName: game?.name ?? `Game #${h.gameId}`,
         message: h.message,
         status: h.status,
         expiresAt: h.expiresAt,
@@ -295,5 +309,20 @@ export class AdminService {
         sessionId: ended.sessionId,
       });
     }
+  }
+
+  private async loadGamesAndUsers(gameIds: number[], userIds: string[]) {
+    const [games, users] = await Promise.all([
+      gameIds.length
+        ? this.gameRepo.find({ where: { igdbId: In(gameIds) } })
+        : Promise.resolve([]),
+      userIds.length
+        ? this.userRepo.find({ where: { id: In(userIds) } })
+        : Promise.resolve([]),
+    ]);
+    return {
+      gameMap: new Map(games.map((g) => [g.igdbId, g])),
+      userMap: new Map(users.map((u) => [u.id, u])),
+    };
   }
 }

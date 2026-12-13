@@ -1,3 +1,4 @@
+import { IsNull } from 'typeorm';
 import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getDataSourceToken, getRepositoryToken } from '@nestjs/typeorm';
@@ -154,14 +155,19 @@ describe('AdminService', () => {
         endedAt: null,
       });
       participantsRepo.find.mockResolvedValue([
-        { id: 'p1', sessionId: SID, userId: UID1, leftAt: null },
-        { id: 'p2', sessionId: SID, userId: UID2, leftAt: null },
-        { id: 'p3', sessionId: SID, userId: UID3, leftAt: new Date() },
+        { userId: UID1 },
+        { userId: UID2 },
       ]);
 
       await service.disbandSession(SID);
 
-      expect(participantsRepo.save).toHaveBeenCalledTimes(2);
+      expect(participantsRepo.update).toHaveBeenCalledTimes(1);
+      const [whereArg, setArg] = participantsRepo.update.mock.calls[0] as [
+        { sessionId: string; leftAt: unknown },
+        { leftAt: Date },
+      ];
+      expect(whereArg).toEqual({ sessionId: SID, leftAt: IsNull() });
+      expect(setArg.leftAt).toBeInstanceOf(Date);
       expect(sessionsRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({ id: SID, status: SessionStatus.ENDED }),
       );
