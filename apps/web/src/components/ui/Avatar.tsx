@@ -48,7 +48,7 @@ export function Avatar({
       <div
         className={cn(
           "rounded-full bg-elevated border border-subtle flex items-center justify-center font-bold text-text-primary overflow-hidden select-none",
-          sizeClasses[size]
+          sizeClasses[size],
         )}
       >
         {src ? (
@@ -60,12 +60,12 @@ export function Avatar({
       </div>
       {showStatus && (
         <span
-          aria-label={`Statut : ${status}`}
+          aria-label={`Status: ${status}`}
           className={cn(
             "absolute bottom-0 right-0 rounded-full border-canvas",
             dotSizeClasses[size],
             statusColorClasses[status],
-            status === "online" && "animate-pulse-live"
+            status === "online" && "animate-pulse-live",
           )}
         />
       )}
