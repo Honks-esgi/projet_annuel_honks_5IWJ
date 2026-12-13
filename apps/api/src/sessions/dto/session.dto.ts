@@ -6,12 +6,15 @@ export class SessionParticipantDto {
   role: ParticipantRole;
   joinedAt: Date;
   avatarUrl: string | null;
+  username: string;
 }
 
 export class SessionDto {
   id: string;
   honkId: string;
   gameId: number;
+  gameName: string;
+  gameCoverUrl: string | null;
   creatorId: string;
   status: SessionStatus;
   startedAt: Date | null;

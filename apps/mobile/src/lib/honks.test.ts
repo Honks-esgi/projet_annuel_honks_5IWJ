@@ -29,7 +29,7 @@ describe('toReceivedHonks', () => {
   it('maps an open honk with creator name, game and timings', () => {
     expect(toReceivedHonks([honk()], ME, { friends }, NOW)).toEqual([{
       id: 'h1',
-      from: { id: ALICE, name: 'Alice Martin', avatarUrl: null },
+      from: { id: ALICE, name: 'alice', avatarUrl: null },
       game: 'Valorant',
       sentAt: '10 min',
       expiresInMin: 30,

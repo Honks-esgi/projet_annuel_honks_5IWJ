@@ -33,6 +33,9 @@ export function HonkWizardScreen() {
   const insets        = useSafeAreaInsets();
   const { gameId }    = useLocalSearchParams<{ gameId?: string }>();
 
+  const [step, setStep]                 = useState<Step>(1);
+  const [selectedGame, setSelectedGame] = useState<GameItem | null>(null);
+
   const [allGames, setAllGames]     = useState<GameItem[]>([]);
   const [allFriends, setAllFriends] = useState<FriendListItem[]>([]);
   const [allFlocks, setAllFlocks]   = useState<ApiFlockDto[]>([]);
@@ -53,7 +56,7 @@ export function HonkWizardScreen() {
         const mappedGames = games.map(toGameItem);
         const mappedFriends: FriendListItem[] = friends.map((f) => ({
           id: f.userId,
-          name: `${f.firstName} ${f.lastName}`,
+          name: f.username,
           status: toUiStatus(f.status as ApiUserStatus),
           avatarUrl: f.avatarUrl,
           currentGame: null,
@@ -79,8 +82,6 @@ export function HonkWizardScreen() {
   }, [gameId]);
 
   // Wizard state
-  const [step, setStep]                 = useState<Step>(1);
-  const [selectedGame, setSelectedGame] = useState<GameItem | null>(null);
   const [platformIdx, setPlatformIdx]   = useState(0);
   const [gameQuery, setGameQuery]       = useState('');
   const [friendTabIdx, setFriendTabIdx] = useState(0);

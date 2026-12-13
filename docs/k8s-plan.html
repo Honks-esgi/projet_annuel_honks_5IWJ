@@ -1,0 +1,2207 @@
+
+<title>Plan Kubernetes — Honks</title>
+<style>
+  /* ── Tokens ── */
+  :root {
+    --bg:        #0B0F1A;
+    --surface:   #111827;
+    --surface2:  #1A2337;
+    --border:    #1E2D45;
+    --text:      #DDE6F5;
+    --muted:     #6B82A0;
+    --accent:    #4A8FE7;
+    --accent2:   #22C55E;
+    --warn:      #F59E0B;
+    --danger:    #EF4444;
+    --code-bg:   #090D18;
+    --step-bg:   #4A8FE720;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg:       #F0F4FA;
+      --surface:  #FFFFFF;
+      --surface2: #E8EEF8;
+      --border:   #C5D2E8;
+      --text:     #0F1C33;
+      --muted:    #5A6E8C;
+      --accent:   #2563EB;
+      --accent2:  #16A34A;
+      --warn:     #D97706;
+      --danger:   #DC2626;
+      --code-bg:  #0B0F1A;
+      --step-bg:  #2563EB18;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg:        #0B0F1A;
+    --surface:   #111827;
+    --surface2:  #1A2337;
+    --border:    #1E2D45;
+    --text:      #DDE6F5;
+    --muted:     #6B82A0;
+    --accent:    #4A8FE7;
+    --accent2:   #22C55E;
+    --warn:      #F59E0B;
+    --danger:    #EF4444;
+    --code-bg:   #090D18;
+    --step-bg:   #4A8FE720;
+  }
+  :root[data-theme="light"] {
+    --bg:       #F0F4FA;
+    --surface:  #FFFFFF;
+    --surface2: #E8EEF8;
+    --border:   #C5D2E8;
+    --text:     #0F1C33;
+    --muted:    #5A6E8C;
+    --accent:   #2563EB;
+    --accent2:  #16A34A;
+    --warn:     #D97706;
+    --danger:   #DC2626;
+    --code-bg:  #0B0F1A;
+    --step-bg:  #2563EB18;
+  }
+
+  /* ── Reset & Base ── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 16px; scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.7;
+    min-height: 100vh;
+  }
+
+  /* ── Layout ── */
+  .layout {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    grid-template-areas: "aside main";
+    max-width: 1200px;
+    margin: 0 auto;
+    gap: 0;
+    min-height: 100vh;
+  }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; grid-template-areas: "main"; }
+    aside { display: none; }
+  }
+
+  /* ── Sidebar ── */
+  aside {
+    grid-area: aside;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    padding: 2rem 1.5rem;
+    border-right: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .sidebar-logo {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 2rem;
+  }
+  .sidebar-logo .logo-icon {
+    width: 32px;
+    height: 32px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+  .sidebar-logo .logo-text {
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+  .sidebar-logo .logo-sub {
+    font-size: 0.7rem;
+    color: var(--muted);
+    letter-spacing: 0.03em;
+  }
+  nav ul { list-style: none; }
+  nav li { margin-bottom: 0.1rem; }
+  nav a {
+    display: block;
+    padding: 0.35rem 0.75rem;
+    border-radius: 6px;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 0.82rem;
+    line-height: 1.4;
+    border-bottom: 2px solid transparent;
+    transition: color 0.15s, background 0.15s;
+  }
+  nav a:hover { color: var(--text); background: var(--surface2); }
+  nav a.done { color: var(--accent2); border-bottom-color: var(--accent2); }
+  nav a.next { color: var(--warn); border-bottom-color: var(--warn); font-weight: 600; }
+  nav .nav-section {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 1.2rem 0.75rem 0.4rem;
+  }
+  nav .nav-step { padding-left: 1.25rem; }
+
+  /* ── Main content ── */
+  main {
+    grid-area: main;
+    padding: 3rem 3.5rem;
+    max-width: 820px;
+  }
+  @media (max-width: 700px) { main { padding: 2rem 1.25rem; } }
+
+  /* ── Header ── */
+  .doc-header {
+    margin-bottom: 3.5rem;
+    padding-bottom: 2rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .doc-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 1rem;
+  }
+  .doc-eyebrow::before {
+    content: "";
+    display: block;
+    width: 20px;
+    height: 2px;
+    background: var(--accent);
+    border-radius: 1px;
+  }
+  h1 {
+    font-size: 2.2rem;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+    color: var(--text);
+    margin-bottom: 1rem;
+  }
+  .doc-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .doc-meta span { display: flex; align-items: center; gap: 0.4rem; }
+
+  /* ── Status overview ── */
+  .status-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 0.75rem;
+    margin: 2rem 0;
+  }
+  .status-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem 1.25rem;
+  }
+  .status-card .label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.4rem;
+  }
+  .status-card .value {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .status-card .pill {
+    display: inline-block;
+    padding: 0.15rem 0.6rem;
+    border-radius: 100px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+  .pill.done { background: #22C55E20; color: var(--accent2); }
+  .pill.todo { background: #4A8FE720; color: var(--accent); }
+  .pill.bonus { background: #F59E0B20; color: var(--warn); }
+
+  /* ── Section headings ── */
+  h2 {
+    font-size: 1.45rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    color: var(--text);
+    margin-top: 3.5rem;
+    margin-bottom: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  h2 .step-num {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    background: var(--step-bg);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: var(--accent);
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  h3 {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text);
+    margin-top: 1.75rem;
+    margin-bottom: 0.6rem;
+  }
+  p { margin-bottom: 1rem; color: var(--text); }
+  p:last-child { margin-bottom: 0; }
+
+  /* ── Callouts ── */
+  .callout {
+    display: flex;
+    gap: 0.75rem;
+    padding: 1rem 1.25rem;
+    border-radius: 10px;
+    margin: 1.25rem 0;
+    font-size: 0.88rem;
+    line-height: 1.6;
+  }
+  .callout-icon { flex-shrink: 0; font-size: 1rem; margin-top: 0.1rem; }
+  .callout.info    { background: var(--step-bg); border: 1px solid #4A8FE740; }
+  .callout.warn    { background: #F59E0B18;       border: 1px solid #F59E0B40; }
+  .callout.success { background: #22C55E18;       border: 1px solid #22C55E40; }
+  .callout strong { color: var(--text); }
+
+  /* ── Tables ── */
+  .table-wrap { overflow-x: auto; margin: 1.25rem 0; border-radius: 10px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th {
+    background: var(--surface);
+    padding: 0.65rem 1rem;
+    text-align: left;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 0.7rem 1rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:nth-child(even) td { background: var(--surface2); }
+  td code, th code { font-size: 0.8rem; }
+
+  /* ── Code blocks ── */
+  .code-block {
+    margin: 1.25rem 0;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .code-label {
+    background: var(--surface);
+    padding: 0.5rem 1rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .code-label .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+  }
+  .dot-r { background: #EF4444; }
+  .dot-y { background: #F59E0B; }
+  .dot-g { background: #22C55E; }
+  pre {
+    background: var(--code-bg);
+    padding: 1.25rem 1.5rem;
+    overflow-x: auto;
+    margin: 0;
+  }
+  code {
+    font-family: "SF Mono", "Fira Code", "Cascadia Code", Consolas, monospace;
+    font-size: 0.82rem;
+    line-height: 1.7;
+    color: #A8C8F8;
+  }
+  p code, li code, td code {
+    background: var(--surface2);
+    padding: 0.1em 0.4em;
+    border-radius: 4px;
+    font-size: 0.82em;
+    color: var(--accent);
+    border: 1px solid var(--border);
+  }
+
+  /* Syntax highlight helpers */
+  .kw { color: #C792EA; }
+  .str { color: #C3E88D; }
+  .cm { color: #546E7A; font-style: italic; }
+  .num { color: #F78C6C; }
+  .key { color: #80CBC4; }
+
+  /* ── File tree ── */
+  .file-tree {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.25rem 1.5rem;
+    margin: 1.25rem 0;
+    font-family: "SF Mono", "Fira Code", Consolas, monospace;
+    font-size: 0.82rem;
+    line-height: 1.9;
+    color: #A8C8F8;
+    overflow-x: auto;
+    white-space: pre;
+  }
+  .file-tree .dir { color: #80CBC4; font-weight: 600; }
+  .file-tree .comment { color: #546E7A; font-style: italic; }
+
+  /* ── Lists ── */
+  ul, ol {
+    padding-left: 1.5rem;
+    margin-bottom: 1rem;
+  }
+  li { margin-bottom: 0.4rem; font-size: 0.9rem; }
+  li::marker { color: var(--accent); }
+
+  /* ── Checklist ── */
+  .checklist { list-style: none; padding-left: 0; }
+  .checklist li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.88rem;
+  }
+  .checklist li:hover { background: var(--surface2); }
+  .checklist .check {
+    width: 18px; height: 18px;
+    border: 2px solid var(--border);
+    border-radius: 4px;
+    flex-shrink: 0;
+    margin-top: 0.1rem;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .checklist .done-check { border-color: var(--accent2); background: var(--accent2); color: #000; font-size: 11px; }
+  .checklist .todo-check { border-color: var(--accent); }
+
+  /* ── Divider ── */
+  hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 2.5rem 0;
+  }
+
+  /* ── Arch diagram ── */
+  .arch-diagram {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 2rem;
+    margin: 1.25rem 0;
+    overflow-x: auto;
+  }
+  .arch-diagram canvas { display: block; max-width: 100%; }
+
+  /* ── Expected result ── */
+  .expected {
+    margin: 0.5rem 0 1.25rem;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid #22C55E30;
+  }
+  .expected-label {
+    background: #22C55E14;
+    padding: 0.45rem 1rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent2);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-bottom: 1px solid #22C55E25;
+  }
+  .expected pre {
+    background: #040a08;
+    padding: 1rem 1.5rem;
+    overflow-x: auto;
+    margin: 0;
+  }
+  .expected code { color: #86efac; }
+  .expected .em { color: #4ade80; font-weight: 700; }
+  .expected .dim { color: #4a7a5a; }
+
+  /* ── Phase badge ── */
+  .phase-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 0.2rem 0.75rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.5rem;
+  }
+
+  /* ── Scroll progress ── */
+  #progress {
+    position: fixed;
+    top: 0; left: 0;
+    height: 2px;
+    background: var(--accent);
+    width: 100%;
+    z-index: 100;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.1s linear;
+  }
+</style>
+
+<div id="progress"></div>
+
+<div class="layout">
+  <aside>
+    <div class="sidebar-logo">
+      <div class="logo-icon">⎈</div>
+      <div>
+        <div class="logo-text">Honks</div>
+        <div class="logo-sub">Plan Kubernetes</div>
+      </div>
+    </div>
+    <nav>
+      <div class="nav-section">Vue d'ensemble</div>
+      <ul>
+        <li><a href="#contexte">Contexte & état actuel</a></li>
+        <li><a href="#architecture">Architecture cible</a></li>
+        <li><a href="#todo">Récapitulatif des tâches</a></li>
+      </ul>
+      <div class="nav-section">Étapes</div>
+      <ul>
+        <li><a href="#step1" class="nav-step done">1 — Machines virtuelles</a></li>
+        <li><a href="#step2" class="nav-step done">2 — Cluster k3s</a></li>
+        <li><a href="#step3" class="nav-step done">3 — Structure manifests</a></li>
+        <li><a href="#step4" class="nav-step done">4 — Namespaces & Config</a></li>
+        <li><a href="#step5" class="nav-step done">5 — Base de données</a></li>
+        <li><a href="#step6" class="nav-step done">6 — API & Frontend</a></li>
+        <li><a href="#step7" class="nav-step done">7 — Réseau & HTTPS</a></li>
+        <li><a href="#step8" class="nav-step done">8 — Monitoring</a></li>
+        <li><a href="#step9" class="nav-step next">9 — CI/CD déploiement</a></li>
+        <li><a href="#step10" class="nav-step">10 — Husky</a></li>
+        <li><a href="#step11" class="nav-step">11 — Tests résilience</a></li>
+        <li><a href="#step12" class="nav-step">12 — Documentation</a></li>
+      </ul>
+      <div class="nav-section">Livrables</div>
+      <ul>
+        <li><a href="#livrables">Checklist finale</a></li>
+      </ul>
+      <div class="nav-section">Référence</div>
+      <ul>
+        <li><a href="#reprise">↺ Reprendre après extinction</a></li>
+        <li><a href="#glossaire">Glossaire des commandes</a></li>
+      </ul>
+    </nav>
+  </aside>
+
+  <main>
+    <header class="doc-header" id="top">
+      <div class="doc-eyebrow">Plan technique</div>
+      <h1>Déploiement Kubernetes<br>du projet Honks</h1>
+      <div class="doc-meta">
+        <span>⎈ k3s local sur virt-manager</span>
+        <span>📅 Août 2026</span>
+        <span>🎯 Projet annuel ESGI</span>
+      </div>
+    </header>
+
+    <!-- ── Contexte ── -->
+    <section id="contexte">
+      <h2><span class="step-num">i</span> Contexte & état actuel</h2>
+
+      <p>Le projet Honks est un monorepo Node.js avec trois applications : une API NestJS (<code>apps/api</code>), un frontend web (<code>apps/web</code>) et une app mobile React Native/Expo (<code>apps/mobile</code>). Les images Docker sont déjà buildées et publiées sur Docker Hub via GitHub Actions.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Composant</th><th>État</th><th>À faire</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Dockerfiles (api, web, mobile)</td><td><span class="pill done">Existant</span></td><td>—</td></tr>
+            <tr><td>CI/CD build + push Docker Hub</td><td><span class="pill done">Existant</span></td><td>Ajouter le déploiement k8s</td></tr>
+            <tr><td>Prometheus / Grafana / Loki / Tempo</td><td><span class="pill done">Configs existantes</span></td><td>Migrer en manifests K8s</td></tr>
+            <tr><td>Cluster Kubernetes</td><td><span class="pill done">Fait ✓</span></td><td>k3s sur 3 VMs (virt-manager)</td></tr>
+            <tr><td>Namespaces, ConfigMap, Secrets</td><td><span class="pill done">Fait ✓</span></td><td>honks-app, honks-db, honks-monitoring + secrets créés</td></tr>
+            <tr><td>Manifests K8s (Deployments, Services…)</td><td><span class="pill done">Structure créée ✓</span></td><td>Fichiers à remplir — step 5 en cours</td></tr>
+            <tr><td>Base de données + clustering</td><td><span class="pill done">Fait ✓</span></td><td>PostgreSQL CloudNativePG — 3 instances, healthy</td></tr>
+            <tr><td>PersistentVolume / PersistentVolumeClaim</td><td><span class="pill done">Fait ✓</span></td><td>3 PVCs créés automatiquement par CloudNativePG</td></tr>
+            <tr><td>Ingress + HTTPS</td><td><span class="pill done">Fait ✓</span></td><td>Traefik Ingress + TLS auto-signé — curl -k https://honks.local → HTML ✓</td></tr>
+            <tr><td>Husky git hooks</td><td><span class="pill todo">À créer</span></td><td>pre-commit + pre-push</td></tr>
+            <tr><td>Architecture diagram + docs</td><td><span class="pill todo">À créer</span></td><td>docs/ du repo</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ── Architecture ── -->
+    <section id="architecture">
+      <h2><span class="step-num">↗</span> Architecture cible</h2>
+
+      <div class="arch-diagram">
+        <canvas id="archCanvas" width="720" height="460"></canvas>
+      </div>
+
+      <h3>Namespaces</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Namespace</th><th>Contenu</th></tr></thead>
+          <tbody>
+            <tr><td><code>honks-app</code></td><td>API (2 replicas), Web (3 replicas), Ingress, Secrets, ConfigMap</td></tr>
+            <tr><td><code>honks-db</code></td><td>PostgreSQL Cluster CloudNativePG (1 primary + 2 replicas), PVC auto</td></tr>
+            <tr><td><code>honks-monitoring</code></td><td>Prometheus, Grafana, Loki, Tempo</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ── Todo recap ── -->
+    <section id="todo">
+      <h2><span class="step-num">✓</span> Récapitulatif des tâches</h2>
+      <ul class="checklist">
+        <li><span class="check done-check">✓</span>Créer 3 VMs Ubuntu Server 22.04 dans virt-manager</li>
+        <li><span class="check done-check">✓</span>Installer k3s (master + 2 workers) et configurer kubectl en local</li>
+        <li><span class="check done-check">✓</span>Créer la structure <code>infra/k8s/</code> dans le repo</li>
+        <li><span class="check done-check">✓</span>Écrire namespaces, ConfigMap, Secrets</li>
+        <li><span class="check done-check">✓</span>Déployer PostgreSQL avec CloudNativePG (operator + Cluster CRD)</li>
+        <li><span class="check done-check">✓</span>Écrire et déployer les Deployments API (2 replicas) et Web (3 replicas)</li>
+        <li><span class="check done-check">✓</span>Configurer Ingress Traefik + TLS auto-signé — HTTPS fonctionnel sur honks.local</li>
+        <li><span class="check done-check">✓</span>Déployer Prometheus + Grafana — monitoring opérationnel sur /grafana</li>
+        <li><span class="check todo-check"></span>Ajouter le job de déploiement dans le workflow CI/CD</li>
+        <li><span class="check todo-check"></span>Ajouter le job de déploiement dans le workflow CI/CD</li>
+        <li><span class="check todo-check"></span>Configurer Husky (pre-commit, pre-push)</li>
+        <li><span class="check todo-check"></span>Faire les tests de résilience + captures d'écran</li>
+        <li><span class="check todo-check"></span>Rédiger INSTALL.md, ARCHITECTURE.md, RAPPORT.md</li>
+      </ul>
+    </section>
+
+    <hr>
+
+    <!-- ══════════════════════════════════════
+         STEP 1 — VMs
+    ══════════════════════════════════════ -->
+    <section id="step1">
+      <div class="phase-badge">Étape 1</div>
+      <h2><span class="step-num">1</span> Créer les machines virtuelles</h2>
+
+      <p>Dans <strong>virt-manager</strong>, créer 3 VMs Ubuntu Server 22.04 LTS avec les ressources suivantes :</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>VM</th><th>Rôle</th><th>CPU</th><th>RAM</th><th>Disque</th></tr></thead>
+          <tbody>
+            <tr><td><code>honks-master</code></td><td>Master k3s</td><td>2 vCPU</td><td>2 GB</td><td>20 GB</td></tr>
+            <tr><td><code>honks-worker-1</code></td><td>Worker</td><td>2 vCPU</td><td>2 GB</td><td>20 GB</td></tr>
+            <tr><td><code>honks-worker-2</code></td><td>Worker</td><td>2 vCPU</td><td>2 GB</td><td>20 GB</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Réseau</h3>
+      <p>Configurer toutes les VMs sur le même réseau virtuel dans virt-manager (réseau NAT par défaut ou un réseau isolé). Les VMs doivent se pinguer entre elles et être joignables depuis ta machine host.</p>
+
+      <div class="callout info">
+        <span class="callout-icon">ℹ</span>
+        <div>Après installation de chaque VM, noter son IP avec <code>ip addr show</code>. Ces IPs seront nécessaires pour configurer k3s et l'Ingress.</div>
+      </div>
+
+      <h3>Préparer chaque VM</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — sur chaque VM</div>
+        <pre><code><span class="cm"># Mettre à jour le système</span>
+sudo apt update && sudo apt upgrade -y
+
+<span class="cm"># Installer les dépendances utiles</span>
+sudo apt install -y curl wget vim net-tools
+
+<span class="cm"># Désactiver le swap (requis par Kubernetes)</span>
+sudo swapoff -a
+sudo sed -i '/ swap / s/^/#/' /etc/fstab
+
+<span class="cm"># Configurer le hostname (adapter selon la VM)</span>
+sudo hostnamectl set-hostname honks-master   <span class="cm"># ou honks-worker-1, honks-worker-2</span></code></pre>
+      </div>
+      <div class="expected">
+        <div class="expected-label">✓ Résultat attendu — ping entre VMs</div>
+        <pre><code><span class="dim"># ping depuis honks-master vers un worker</span>
+<span class="em">PING 192.168.122.101: 56 data bytes
+64 bytes from 192.168.122.101: icmp_seq=0 ttl=64 time=0.8 ms
+64 bytes from 192.168.122.101: icmp_seq=1 ttl=64 time=0.6 ms</span>
+<span class="dim"># → Si pas de réponse : vérifier que les VMs sont sur le même réseau virt-manager</span></code></pre>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         STEP 2 — k3s
+    ══════════════════════════════════════ -->
+    <section id="step2">
+      <div class="phase-badge">Étape 2</div>
+      <h2><span class="step-num">2</span> Installer k3s</h2>
+
+      <p>k3s est une distribution Kubernetes légère qui inclut tout le nécessaire : Traefik (Ingress), local-path-provisioner (PV automatiques), CoreDNS.</p>
+
+      <h3>Sur honks-master</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — honks-master</div>
+        <pre><code><span class="cm"># Installer k3s en mode master</span>
+curl -sfL https://get.k3s.io | sh -
+
+<span class="cm"># Vérifier que k3s tourne</span>
+sudo systemctl status k3s
+
+<span class="cm"># Récupérer le token pour les workers (le garder)</span>
+sudo cat /var/lib/rancher/k3s/server/node-token
+
+<span class="cm"># Récupérer l'IP du master</span>
+ip addr show | grep "inet " | grep -v 127.0.0.1</code></pre>
+      </div>
+      <div class="expected">
+        <div class="expected-label">✓ Résultat attendu — k3s actif sur le master</div>
+        <pre><code><span class="dim"># systemctl status k3s</span>
+<span class="em">● k3s.service - Lightweight Kubernetes
+     Loaded: loaded (/etc/systemd/system/k3s.service; enabled)
+     Active: active (running) since ...</span>
+<span class="dim">
+# cat /var/lib/rancher/k3s/server/node-token → une longue chaîne type :</span>
+<span class="em">K10abc123def456::server:abcdefghijklmnop</span>
+<span class="dim">
+# ip addr → noter l'IP du réseau virt-manager, ex :</span>
+<span class="em">inet 192.168.122.100/24</span></code></pre>
+      </div>
+
+      <h3>Sur honks-worker-1 et honks-worker-2</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — chaque worker</div>
+        <pre><code><span class="cm"># Remplacer &lt;MASTER_IP&gt; et &lt;TOKEN&gt; par les valeurs récupérées</span>
+curl -sfL https://get.k3s.io | \
+  K3S_URL=https://<span class="str">&lt;MASTER_IP&gt;</span>:6443 \
+  K3S_TOKEN=<span class="str">&lt;TOKEN&gt;</span> sh -</code></pre>
+      </div>
+
+      <h3>Vérifier le cluster depuis le master</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — honks-master</div>
+        <pre><code>sudo kubectl get nodes</code></pre>
+      </div>
+      <div class="expected">
+        <div class="expected-label">✓ Résultat attendu — 3 nœuds Ready</div>
+        <pre><code><span class="em">NAME             STATUS   ROLES                  AGE   VERSION
+honks-master     Ready    control-plane,master   3m    v1.29.x+k3s1
+honks-worker-1   Ready    &lt;none&gt;                 2m    v1.29.x+k3s1
+honks-worker-2   Ready    &lt;none&gt;                 1m    v1.29.x+k3s1</span>
+<span class="dim">
+# Si STATUS = NotReady → attendre 60 sec. Toujours NotReady ?
+# Sur le worker : sudo journalctl -u k3s-agent -f  (chercher "Connection refused")</span></code></pre>
+      </div>
+
+      <h3>Configurer kubectl sur ta machine host</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — machine host</div>
+        <pre><code><span class="cm"># Copier le kubeconfig depuis le master</span>
+mkdir -p ~/.kube
+scp user@<span class="str">&lt;MASTER_IP&gt;</span>:/etc/rancher/k3s/k3s.yaml ~/.kube/config
+
+<span class="cm"># Remplacer 127.0.0.1 par l'IP du master</span>
+sed -i 's/127.0.0.1/<span class="str">&lt;MASTER_IP&gt;</span>/g' ~/.kube/config
+
+<span class="cm"># Tester depuis ta machine host (sans sudo cette fois)</span>
+kubectl get nodes</code></pre>
+      </div>
+      <div class="expected">
+        <div class="expected-label">✓ Résultat attendu — kubectl fonctionnel depuis le host</div>
+        <pre><code><span class="em">NAME             STATUS   ROLES                  AGE   VERSION
+honks-master     Ready    control-plane,master   5m    v1.29.x+k3s1
+honks-worker-1   Ready    &lt;none&gt;                 4m    v1.29.x+k3s1
+honks-worker-2   Ready    &lt;none&gt;                 3m    v1.29.x+k3s1</span>
+<span class="dim">
+# Même résultat que depuis le master, mais sans sudo.
+# Erreur "connection refused" → vérifier que le sed a bien remplacé 127.0.0.1 :
+#   grep server ~/.kube/config  → doit afficher l'IP du master, pas 127.0.0.1</span></code></pre>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         STEP 3 — Structure
+    ══════════════════════════════════════ -->
+    <section id="step3">
+      <div class="phase-badge">Étape 3</div>
+      <h2><span class="step-num">3</span> Créer la structure des manifests</h2>
+
+      <p>Tout le code Kubernetes va dans <code>infra/k8s/</code> (le dossier existe déjà mais est vide). Organisation par namespace/responsabilité.</p>
+
+      <div class="file-tree"><span class="dir">infra/k8s/</span>
+├── namespaces.yaml                 <span class="comment"># honks-app, honks-db, honks-monitoring</span>
+├── <span class="dir">config/</span>
+│   ├── configmap.yaml              <span class="comment"># Variables non-sensibles</span>
+│   └── secret.yaml                 <span class="comment"># Mots de passe (base64)</span>
+├── <span class="dir">apps/</span>
+│   ├── <span class="dir">api/</span>
+│   │   ├── deployment.yaml         <span class="comment"># 2 replicas — NestJS API</span>
+│   │   └── service.yaml
+│   └── <span class="dir">web/</span>
+│       ├── deployment.yaml         <span class="comment"># 3 replicas — frontend</span>
+│       └── service.yaml
+├── <span class="dir">db/</span>
+│   ├── cluster.yaml                <span class="comment"># CloudNativePG Cluster (1 primary + 2 replicas)</span>
+│   ├── secret-db.yaml              <span class="comment"># Credentials PostgreSQL (kubectl create secret)</span>
+│   └── pvc.yaml                    <span class="comment"># PVC auto-créés par CloudNativePG</span>
+├── <span class="dir">networking/</span>
+│   ├── ingress.yaml                <span class="comment"># Traefik Ingress</span>
+│   └── tls-secret.yaml             <span class="comment"># Certificat auto-signé</span>
+└── <span class="dir">monitoring/</span>
+    ├── configmap-prometheus.yaml   <span class="comment"># prometheus.yml → ConfigMap</span>
+    ├── deployment-prometheus.yaml
+    ├── service-prometheus.yaml
+    ├── deployment-grafana.yaml
+    └── service-grafana.yaml</div>
+
+      <div class="callout info">
+        <span class="callout-icon">ℹ</span>
+        <div>Créer les fichiers vides maintenant, les remplir dans l'ordre des étapes suivantes. Committer au fur et à mesure.</div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         STEP 4 — Namespaces & Config
+    ══════════════════════════════════════ -->
+    <section id="step4">
+      <div class="phase-badge">Étape 4</div>
+      <h2><span class="step-num">4</span> Namespaces, ConfigMap & Secrets</h2>
+
+      <h3>namespaces.yaml</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> infra/k8s/namespaces.yaml</div>
+        <pre><code><span class="key">apiVersion</span>: v1
+<span class="key">kind</span>: Namespace
+<span class="key">metadata</span>:
+  <span class="key">name</span>: <span class="str">honks-app</span>
+---
+<span class="key">apiVersion</span>: v1
+<span class="key">kind</span>: Namespace
+<span class="key">metadata</span>:
+  <span class="key">name</span>: <span class="str">honks-db</span>
+---
+<span class="key">apiVersion</span>: v1
+<span class="key">kind</span>: Namespace
+<span class="key">metadata</span>:
+  <span class="key">name</span>: <span class="str">honks-monitoring</span></code></pre>
+      </div>
+
+      <h3>config/configmap.yaml</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> infra/k8s/config/configmap.yaml</div>
+        <pre><code><span class="key">apiVersion</span>: v1
+<span class="key">kind</span>: ConfigMap
+<span class="key">metadata</span>:
+  <span class="key">name</span>: <span class="str">honks-config</span>
+  <span class="key">namespace</span>: <span class="str">honks-app</span>
+<span class="key">data</span>:
+  <span class="key">NODE_ENV</span>: <span class="str">"production"</span>
+  <span class="key">DB_HOST</span>: <span class="str">"honks-db-rw.honks-db.svc.cluster.local"</span>   <span class="cm"># Service créé par CloudNativePG</span>
+  <span class="key">DB_PORT</span>: <span class="str">"5432"</span>
+  <span class="key">DB_NAME</span>: <span class="str">"honks"</span>
+  <span class="key">DB_USER</span>: <span class="str">"honks"</span>
+  <span class="key">PROMETHEUS_URL</span>: <span class="str">"http://prometheus.honks-monitoring.svc.cluster.local:9090"</span>
+  <span class="key">LOKI_URL</span>: <span class="str">"http://loki.honks-monitoring.svc.cluster.local:3100"</span></code></pre>
+      </div>
+
+      <h3>1. Appliquer les namespaces en premier</h3>
+      <div class="callout warn">
+        <span class="callout-icon">⚠</span>
+        <div>Les namespaces doivent exister avant de créer les secrets ou le ConfigMap. Toujours commencer par <code>namespaces.yaml</code>.</div>
+      </div>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — laptop (host)</div>
+        <pre><code>kubectl apply -f infra/k8s/namespaces.yaml
+kubectl get namespaces</code></pre>
+      </div>
+      <div class="expected">
+        <div class="expected-label">✓ Résultat attendu — namespaces créés</div>
+        <pre><code><span class="em">namespace/honks-app created
+namespace/honks-db created
+namespace/honks-monitoring created</span>
+<span class="dim">
+# kubectl get namespaces → doit lister tes 3 namespaces en plus des defaults (default, kube-system, kube-public)</span></code></pre>
+      </div>
+
+      <h3>2. Appliquer le ConfigMap</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — laptop (host)</div>
+        <pre><code>kubectl apply -f infra/k8s/config/configmap.yaml</code></pre>
+      </div>
+
+      <h3>3. Créer les Secrets</h3>
+      <div class="callout warn">
+        <span class="callout-icon">⚠</span>
+        <div>Ne jamais committer les vraies valeurs. Les secrets sont créés via <code>kubectl create secret</code> depuis le terminal, en lisant ton <code>.env</code> local (jamais commité).</div>
+      </div>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — laptop (host), dans le repo</div>
+        <pre><code><span class="cm"># Secret pour l'API (namespace honks-app)</span>
+kubectl create secret generic honks-secrets \
+  --from-literal=DB_PASSWORD=$(grep ^DB_PASSWORD .env | cut -d= -f2) \
+  --from-literal=JWT_SECRET=$(grep ^JWT_SECRET .env | cut -d= -f2) \
+  -n honks-app
+
+<span class="cm"># Secret pour CloudNativePG (namespace honks-db) — même mot de passe</span>
+kubectl create secret generic honks-db-credentials \
+  --from-literal=username=$(grep ^DB_USER .env | cut -d= -f2) \
+  --from-literal=password=$(grep ^DB_PASSWORD .env | cut -d= -f2) \
+  -n honks-db
+
+<span class="cm"># Vérifier</span>
+kubectl get secrets -n honks-app
+kubectl get secrets -n honks-db</code></pre>
+      </div>
+      <div class="expected">
+        <div class="expected-label">✓ Résultat attendu — secrets créés</div>
+        <pre><code><span class="em">secret/honks-secrets created
+secret/honks-db-credentials created</span>
+<span class="dim">
+# kubectl get secrets -n honks-app</span>
+<span class="em">NAME            TYPE     DATA   AGE
+honks-secrets   Opaque   2      5s</span>
+<span class="dim">
+# kubectl get secrets -n honks-db</span>
+<span class="em">NAME                    TYPE     DATA   AGE
+honks-db-credentials    Opaque   2      5s</span></code></pre>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         STEP 5 — PostgreSQL + CloudNativePG
+    ══════════════════════════════════════ -->
+    <section id="step5">
+      <div class="phase-badge">Étape 5 — Bonus clustering BDD</div>
+      <h2><span class="step-num">5</span> Base de données PostgreSQL avec CloudNativePG</h2>
+
+      <p><strong>CloudNativePG</strong> est un opérateur Kubernetes qui gère PostgreSQL en mode cluster : 1 Primary (lecture/écriture) + 2 Replicas en streaming réplication. Si le Primary tombe, un Replica est promu automatiquement. L'opérateur crée aussi les Services et PVCs automatiquement — pas besoin de StatefulSet manuel.</p>
+
+      <div class="callout info">
+        <span class="callout-icon">ℹ</span>
+        <div>CloudNativePG crée automatiquement 3 Services : <code>honks-db-rw</code> (primary, lecture/écriture), <code>honks-db-ro</code> (replicas, lecture seule), <code>honks-db-r</code> (tous les nœuds). L'API NestJS utilise <code>honks-db-rw</code>.</div>
+      </div>
+
+      <h3>1. Installer l'opérateur CloudNativePG</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — laptop (host)</div>
+        <pre><code><span class="cm"># Installer l'opérateur (une seule fois par cluster)</span>
+kubectl apply --server-side -f \
+  https://raw.githubusercontent.com/cloudnative-pg/cloudnative-pg/release-1.23/releases/cnpg-1.23.0.yaml
+
+<span class="cm"># Attendre que l'opérateur soit prêt (~30 sec)</span>
+kubectl wait --for=condition=available deployment/cnpg-controller-manager \
+  -n cnpg-system --timeout=120s</code></pre>
+      </div>
+
+      <div class="callout info">
+        <span class="callout-icon">ℹ</span>
+        <div>Le secret <code>honks-db-credentials</code> a déjà été créé en step 4 — rien à faire ici.</div>
+      </div>
+
+      <h3>2. db/cluster.yaml — Le Cluster PostgreSQL</h3>
+      <p>Le CRD <code>Cluster</code> est la ressource principale de CloudNativePG. Il remplace le StatefulSet, les Services et les PVCs — l'opérateur crée tout automatiquement.</p>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> infra/k8s/db/cluster.yaml</div>
+        <pre><code><span class="key">apiVersion</span>: postgresql.cnpg.io/v1
+<span class="key">kind</span>: Cluster
+<span class="key">metadata</span>:
+  <span class="key">name</span>: <span class="str">honks-db</span>
+  <span class="key">namespace</span>: <span class="str">honks-db</span>
+<span class="key">spec</span>:
+  <span class="key">instances</span>: <span class="num">3</span>               <span class="cm"># 1 primary + 2 replicas</span>
+  <span class="key">imageName</span>: <span class="str">ghcr.io/cloudnative-pg/postgresql:16</span>
+
+  <span class="key">postgresql</span>:
+    <span class="key">parameters</span>:
+      <span class="key">max_connections</span>: <span class="str">"200"</span>
+
+  <span class="key">bootstrap</span>:
+    <span class="key">initdb</span>:
+      <span class="key">database</span>: <span class="str">honks</span>         <span class="cm"># Nom de la BDD créée automatiquement</span>
+      <span class="key">owner</span>: <span class="str">honks</span>
+      <span class="key">secret</span>:
+        <span class="key">name</span>: <span class="str">honks-db-credentials</span>
+
+  <span class="key">storage</span>:
+    <span class="key">size</span>: <span class="str">5Gi</span>               <span class="cm"># PVC de 5 Go par pod (via local-path-provisioner)</span>
+
+  <span class="key">resources</span>:
+    <span class="key">requests</span>:
+      <span class="key">memory</span>: <span class="str">"256Mi"</span>
+      <span class="key">cpu</span>: <span class="str">"100m"</span>
+    <span class="key">limits</span>:
+      <span class="key">memory</span>: <span class="str">"512Mi"</span>
+      <span class="key">cpu</span>: <span class="str">"500m"</span></code></pre>
+      </div>
+
+      <h3>3. Configurer TypeORM dans l'API NestJS</h3>
+      <p>Installer les packages côté code, puis configurer TypeORM pour qu'il utilise les variables d'env injectées par le ConfigMap et le Secret.</p>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — racine du projet (laptop)</div>
+        <pre><code><span class="cm"># Installer les dépendances PostgreSQL pour l'API</span>
+npm install @nestjs/typeorm typeorm pg -w apps/api</code></pre>
+      </div>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> apps/api/src/app.module.ts</div>
+        <pre><code><span class="key">import</span> { TypeOrmModule } from <span class="str">'@nestjs/typeorm'</span>;
+
+<span class="key">@Module</span>({
+  imports: [
+    TypeOrmModule.forRoot({
+      type: <span class="str">'postgres'</span>,
+      host: process.env.DB_HOST,
+      port: parseInt(process.env.DB_PORT ?? <span class="str">'5432'</span>),
+      username: process.env.DB_USER,
+      password: process.env.DB_PASSWORD,
+      database: process.env.DB_NAME,
+      autoLoadEntities: <span class="key">true</span>,
+      synchronize: <span class="key">false</span>,    <span class="cm"># jamais true en production</span>
+    }),
+    <span class="cm">// ... autres modules</span>
+  ],
+})</code></pre>
+      </div>
+
+      <h3>4. Déployer le Cluster</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — laptop (host)</div>
+        <pre><code><span class="cm"># Appliquer le manifest (l'opérateur fait le reste)</span>
+kubectl apply -f infra/k8s/db/cluster.yaml
+
+<span class="cm"># Suivre la création (~2-3 min)</span>
+kubectl get cluster honks-db -n honks-db -w
+
+<span class="cm"># Voir les pods créés</span>
+kubectl get pods -n honks-db -w</code></pre>
+      </div>
+      <div class="expected">
+        <div class="expected-label">✓ Résultat attendu — cluster PostgreSQL opérationnel</div>
+        <pre><code><span class="dim"># kubectl get cluster honks-db -n honks-db</span>
+<span class="em">NAME       AGE   INSTANCES   READY   STATUS                     PRIMARY
+honks-db   2m    3           3       Cluster in healthy state   honks-db-1</span>
+<span class="dim">
+# kubectl get pods -n honks-db</span>
+<span class="em">NAME         READY   STATUS    RESTARTS   AGE
+honks-db-1   1/1     Running   0          3m    ← Primary
+honks-db-2   1/1     Running   0          2m    ← Replica
+honks-db-3   1/1     Running   0          90s   ← Replica</span>
+<span class="dim">
+# kubectl get svc -n honks-db → services créés automatiquement :</span>
+<span class="em">NAME            TYPE        CLUSTER-IP     PORT(S)
+honks-db-rw     ClusterIP   10.43.x.x      5432/TCP   ← utilisé par l'API
+honks-db-ro     ClusterIP   10.43.x.x      5432/TCP   ← lecture seule
+honks-db-r      ClusterIP   10.43.x.x      5432/TCP   ← tous les nœuds</span>
+<span class="dim">
+# Si STATUS ≠ "Cluster in healthy state" → kubectl describe cluster honks-db -n honks-db
+# Chercher les Events en bas du describe pour le diagnostic.</span></code></pre>
+      </div>
+
+      <div class="callout warn">
+        <span class="callout-icon">⚠</span>
+        <div>
+          <strong>Problème connu — PVC créé sur le master</strong><br><br>
+          <strong>Symptôme :</strong> <code>honks-db-3</code> reste en <code>Pending</code> indéfiniment. <code>kubectl describe pod honks-db-3-join-xxx -n honks-db</code> affiche :<br>
+          <code>2 node(s) didn't match PersistentVolume's node affinity</code><br><br>
+          <strong>Cause :</strong> local-path-provisioner a créé le PV de <code>honks-db-3</code> sur <code>honks-master</code> (qui a un taint <code>control-plane</code> — les pods applicatifs ne peuvent pas s'y scheduler). Vérifiable avec :<br>
+          <code>kubectl describe pv &lt;nom-du-pv&gt; | grep -A5 "Node Affinity"</code><br>
+          → affiche <code>kubernetes.io/hostname in [honks-master]</code><br><br>
+          <strong>Fix :</strong> Le <code>cluster.yaml</code> inclut déjà un <code>nodeAffinity</code> qui interdit le master. Si le problème survient malgré tout, supprimer le cluster + PVCs et recréer :<br>
+          <pre style="margin-top:8px;background:var(--code-bg);padding:8px;border-radius:4px;font-size:12px">kubectl delete cluster honks-db -n honks-db
+kubectl delete pvc --all -n honks-db
+kubectl apply -f infra/k8s/db/cluster.yaml</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         STEP 6 — API & Web
+    ══════════════════════════════════════ -->
+    <section id="step6">
+      <div class="phase-badge">Étape 6</div>
+      <h2><span class="step-num">6</span> Déployer l'API et le Frontend</h2>
+
+      <h3>apps/api/deployment.yaml</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> infra/k8s/apps/api/deployment.yaml</div>
+        <pre><code><span class="key">apiVersion</span>: apps/v1
+<span class="key">kind</span>: Deployment
+<span class="key">metadata</span>:
+  <span class="key">name</span>: <span class="str">honks-api</span>
+  <span class="key">namespace</span>: <span class="str">honks-app</span>
+<span class="key">spec</span>:
+  <span class="key">replicas</span>: <span class="num">2</span>
+  <span class="key">selector</span>:
+    <span class="key">matchLabels</span>:
+      <span class="key">app</span>: <span class="str">honks-api</span>
+  <span class="key">strategy</span>:
+    <span class="key">type</span>: <span class="str">RollingUpdate</span>
+    <span class="key">rollingUpdate</span>:
+      <span class="key">maxUnavailable</span>: <span class="num">0</span>
+      <span class="key">maxSurge</span>: <span class="num">1</span>
+  <span class="key">template</span>:
+    <span class="key">metadata</span>:
+      <span class="key">labels</span>:
+        <span class="key">app</span>: <span class="str">honks-api</span>
+      <span class="key">annotations</span>:
+        <span class="key">prometheus.io/scrape</span>: <span class="str">"true"</span>
+        <span class="key">prometheus.io/port</span>: <span class="str">"3000"</span>
+        <span class="key">prometheus.io/path</span>: <span class="str">"/metrics"</span>
+    <span class="key">spec</span>:
+      <span class="key">containers</span>:
+        - <span class="key">name</span>: <span class="str">api</span>
+          <span class="key">image</span>: <span class="str">jsankare/honks-api:latest</span>
+          <span class="key">ports</span>:
+            - <span class="key">containerPort</span>: <span class="num">3000</span>
+          <span class="key">envFrom</span>:
+            - <span class="key">configMapRef</span>:
+                <span class="key">name</span>: <span class="str">honks-config</span>
+            - <span class="key">secretRef</span>:
+                <span class="key">name</span>: <span class="str">honks-secrets</span>
+          <span class="key">readinessProbe</span>:
+            <span class="key">httpGet</span>:
+              <span class="key">path</span>: <span class="str">/health</span>
+              <span class="key">port</span>: <span class="num">3000</span>
+            <span class="key">initialDelaySeconds</span>: <span class="num">10</span>
+            <span class="key">periodSeconds</span>: <span class="num">5</span></code></pre>
+      </div>
+
+      <h3>apps/api/service.yaml</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> infra/k8s/apps/api/service.yaml</div>
+        <pre><code><span class="key">apiVersion</span>: v1
+<span class="key">kind</span>: Service
+<span class="key">metadata</span>:
+  <span class="key">name</span>: <span class="str">honks-api</span>
+  <span class="key">namespace</span>: <span class="str">honks-app</span>
+<span class="key">spec</span>:
+  <span class="key">selector</span>:
+    <span class="key">app</span>: <span class="str">honks-api</span>
+  <span class="key">ports</span>:
+    - <span class="key">port</span>: <span class="num">3000</span>
+      <span class="key">targetPort</span>: <span class="num">3000</span></code></pre>
+      </div>
+
+      <h3>apps/web/deployment.yaml</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> infra/k8s/apps/web/deployment.yaml</div>
+        <pre><code><span class="key">apiVersion</span>: apps/v1
+<span class="key">kind</span>: Deployment
+<span class="key">metadata</span>:
+  <span class="key">name</span>: <span class="str">honks-web</span>
+  <span class="key">namespace</span>: <span class="str">honks-app</span>
+<span class="key">spec</span>:
+  <span class="key">replicas</span>: <span class="num">3</span>             <span class="cm"># Minimum requis par le sujet</span>
+  <span class="key">selector</span>:
+    <span class="key">matchLabels</span>:
+      <span class="key">app</span>: <span class="str">honks-web</span>
+  <span class="key">template</span>:
+    <span class="key">metadata</span>:
+      <span class="key">labels</span>:
+        <span class="key">app</span>: <span class="str">honks-web</span>
+    <span class="key">spec</span>:
+      <span class="key">containers</span>:
+        - <span class="key">name</span>: <span class="str">web</span>
+          <span class="key">image</span>: <span class="str">jsankare/honks-web:latest</span>
+          <span class="key">ports</span>:
+            - <span class="key">containerPort</span>: <span class="num">3001</span>
+          <span class="key">envFrom</span>:
+            - <span class="key">configMapRef</span>:
+                <span class="key">name</span>: <span class="str">honks-config</span></code></pre>
+      </div>
+
+      <h3>Déployer</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — laptop (host)</div>
+        <pre><code><span class="cm"># -R = récursif (descend dans api/ et web/)</span>
+kubectl apply -R -f infra/k8s/apps/
+kubectl get pods -n honks-app -w</code></pre>
+      </div>
+      <div class="expected">
+        <div class="expected-label">✓ Résultat attendu — API (2) et Web (3) Running</div>
+        <pre><code><span class="em">NAME                         READY   STATUS    RESTARTS   AGE
+honks-api-7d9f8b-x4k2p       1/1     Running   0          45s
+honks-api-7d9f8b-m9w3r       1/1     Running   0          45s
+honks-web-6c8d4f-p1v7n       1/1     Running   0          40s
+honks-web-6c8d4f-q8k2m       1/1     Running   0          40s
+honks-web-6c8d4f-r3n5j       1/1     Running   0          40s</span>
+<span class="dim">
+# STATUS = ImagePullBackOff → l'image n'existe pas sur Docker Hub (vérifier le nom et le tag)
+# STATUS = CrashLoopBackOff → l'app plante au démarrage : kubectl logs &lt;pod-name&gt; -n honks-app</span></code></pre>
+      </div>
+
+      <div class="callout warn">
+        <span class="callout-icon">⚠</span>
+        <div>
+          <strong>Problèmes connus — step 6</strong><br><br>
+          <strong>1. honks-web CrashLoopBackOff</strong> (<code>sh: next: not found</code>)<br>
+          Le Dockerfile <code>apps/web/Dockerfile</code> avait <code>CMD ["npm", "run", "dev"]</code> dans le stage <code>runner</code> — mais ce stage ne contient pas <code>node_modules</code> (il copie uniquement le build standalone). Fix : <code>CMD ["node", "server.js"]</code>. Rebuilder et pusher l'image manuellement si la branche n'est pas <code>develop</code>/<code>main</code> (le workflow ne pousse pas <code>:latest</code> depuis les feature branches).<br><br>
+          <strong>2. honks-api pods en 0/1 (readinessProbe)</strong><br>
+          La readinessProbe sur <code>/health</code> échouait car cette route n'existe pas dans l'API NestJS. Fix : supprimée du <code>deployment.yaml</code>. Si tu ajoutes un endpoint <code>/health</code> plus tard, tu peux la remettre.<br><br>
+          <strong>3. honks-api CrashLoop — <code>Cannot find module '@nestjs/typeorm'</code></strong><br>
+          <code>@nestjs/typeorm</code> est un package non-hoisted dans le monorepo (conflit de version) — npm l'installe dans <code>apps/api/node_modules/</code> plutôt que dans le root <code>node_modules/</code>. Le Dockerfile ne copiait que le root <code>node_modules</code>, donc le package était absent à l'exécution. Fix en deux points dans <code>apps/api/Dockerfile</code> :<br>
+          <strong>Stage build</strong> : ajouter <code>COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules</code><br>
+          <strong>Stage runner</strong> : passer <code>WORKDIR /app/apps/api</code> et copier <code>apps/api/node_modules</code> directement dans <code>./node_modules</code> — Node.js résout les modules en remontant depuis le fichier exécuté, donc il faut que <code>node_modules/</code> soit adjacent au <code>dist/</code>.<br><br>
+          <strong>4. <code>curl https://honks.local/api/</code> retournait 404</strong><br>
+          Traefik ne strip pas le préfixe — l'API reçoit <code>GET /api/</code> et non <code>GET /</code>. Le <code>@Get()</code> existant ne matchait pas. Fix : ajout d'un endpoint <code>@Get('api')</code> dans <code>app.controller.ts</code> qui retourne <code>{ status: 'ok' }</code>.
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         STEP 7 — Réseau & HTTPS
+    ══════════════════════════════════════ -->
+    <section id="step7">
+      <div class="phase-badge">Étape 7</div>
+      <h2><span class="step-num">✓</span> Réseau, Ingress & HTTPS</h2>
+
+      <h3>1. Générer un certificat TLS auto-signé</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — machine host</div>
+        <pre><code><span class="cm"># Générer la clé et le certificat</span>
+openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+  -keyout tls.key -out tls.crt \
+  -subj "/CN=honks.local/O=Honks/C=FR"
+
+<span class="cm"># Créer le Secret TLS dans Kubernetes</span>
+kubectl create secret tls honks-tls \
+  --cert=tls.crt \
+  --key=tls.key \
+  -n honks-app
+
+<span class="cm"># Nettoyer les fichiers locaux</span>
+rm tls.key tls.crt</code></pre>
+      </div>
+
+      <h3>2. networking/ingress.yaml</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> infra/k8s/networking/ingress.yaml</div>
+        <pre><code><span class="key">apiVersion</span>: networking.k8s.io/v1
+<span class="key">kind</span>: Ingress
+<span class="key">metadata</span>:
+  <span class="key">name</span>: <span class="str">honks-ingress</span>
+  <span class="key">namespace</span>: <span class="str">honks-app</span>
+  <span class="key">annotations</span>:
+    <span class="key">traefik.ingress.kubernetes.io/router.tls</span>: <span class="str">"true"</span>
+<span class="key">spec</span>:
+  <span class="key">tls</span>:
+    - <span class="key">hosts</span>: [<span class="str">honks.local</span>]
+      <span class="key">secretName</span>: <span class="str">honks-tls</span>
+  <span class="key">rules</span>:
+    - <span class="key">host</span>: <span class="str">honks.local</span>
+      <span class="key">http</span>:
+        <span class="key">paths</span>:
+          - <span class="key">path</span>: <span class="str">/api</span>
+            <span class="key">pathType</span>: <span class="str">Prefix</span>
+            <span class="key">backend</span>:
+              <span class="key">service</span>:
+                <span class="key">name</span>: <span class="str">honks-api</span>
+                <span class="key">port</span>:
+                  <span class="key">number</span>: <span class="num">3000</span>
+          - <span class="key">path</span>: <span class="str">/</span>
+            <span class="key">pathType</span>: <span class="str">Prefix</span>
+            <span class="key">backend</span>:
+              <span class="key">service</span>:
+                <span class="key">name</span>: <span class="str">honks-web</span>
+                <span class="key">port</span>:
+                  <span class="key">number</span>: <span class="num">3001</span></code></pre>
+      </div>
+
+      <h3>3. Appliquer l'Ingress</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — laptop (host)</div>
+        <pre><code>kubectl apply -f infra/k8s/networking/ingress.yaml
+kubectl get ingress -n honks-app</code></pre>
+      </div>
+
+      <h3>4. DNS local + test</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — machine host (sudo requis)</div>
+        <pre><code><span class="cm"># Ajouter à /etc/hosts (remplacer &lt;MASTER_IP&gt; par 192.168.122.123)</span>
+echo "<span class="str">&lt;MASTER_IP&gt;</span>  honks.local" | sudo tee -a /etc/hosts
+
+<span class="cm"># Tester (-k = ignorer le certificat auto-signé)</span>
+curl -k https://honks.local
+curl -k https://honks.local/api/</code></pre>
+      </div>
+      <div class="expected">
+        <div class="expected-label">✓ Résultat attendu — HTTPS fonctionnel</div>
+        <pre><code><span class="dim"># curl -k https://honks.local</span>
+<span class="em">&lt;!DOCTYPE html&gt;... (HTML du frontend)</span>
+<span class="dim">
+# curl -k https://honks.local/api/  → réponse JSON de NestJS
+# Navigateur → accepter l'avertissement "certificat non sécurisé" (normal, auto-signé)
+#
+# Erreur "connection refused" → kubectl get ingress -n honks-app (vérifier ADDRESS)
+# Erreur 404 → vérifier les paths dans ingress.yaml (attention aux trailing slashes)</span></code></pre>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         STEP 8 — Monitoring
+    ══════════════════════════════════════ -->
+    <section id="step8">
+      <div class="phase-badge">Étape 8 — Bonus monitoring</div>
+      <h2><span class="step-num">✓</span> Monitoring (Prometheus + Grafana)</h2>
+
+      <p>On déploie Prometheus et Grafana en manifests K8s dans le namespace <code>honks-monitoring</code>. Prometheus scrape automatiquement les pods NestJS annotés <code>prometheus.io/scrape: "true"</code>. Grafana est exposé via l'Ingress sur <code>/grafana</code>.</p>
+
+      <h3>1. Appliquer tous les manifests monitoring</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — laptop</div>
+        <pre><code><span class="cm"># Déploie ConfigMap + RBAC + Prometheus + Grafana en une commande</span>
+kubectl apply -R -f infra/k8s/monitoring/
+
+<span class="cm"># Puis mettre à jour l'Ingress (ajout route /grafana + ExternalName service)</span>
+kubectl apply -f infra/k8s/networking/ingress.yaml</code></pre>
+      </div>
+
+      <h3>2. Fichiers créés</h3>
+
+      <h4>configmap-prometheus.yaml</h4>
+      <p>Contient la config de scrape Prometheus : pods annotés dans <code>honks-app</code>, nodes k8s (kubelet), cAdvisor (métriques containers).</p>
+
+      <h4>deployment-prometheus.yaml</h4>
+      <p>Inclut un <strong>ServiceAccount</strong> + <strong>ClusterRole/ClusterRoleBinding</strong> pour que Prometheus puisse lister les pods/nodes via l'API k8s (nécessaire pour la découverte automatique).</p>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> infra/k8s/monitoring/deployment-prometheus.yaml (extrait)</div>
+        <pre><code><span class="key">image</span>: <span class="str">prom/prometheus:v2.51.2</span>
+<span class="key">args</span>:
+  - <span class="str">"--config.file=/etc/prometheus/prometheus.yml"</span>
+  - <span class="str">"--storage.tsdb.retention.time=7d"</span>
+  - <span class="str">"--web.enable-lifecycle"</span>
+<span class="key">serviceAccountName</span>: <span class="str">prometheus</span>  <span class="cm"># RBAC pour k8s_sd discovery</span></code></pre>
+      </div>
+
+      <h4>deployment-grafana.yaml</h4>
+      <p>Datasource Prometheus préconfigurée via un ConfigMap (<code>grafana-datasources</code>) — monté dans <code>/etc/grafana/provisioning/datasources</code>. Grafana démarre avec Prometheus déjà connecté, pas besoin de l'ajouter manuellement.</p>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> infra/k8s/monitoring/deployment-grafana.yaml (extrait)</div>
+        <pre><code><span class="key">image</span>: <span class="str">grafana/grafana:10.4.2</span>
+<span class="key">env</span>:
+  - <span class="key">name</span>: <span class="str">GF_SECURITY_ADMIN_PASSWORD</span>
+    <span class="key">value</span>: <span class="str">"admin"</span>                         <span class="cm"># à changer en prod</span>
+  - <span class="key">name</span>: <span class="str">GF_SERVER_ROOT_URL</span>
+    <span class="key">value</span>: <span class="str">"https://honks.local/grafana"</span>
+  - <span class="key">name</span>: <span class="str">GF_SERVER_SERVE_FROM_SUB_PATH</span>
+    <span class="key">value</span>: <span class="str">"true"</span></code></pre>
+      </div>
+
+      <h4>Ingress — route /grafana</h4>
+      <p>L'Ingress est dans <code>honks-app</code> mais Grafana est dans <code>honks-monitoring</code>. Un <strong>Service ExternalName</strong> dans <code>honks-app</code> fait le pont entre les deux namespaces.</p>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> infra/k8s/networking/ingress.yaml (extrait)</div>
+        <pre><code><span class="cm"># Service ExternalName dans honks-app → pointe sur honks-monitoring</span>
+<span class="key">apiVersion</span>: v1
+<span class="key">kind</span>: Service
+<span class="key">metadata</span>:
+  <span class="key">name</span>: <span class="str">grafana</span>
+  <span class="key">namespace</span>: <span class="str">honks-app</span>
+<span class="key">spec</span>:
+  <span class="key">type</span>: <span class="str">ExternalName</span>
+  <span class="key">externalName</span>: <span class="str">grafana.honks-monitoring.svc.cluster.local</span>
+  <span class="key">ports</span>:
+    - <span class="key">port</span>: <span class="num">3000</span></code></pre>
+      </div>
+
+      <div class="expected">
+        <div class="expected-label">✓ Résultat attendu — monitoring opérationnel</div>
+        <pre><code><span class="dim"># kubectl get pods -n honks-monitoring</span>
+<span class="em">NAME                          READY   STATUS    RESTARTS   AGE
+prometheus-6d8f9b-x2k4p       1/1     Running   0          30s
+grafana-5c7d8a-m3n1q           1/1     Running   0          30s</span>
+<span class="dim">
+# Accéder à Grafana via HTTPS :</span>
+<span class="em">https://honks.local/grafana</span>
+<span class="dim"># Login : admin / admin
+#
+# Vérifier les targets Prometheus (port-forward) :</span>
+<span class="em">kubectl port-forward svc/prometheus 9090:9090 -n honks-monitoring</span>
+<span class="dim"># → http://localhost:9090/targets  →  honks-api doit être "UP"</span></code></pre>
+      </div>
+
+      <div class="callout warn">
+        <span class="callout-icon">⚠</span>
+        <div>
+          <strong>Problèmes rencontrés — step 8</strong><br><br>
+          <strong>1. DiskPressure sur les nodes → pods Evicted en cascade</strong><br>
+          Les VMs avaient des disques pleins (~88%) à cause de snap (vieilles révisions), Docker installé sur les VMs, et un containerd système distinct de celui de k3s. Kubelet expulse tous les pods non-critiques dès que le disque passe sous le seuil. Fix :<br>
+          &nbsp;&nbsp;• <code>snap list --all | awk '/disabled/{print $1, $3}' | while read n r; do sudo snap remove "$n" --revision="$r"; done</code><br>
+          &nbsp;&nbsp;• <code>sudo docker system prune -a -f</code> (Docker inutile sur les nodes k3s)<br>
+          &nbsp;&nbsp;• <code>sudo rm -rf /var/lib/snapd/cache/*</code><br>
+          &nbsp;&nbsp;• Puis <code>sudo systemctl restart k3s</code> / <code>k3s-agent</code> pour forcer la réévaluation du DiskPressure.<br><br>
+          <strong>2. Grafana 404 via Ingress — ExternalName non supporté par Traefik</strong><br>
+          Un Service ExternalName dans <code>honks-app</code> pointant vers <code>grafana.honks-monitoring</code> ne crée pas d'Endpoints réels — Traefik retourne 404. Fix : second Ingress directement dans <code>honks-monitoring</code> + copie du secret TLS :<br>
+          <code>kubectl get secret honks-tls -n honks-app -o yaml | sed 's/namespace: honks-app/namespace: honks-monitoring/' | kubectl apply -f -</code><br>
+          Fichier : <code>infra/k8s/monitoring/ingress-grafana.yaml</code><br><br>
+          <strong>3. PostgreSQL pods bloqués en <code>Completed</code> après restart k3s</strong><br>
+          Le restart de k3s/k3s-agent sur master et worker-1 a coupé les pods PostgreSQL proprement (exit 0). L'opérateur CloudNativePG ne les a pas recréés seul. Fix : <code>kubectl delete pod honks-db-1 honks-db-2 honks-db-3 -n honks-db</code> — l'opérateur recrée immédiatement les pods qui s'attachent aux PVCs existants (données conservées).<br><br>
+          <strong>4. Scrape config kubernetes-nodes — HTTP sur port 443</strong><br>
+          Le job <code>kubernetes-nodes</code> dans le ConfigMap Prometheus manquait <code>scheme: https</code> et le bearer token. Résultat : <code>400 Bad Request</code> sur tous les nodes. Fix : ajout de <code>scheme: https</code>, <code>tls_config</code> et <code>bearer_token_file</code> dans le configmap.
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         STEP 9 — CI/CD
+    ══════════════════════════════════════ -->
+    <section id="step9">
+      <div class="phase-badge">Étape 9 — Bonus CI/CD</div>
+      <h2><span class="step-num">9</span> CI/CD — Déploiement automatique</h2>
+
+      <p>Le workflow GitHub Actions actuel build et push les images sur Docker Hub. Il faut ajouter un job de déploiement. Comme le cluster est local, il faut un <strong>self-hosted runner</strong> installé sur le master node.</p>
+
+      <h3>1. Installer le self-hosted runner sur honks-master</h3>
+      <p>Dans GitHub : <strong>Settings → Actions → Runners → New self-hosted runner</strong>. Suivre les instructions (télécharger, configurer, lancer). Le runner s'enregistre et écoute les jobs GitHub Actions.</p>
+
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — honks-master</div>
+        <pre><code><span class="cm"># Depuis la page GitHub Settings > Actions > Runners</span>
+<span class="cm"># Copier-coller les commandes de téléchargement + configuration</span>
+mkdir actions-runner && cd actions-runner
+curl -o actions-runner-linux-x64.tar.gz -L https://github.com/actions/runner/releases/...
+tar xzf actions-runner-linux-x64.tar.gz
+./config.sh --url https://github.com/&lt;org&gt;/&lt;repo&gt; --token &lt;TOKEN&gt;
+
+<span class="cm"># Lancer en service systemd (démarrage automatique)</span>
+sudo ./svc.sh install && sudo ./svc.sh start</code></pre>
+      </div>
+
+      <h3>2. Ajouter le job deploy dans le workflow</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> .github/workflows/deploy.yml (nouveau job)</div>
+        <pre><code>  deploy:
+    name: Deploy to k8s
+    needs: build
+    runs-on: self-hosted            <span class="cm"># Le runner sur honks-master</span>
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Update API image
+        run: |
+          sudo kubectl set image deployment/honks-api \
+            api=jsankare/honks-api:${{ github.sha }} \
+            -n honks-app
+
+      - name: Update Web image
+        run: |
+          sudo kubectl set image deployment/honks-web \
+            web=jsankare/honks-web:${{ github.sha }} \
+            -n honks-app
+
+      - name: Verify rollout
+        run: |
+          sudo kubectl rollout status deployment/honks-api -n honks-app --timeout=120s
+          sudo kubectl rollout status deployment/honks-web -n honks-app --timeout=120s</code></pre>
+      </div>
+
+      <div class="callout success">
+        <span class="callout-icon">✓</span>
+        <div><strong>Flux complet :</strong> push sur main → GitHub Actions builde les images → push sur Docker Hub → runner sur le master récupère et déploie sur le cluster k3s.</div>
+      </div>
+
+      <div class="expected">
+        <div class="expected-label">✓ Résultat attendu — déploiement CI/CD réussi</div>
+        <pre><code><span class="dim"># Dans GitHub Actions, le job "deploy" doit afficher :</span>
+<span class="em">deployment.apps/honks-api image updated
+deployment.apps/honks-web image updated
+Waiting for deployment "honks-api" rollout to finish...
+deployment "honks-api" successfully rolled out
+deployment "honks-web" successfully rolled out</span>
+<span class="dim">
+# Si le runner ne reçoit pas les jobs → vérifier Settings > Actions > Runners
+#   le runner doit être "Idle" (vert), pas "Offline"
+#
+# Vérifier le déploiement depuis ta machine host après un push :
+#   kubectl get pods -n honks-app  → des pods avec une AGE récente (quelques secondes)</span></code></pre>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         STEP 10 — Husky
+    ══════════════════════════════════════ -->
+    <section id="step10">
+      <div class="phase-badge">Étape 10 — Bonus Husky</div>
+      <h2><span class="step-num">10</span> Husky — Git Hooks</h2>
+
+      <h3>Installation</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — racine du projet</div>
+        <pre><code>npm install --save-dev husky lint-staged
+npx husky init</code></pre>
+      </div>
+
+      <h3>.husky/pre-commit</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> .husky/pre-commit</div>
+        <pre><code>#!/bin/sh
+echo "Running pre-commit checks..."
+
+<span class="cm"># Lint</span>
+npm run lint
+
+<span class="cm"># Tests unitaires</span>
+npm run test --passWithNoTests
+
+<span class="cm"># Valider les manifests K8s (dry-run)</span>
+if command -v kubectl &> /dev/null; then
+  kubectl apply --dry-run=client -f infra/k8s/ --recursive 2>/dev/null && \
+    echo "K8s manifests: OK" || echo "K8s manifests: warning (kubectl non configuré)"
+fi</code></pre>
+      </div>
+
+      <h3>.husky/pre-push</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> .husky/pre-push</div>
+        <pre><code>#!/bin/sh
+echo "Running pre-push checks..."
+
+<span class="cm"># Build pour vérifier qu'il n'y a pas d'erreurs TypeScript</span>
+npm run build</code></pre>
+      </div>
+
+      <div class="expected">
+        <div class="expected-label">✓ Résultat attendu — hooks actifs</div>
+        <pre><code><span class="dim"># Après npx husky init, git commit déclenche automatiquement le hook.
+# Faire un commit test pour vérifier :</span>
+<span class="em">git commit -m "test: verify husky hooks"</span>
+<span class="dim">
+# Output attendu AVANT le commit :</span>
+<span class="em">Running pre-commit checks...
+✔ lint passed
+✔ tests passed
+K8s manifests: OK
+[develop abc1234] test: verify husky hooks</span>
+<span class="dim">
+# Si le hook ne se déclenche pas → vérifier que .husky/pre-commit est exécutable :
+#   chmod +x .husky/pre-commit</span></code></pre>
+      </div>
+
+      <h3>Activer automatiquement Husky après npm install</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> package.json — ajouter dans scripts</div>
+        <pre><code>{
+  <span class="str">"scripts"</span>: {
+    <span class="str">"prepare"</span>: <span class="str">"husky"</span>
+  }
+}</code></pre>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         STEP 11 — Tests résilience
+    ══════════════════════════════════════ -->
+    <section id="step11">
+      <div class="phase-badge">Étape 11</div>
+      <h2><span class="step-num">11</span> Tests de résilience</h2>
+
+      <p>Ces tests prouvent que le cluster est hautement disponible. Faire une capture d'écran pour chaque scénario.</p>
+
+      <h3>Scénario A — Pod supprimé, recréé automatiquement</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — laptop (host)</div>
+        <pre><code><span class="cm"># Lister les pods API</span>
+kubectl get pods -n honks-app
+
+<span class="cm"># Supprimer un pod</span>
+kubectl delete pod honks-api-&lt;HASH&gt; -n honks-app
+
+<span class="cm"># Observer la recréation automatique (screenshot ici)</span>
+kubectl get pods -n honks-app -w</code></pre>
+      </div>
+
+      <div class="expected">
+        <div class="expected-label">✓ Résultat attendu — scénario A</div>
+        <pre><code><span class="dim"># Immédiatement après kubectl delete pod :</span>
+<span class="em">honks-api-7d9f8b-x4k2p   1/1     Terminating   0          5m
+honks-api-7d9f8b-v9n2s   0/1     Pending       0          1s
+honks-api-7d9f8b-v9n2s   0/1     ContainerCreating   0   2s
+honks-api-7d9f8b-v9n2s   1/1     Running       0          8s</span>
+<span class="dim">
+# → Le pod est recréé automatiquement en ~10 secondes.
+# L'app reste accessible pendant tout ce temps (rolling update).
+# C'est ça qu'il faut capturer en screenshot pour le rapport.</span></code></pre>
+      </div>
+
+      <h3>Scénario B — Données PostgreSQL survivent au redémarrage</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — laptop (host)</div>
+        <pre><code><span class="cm"># Se connecter au primary et insérer une donnée</span>
+kubectl exec -it honks-db-1 -n honks-db -- psql -U honks -d honks -c \
+  "CREATE TABLE IF NOT EXISTS test (msg text, ts timestamptz); INSERT INTO test VALUES ('resilience test', now());"
+
+<span class="cm"># Supprimer le pod primary</span>
+kubectl delete pod honks-db-1 -n honks-db
+
+<span class="cm"># CloudNativePG promeut un replica en primary automatiquement (~10 sec)</span>
+kubectl get cluster honks-db -n honks-db -w
+
+<span class="cm"># Vérifier que la donnée est toujours là sur le nouveau primary</span>
+kubectl exec -it honks-db-2 -n honks-db -- psql -U honks -d honks -c "SELECT * FROM test;"</code></pre>
+      </div>
+
+      <div class="expected">
+        <div class="expected-label">✓ Résultat attendu — scénario B</div>
+        <pre><code><span class="dim"># kubectl get cluster -w → failover automatique</span>
+<span class="em">NAME       INSTANCES   READY   STATUS                     PRIMARY
+honks-db   3           2       Failing over               honks-db-1
+honks-db   3           2       Promoting instance         honks-db-2
+honks-db   3           3       Cluster in healthy state   honks-db-2</span>
+<span class="dim">
+# La donnée insérée avant suppression doit toujours être là :</span>
+<span class="em">     msg           |           ts
+-----------------+------------------------------
+ resilience test | 2026-08-29 10:23:45.123456+00</span>
+<span class="dim">
+# C'est la preuve que le PVC a persisté les données ET que le failover fonctionne.
+# Screenshot clé : cluster status montrant le failover + SELECT montrant la donnée.</span></code></pre>
+      </div>
+
+      <h3>Scénario C — Scale up / down</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — laptop (host)</div>
+        <pre><code><span class="cm"># Scale up</span>
+kubectl scale deployment honks-web --replicas=5 -n honks-app
+kubectl get pods -n honks-app -w
+
+<span class="cm"># Scale down (revenir à 3)</span>
+kubectl scale deployment honks-web --replicas=3 -n honks-app</code></pre>
+      </div>
+
+      <div class="expected">
+        <div class="expected-label">✓ Résultat attendu — scénario C</div>
+        <pre><code><span class="dim"># Après kubectl scale --replicas=5 :</span>
+<span class="em">honks-web-6c8d4f-p1v7n   1/1   Running   0   8m
+honks-web-6c8d4f-q8k2m   1/1   Running   0   8m
+honks-web-6c8d4f-r3n5j   1/1   Running   0   8m
+honks-web-6c8d4f-t7p4k   1/1   Running   0   5s   ← nouveau
+honks-web-6c8d4f-u2w8v   1/1   Running   0   5s   ← nouveau</span>
+<span class="dim">
+# Après scale down à 3, les 2 nouveaux pods sont Terminating puis supprimés.
+# kubectl get pods -n honks-app  → exactement 3 honks-web Running</span></code></pre>
+      </div>
+
+      <h3>Scénario D — État du cluster PostgreSQL CloudNativePG</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — laptop (host)</div>
+        <pre><code><span class="cm"># Vue d'ensemble du cluster</span>
+kubectl get cluster honks-db -n honks-db
+
+<span class="cm"># Voir quel pod est Primary, lesquels sont Replica</span>
+kubectl get pods -n honks-db -o wide
+
+<span class="cm"># Vérifier la réplication depuis le primary</span>
+kubectl exec -it honks-db-1 -n honks-db -- psql -U honks -d honks -c \
+  "SELECT client_addr, state, sent_lsn, replay_lsn FROM pg_stat_replication;"</code></pre>
+      </div>
+      <div class="expected">
+        <div class="expected-label">✓ Résultat attendu — scénario D</div>
+        <pre><code><span class="em">NAME       AGE   INSTANCES   READY   STATUS                     PRIMARY
+honks-db   15m   3           3       Cluster in healthy state   honks-db-1</span>
+<span class="dim">
+# pg_stat_replication → 2 lignes (une par replica) :</span>
+<span class="em"> client_addr  | state     | sent_lsn  | replay_lsn
+-------------+-----------+-----------+------------
+ 10.42.x.x   | streaming | 0/3000060 | 0/3000060
+ 10.42.x.x   | streaming | 0/3000060 | 0/3000060</span>
+<span class="dim">
+# state = "streaming" → réplication en temps réel active.
+# sent_lsn = replay_lsn → les replicas sont synchronisés avec le primary.
+# C'est la preuve du clustering BDD pour le rapport bonus.</span></code></pre>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════
+         STEP 12 — Documentation
+    ══════════════════════════════════════ -->
+    <section id="step12">
+      <div class="phase-badge">Étape 12</div>
+      <h2><span class="step-num">12</span> Documentation</h2>
+
+      <h3>Fichiers à créer dans docs/</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Fichier</th><th>Contenu</th></tr></thead>
+          <tbody>
+            <tr><td><code>docs/INSTALL.md</code></td><td>Guide étape par étape pour l'évaluateur : créer les VMs, installer k3s, déployer, accéder à honks.local</td></tr>
+            <tr><td><code>docs/ARCHITECTURE.md</code></td><td>Schéma des nœuds, pods, namespaces, flux réseau. Peut être un diagramme Mermaid ou une image</td></tr>
+            <tr><td><code>docs/RAPPORT.md</code></td><td>Section bonus : CI/CD, PostgreSQL clustering (CloudNativePG), Prometheus/Grafana, Husky — comment c'est mis en place et pourquoi</td></tr>
+            <tr><td><code>docs/screenshots/</code></td><td>Captures des tests de résilience (scénarios A, B, C, D)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Contenu minimal de INSTALL.md</h3>
+      <ol>
+        <li>Prérequis : virt-manager, kubectl, openssl installés</li>
+        <li>Créer les 3 VMs Ubuntu Server 22.04 avec les specs indiquées</li>
+        <li>Installer k3s (master puis workers) — commandes copier-coller</li>
+        <li>Configurer kubectl sur la machine host</li>
+        <li>Cloner le repo</li>
+        <li><code>kubectl apply -f infra/k8s/namespaces.yaml</code></li>
+        <li>Créer les Secrets (<code>kubectl create secret</code>)</li>
+        <li><code>kubectl apply -f infra/k8s/</code> récursif</li>
+        <li>Installer l'opérateur CloudNativePG + déployer le Cluster PostgreSQL</li>
+        <li>Ajouter <code>honks.local</code> dans <code>/etc/hosts</code></li>
+        <li>Accéder à <code>https://honks.local</code></li>
+      </ol>
+
+      <h3>Diagramme d'architecture (Mermaid)</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> Mermaid — à intégrer dans ARCHITECTURE.md</div>
+        <pre><code>graph TB
+  Client([Navigateur]) -->|HTTPS honks.local| Ingress
+
+  subgraph Master["honks-master (Control Plane)"]
+    Ingress[Traefik Ingress]
+    API[API Server k8s]
+  end
+
+  subgraph W1["honks-worker-1"]
+    W1P1[honks-api pod 1]
+    W1P2[honks-web pod 1]
+    W1P3[honks-db-1 PRIMARY]
+  end
+
+  subgraph W2["honks-worker-2"]
+    W2P1[honks-api pod 2]
+    W2P2[honks-web pod 2,3]
+    W2P3[honks-db-2 REPLICA]
+    W2P4[honks-db-3 REPLICA]
+  end
+
+  Ingress --> W1P1 & W2P1
+  Ingress --> W1P2 & W2P2
+  W1P1 & W2P1 -->|honks-db-rw:5432| W1P3
+  W1P3 -->|streaming réplication| W2P3 & W2P4</code></pre>
+      </div>
+    </section>
+
+    <hr>
+
+    <!-- ── Livrables ── -->
+    <section id="livrables">
+      <h2><span class="step-num">✓</span> Checklist finale des livrables</h2>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Livrable</th><th>Emplacement</th><th>Requis</th></tr></thead>
+          <tbody>
+            <tr><td>Dockerfiles (api, web, mobile)</td><td><code>apps/*/Dockerfile</code></td><td><span class="pill done">Existant</span></td></tr>
+            <tr><td>Manifests K8s complets</td><td><code>infra/k8s/</code></td><td><span class="pill todo">À créer</span></td></tr>
+            <tr><td>Workflow CI/CD (build + deploy)</td><td><code>.github/workflows/</code></td><td><span class="pill todo">À compléter</span></td></tr>
+            <tr><td>PostgreSQL + CloudNativePG (clustering)</td><td><code>infra/k8s/db/</code></td><td><span class="pill bonus">Bonus</span></td></tr>
+            <tr><td>Monitoring K8s</td><td><code>infra/k8s/monitoring/</code></td><td><span class="pill bonus">Bonus</span></td></tr>
+            <tr><td>Husky pre-commit/pre-push</td><td><code>.husky/</code></td><td><span class="pill bonus">Bonus</span></td></tr>
+            <tr><td>Guide d'installation</td><td><code>docs/INSTALL.md</code></td><td><span class="pill todo">À créer</span></td></tr>
+            <tr><td>Schéma d'architecture</td><td><code>docs/ARCHITECTURE.md</code></td><td><span class="pill todo">À créer</span></td></tr>
+            <tr><td>Rapport bonus</td><td><code>docs/RAPPORT.md</code></td><td><span class="pill todo">À créer</span></td></tr>
+            <tr><td>Captures tests résilience</td><td><code>docs/screenshots/</code></td><td><span class="pill todo">À créer</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <hr>
+
+    <!-- ── Reprise après extinction ── -->
+    <section id="reprise">
+      <h2><span class="step-num">↺</span> Reprendre après extinction</h2>
+
+      <p>Tu as éteint le laptop (et donc les VMs). Voici comment tout remettre en route dans le bon ordre.</p>
+
+      <h3>1. Démarrer les VMs dans virt-manager</h3>
+      <p>Ouvrir virt-manager, démarrer les 3 VMs dans cet ordre :</p>
+      <ol>
+        <li><code>honks-master</code> en premier — le cluster ne peut pas démarrer sans lui</li>
+        <li><code>honks-worker-1</code></li>
+        <li><code>honks-worker-2</code></li>
+      </ol>
+      <div class="callout info">
+        <span class="callout-icon">ℹ</span>
+        <div>k3s et k3s-agent sont configurés en service systemd avec <code>enabled</code> — ils démarrent automatiquement au boot des VMs. Tu n'as rien à lancer manuellement sur les VMs en temps normal.</div>
+      </div>
+
+      <h3>2. Attendre ~30 secondes, puis vérifier depuis le laptop</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — laptop (host)</div>
+        <pre><code><span class="cm"># Les 3 nœuds doivent être Ready</span>
+kubectl get nodes</code></pre>
+      </div>
+      <div class="expected">
+        <div class="expected-label">✓ Résultat attendu — cluster de nouveau opérationnel</div>
+        <pre><code><span class="em">NAME             STATUS   ROLES                  AGE    VERSION
+honks-master     Ready    control-plane,master   3d     v1.29.x+k3s1
+honks-worker-1   Ready    &lt;none&gt;                 3d     v1.29.x+k3s1
+honks-worker-2   Ready    &lt;none&gt;                 3d     v1.29.x+k3s1</span>
+<span class="dim">
+# AGE = depuis l'installation initiale, pas depuis le redémarrage — c'est normal.
+# Si STATUS = NotReady : attendre encore 30-60 sec, les nœuds rejoignent le master progressivement.</span></code></pre>
+      </div>
+
+      <h3>3. Vérifier que les pods sont remontés</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — laptop (host)</div>
+        <pre><code><span class="cm"># Vérifier tous les namespaces d'un coup</span>
+kubectl get pods -A</code></pre>
+      </div>
+      <div class="expected">
+        <div class="expected-label">✓ Résultat attendu — tous les pods Running</div>
+        <pre><code><span class="em">NAMESPACE          NAME                         READY   STATUS    RESTARTS
+honks-app          honks-api-xxx                1/1     Running   1
+honks-app          honks-api-yyy                1/1     Running   1
+honks-app          honks-web-xxx                1/1     Running   1
+honks-app          honks-web-yyy                1/1     Running   1
+honks-app          honks-web-zzz                1/1     Running   1
+honks-db           honks-db-1                   1/1     Running   1
+honks-db           honks-db-2                   1/1     Running   1
+honks-db           honks-db-3                   1/1     Running   1
+honks-monitoring   prometheus-xxx               1/1     Running   1
+honks-monitoring   grafana-xxx                  1/1     Running   1</span>
+<span class="dim">
+# RESTARTS = 1 c'est normal — chaque pod a redémarré une fois au boot de la VM.
+# STATUS = CrashLoopBackOff → voir étape 4 ci-dessous.</span></code></pre>
+      </div>
+
+      <h3>4. Ce qui est automatique vs manuel après un reboot</h3>
+      <div class="callout success">
+        <span class="callout-icon">✓</span>
+        <div>
+          <strong>Automatique (rien à faire) :</strong><br>
+          k3s et k3s-agent démarrent via systemd au boot des VMs · Pods API, Web, Monitoring se relancent seuls · PVCs PostgreSQL restent attachés (données conservées) · Secrets et ConfigMaps persistent
+        </div>
+      </div>
+      <div class="callout warn">
+        <span class="callout-icon">⚠</span>
+        <div>
+          <strong>Manuel si PostgreSQL pods en <code>Completed</code> après reboot</strong><br>
+          L'opérateur CloudNativePG peut ne pas recréer les pods s'ils se sont arrêtés proprement (exit 0). Fix :<br>
+          <code>kubectl delete pod honks-db-1 honks-db-2 honks-db-3 -n honks-db</code><br>
+          L'opérateur les recrée immédiatement et rattache les PVCs — données conservées.
+        </div>
+      </div>
+      <div class="callout warn">
+        <span class="callout-icon">⚠</span>
+        <div>
+          <strong>Manuel si API en CrashLoop après reboot de la DB</strong><br>
+          Si l'API redémarre avant que la DB soit prête, elle peut rester en CrashLoopBackOff même quand la DB est revenue. Fix :<br>
+          <code>kubectl rollout restart deployment/honks-api -n honks-app</code>
+        </div>
+      </div>
+      <div class="callout warn">
+        <span class="callout-icon">⚠</span>
+        <div>
+          <strong>Manuel si DiskPressure après reboot</strong><br>
+          Si le disque est trop plein, kubelet expulse tous les pods non-critiques. Voir la section "Nettoyage disque" ci-dessous.
+        </div>
+      </div>
+
+      <h3>5. Si un pod est en erreur</h3>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — laptop (host)</div>
+        <pre><code><span class="cm"># Vue globale de tous les pods de tous les namespaces</span>
+kubectl get pods -A
+
+<span class="cm"># Logs du pod en erreur</span>
+kubectl logs &lt;nom-du-pod&gt; -n &lt;namespace&gt;
+
+<span class="cm"># Logs du container précédent (avant le dernier crash)</span>
+kubectl logs &lt;nom-du-pod&gt; -n &lt;namespace&gt; -p
+
+<span class="cm"># Événements K8s du pod (section Events en bas)</span>
+kubectl describe pod &lt;nom-du-pod&gt; -n &lt;namespace&gt;
+
+<span class="cm"># Forcer le redémarrage d'un Deployment</span>
+kubectl rollout restart deployment/&lt;nom&gt; -n &lt;namespace&gt;
+
+<span class="cm"># Nettoyer les pods Failed/Evicted qui s'accumulent</span>
+kubectl delete pods --field-selector=status.phase=Failed -n &lt;namespace&gt;</code></pre>
+      </div>
+
+      <h3>6. Nettoyage disque si DiskPressure</h3>
+      <p>Si <code>kubectl describe nodes | grep DiskPressure</code> affiche <code>True</code>, les pods sont expulsés et k8s refuse d'en scheduler de nouveaux. À faire sur chaque node en pression :</p>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — sur la VM concernée (honks-master ou honks-worker-X)</div>
+        <pre><code><span class="cm"># Vérifier l'espace</span>
+df -h /
+
+<span class="cm"># 1. Supprimer les vieilles révisions snap</span>
+snap list --all | awk '/disabled/{print $1, $3}' | while read n r; do
+  sudo snap remove "$n" --revision="$r"
+done
+
+<span class="cm"># 2. Purger Docker (inutile sur les nodes k3s)</span>
+sudo docker system prune -a -f
+
+<span class="cm"># 3. Vider le cache snapd</span>
+sudo rm -rf /var/lib/snapd/cache/*
+
+<span class="cm"># 4. Réduire les logs systemd</span>
+sudo journalctl --vacuum-size=100M
+
+<span class="cm"># Puis forcer kubelet à réévaluer la pression (restart k3s)</span>
+<span class="cm"># Sur le master :</span>
+sudo systemctl restart k3s
+<span class="cm"># Sur un worker :</span>
+sudo systemctl restart k3s-agent
+
+<span class="cm"># Vérifier depuis le laptop que la pression est retombée</span>
+kubectl describe nodes | grep -E "Hostname:|DiskPressure"</code></pre>
+      </div>
+      <div class="callout info">
+        <span class="callout-icon">ℹ</span>
+        <div>Une fois la pression retombée, scaler les deployments qui avaient été mis à 0 : <code>kubectl scale deployment grafana prometheus --replicas=1 -n honks-monitoring</code></div>
+      </div>
+
+      <h3>7. Si kubectl ne répond pas</h3>
+      <p>Le master n'est peut-être pas encore prêt. Vérifier sur la VM :</p>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — honks-master</div>
+        <pre><code>sudo systemctl status k3s
+<span class="cm"># Si "inactive" ou "failed" :</span>
+sudo systemctl start k3s</code></pre>
+      </div>
+
+      <h3>8. Si les IPs des VMs ont changé</h3>
+      <div class="callout warn">
+        <span class="callout-icon">⚠</span>
+        <div>Si virt-manager a réassigné des IPs différentes après redémarrage, le kubeconfig et <code>/etc/hosts</code> pointent vers les mauvaises adresses.</div>
+      </div>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — honks-master</div>
+        <pre><code><span class="cm"># Vérifier la nouvelle IP du master</span>
+ip addr show | grep "inet " | grep -v 127</code></pre>
+      </div>
+      <div class="code-block">
+        <div class="code-label"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span> bash — laptop (host)</div>
+        <pre><code><span class="cm"># Mettre à jour le kubeconfig avec la nouvelle IP</span>
+sed -i 's/&lt;ANCIENNE_IP&gt;/&lt;NOUVELLE_IP&gt;/g' ~/.kube/config
+
+<span class="cm"># Mettre à jour /etc/hosts aussi</span>
+sudo nano /etc/hosts
+<span class="cm"># Modifier la ligne honks-master avec la nouvelle IP</span></code></pre>
+      </div>
+
+      <div class="callout success">
+        <span class="callout-icon">✓</span>
+        <div>Pour éviter les changements d'IP : dans virt-manager, configurer une IP statique sur chaque VM (via <code>/etc/netplan/</code> sur Ubuntu) ou réserver l'IP dans la config DHCP du réseau virtuel.</div>
+      </div>
+    </section>
+
+    <hr>
+
+    <!-- ── Glossaire ── -->
+    <section id="glossaire">
+      <h2><span class="step-num">?</span> Glossaire des commandes</h2>
+      <p>Toutes les commandes rencontrées dans ce guide, expliquées simplement.</p>
+
+      <h3>kubectl — piloter le cluster</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Commande</th><th>Ce qu'elle fait</th><th>Où</th></tr></thead>
+          <tbody>
+            <tr><td><code>kubectl get nodes</code></td><td>Liste les machines du cluster (master + workers) et leur état Ready/NotReady</td><td>laptop</td></tr>
+            <tr><td><code>kubectl get pods -A</code></td><td>Liste tous les pods de <strong>tous</strong> les namespaces d'un coup — vue globale rapide pour diagnostiquer l'état du cluster</td><td>laptop</td></tr>
+            <tr><td><code>kubectl get pods -n &lt;ns&gt;</code></td><td>Liste les conteneurs actifs dans un namespace. <code>-n</code> = <code>--namespace</code>. Sans <code>-n</code>, affiche le namespace <code>default</code> (pas honks-app !)</td><td>laptop</td></tr>
+            <tr><td><code>kubectl get pods -n &lt;ns&gt; -w</code></td><td>Idem mais en temps réel — reste ouvert et affiche les changements d'état au fur et à mesure (<code>-w</code> = watch)</td><td>laptop</td></tr>
+            <tr><td><code>kubectl apply -f &lt;fichier.yaml&gt;</code></td><td>Crée ou met à jour les ressources K8s décrites dans le YAML. Idempotent : peut être relancé sans risque</td><td>laptop</td></tr>
+            <tr><td><code>kubectl apply -f &lt;dossier/&gt;</code></td><td>Applique tous les fichiers YAML d'un dossier d'un coup</td><td>laptop</td></tr>
+            <tr><td><code>kubectl delete pod &lt;nom&gt; -n &lt;ns&gt;</code></td><td>Supprime un pod. Le Deployment le recrée automatiquement — utilisé pour tester la résilience</td><td>laptop</td></tr>
+            <tr><td><code>kubectl describe pod &lt;nom&gt; -n &lt;ns&gt;</code></td><td>Affiche tous les détails d'un pod : état, événements, erreurs. Section <code>Events</code> en bas = première chose à regarder si ça plante</td><td>laptop</td></tr>
+            <tr><td><code>kubectl logs &lt;nom&gt; -n &lt;ns&gt;</code></td><td>Affiche les logs stdout du conteneur — équivalent de <code>docker logs</code></td><td>laptop</td></tr>
+            <tr><td><code>kubectl exec -it &lt;pod&gt; -n &lt;ns&gt; -- &lt;cmd&gt;</code></td><td>Lance une commande dans un pod en cours d'exécution. <code>-it</code> = mode interactif (comme <code>docker exec -it</code>)</td><td>laptop</td></tr>
+            <tr><td><code>kubectl scale deployment &lt;nom&gt; --replicas=N</code></td><td>Change le nombre de copies (pods) d'un Deployment à chaud, sans redémarrage</td><td>laptop</td></tr>
+            <tr><td><code>kubectl rollout status deployment/&lt;nom&gt;</code></td><td>Attend qu'un Deployment ait fini de se déployer et confirme le succès ou l'échec</td><td>laptop</td></tr>
+            <tr><td><code>kubectl rollout restart deployment/&lt;nom&gt; -n &lt;ns&gt;</code></td><td>Force un redémarrage progressif de tous les pods d'un Deployment (rolling restart). Utile pour forcer le pull d'une nouvelle image <code>:latest</code> sans changer le manifest</td><td>laptop</td></tr>
+            <tr><td><code>kubectl scale deployment &lt;a&gt; &lt;b&gt; --replicas=N -n &lt;ns&gt;</code></td><td>Change le nombre de replicas de un ou plusieurs Deployments. <code>--replicas=0</code> stoppe complètement les pods (utile pour libérer des ressources pendant un DiskPressure)</td><td>laptop</td></tr>
+            <tr><td><code>kubectl delete pods --field-selector=status.phase=Failed -n &lt;ns&gt;</code></td><td>Supprime tous les pods en état Failed/Evicted dans un namespace. Utile pour nettoyer les pods morts qui s'accumulent après un DiskPressure</td><td>laptop</td></tr>
+            <tr><td><code>kubectl logs &lt;pod&gt; -n &lt;ns&gt; -p</code></td><td>Affiche les logs du <strong>container précédent</strong> (avant le dernier crash) — indispensable quand le pod est en CrashLoop et que les logs actuels sont vides</td><td>laptop</td></tr>
+            <tr><td><code>kubectl set image deployment/&lt;nom&gt; &lt;c&gt;=&lt;image&gt;</code></td><td>Met à jour l'image d'un conteneur dans un Deployment — déclenche un rolling update automatique</td><td>laptop</td></tr>
+            <tr><td><code>kubectl wait --for=condition=ready pod/&lt;nom&gt;</code></td><td>Bloque jusqu'à ce qu'un pod soit Ready — utile dans les scripts pour enchaîner les commandes</td><td>laptop</td></tr>
+            <tr><td><code>kubectl get namespaces</code></td><td>Liste tous les namespaces du cluster (compartiments logiques qui isolent les ressources)</td><td>laptop</td></tr>
+            <tr><td><code>kubectl get svc -n &lt;ns&gt;</code></td><td>Liste les Services du namespace — montre les IPs internes et ports exposés</td><td>laptop</td></tr>
+            <tr><td><code>kubectl port-forward svc/&lt;nom&gt; &lt;local&gt;:&lt;remote&gt; -n &lt;ns&gt;</code></td><td>Redirige un port du cluster vers ta machine locale — permet d'accéder à Grafana, Prometheus etc. sans Ingress</td><td>laptop</td></tr>
+            <tr><td><code>kubectl create secret generic &lt;nom&gt; --from-literal=KEY=VAL</code></td><td>Crée un Secret K8s (valeurs chiffrées en base64) sans passer par un fichier YAML — évite de committer des mots de passe</td><td>laptop</td></tr>
+            <tr><td><code>kubectl create secret tls &lt;nom&gt; --cert=f --key=f</code></td><td>Crée un Secret de type TLS à partir d'un certificat et sa clé privée — utilisé par l'Ingress pour le HTTPS</td><td>laptop</td></tr>
+            <tr><td><code>kubectl apply -R -f &lt;dossier/&gt;</code></td><td>Applique tous les fichiers YAML d'un dossier <strong>récursivement</strong> (descend dans les sous-dossiers). Sans <code>-R</code>, les sous-dossiers sont ignorés</td><td>laptop</td></tr>
+            <tr><td><code>kubectl apply --server-side -f &lt;url&gt;</code></td><td>Applique un manifest en laissant le serveur gérer les conflits de champs — recommandé pour installer des opérateurs (CRDs volumineuses)</td><td>laptop</td></tr>
+            <tr><td><code>kubectl get pvc -n &lt;ns&gt;</code></td><td>Liste les PersistentVolumeClaims — les "demandes de disque" faites par les pods. STATUS=Bound = disque alloué</td><td>laptop</td></tr>
+            <tr><td><code>kubectl get pv</code></td><td>Liste les PersistentVolumes — les disques physiques alloués sur les nodes. Pas de <code>-n</code> car les PV sont globaux (pas dans un namespace)</td><td>laptop</td></tr>
+            <tr><td><code>kubectl describe pv &lt;nom&gt;</code></td><td>Détails d'un PV, notamment sa <code>Node Affinity</code> — indique sur quel node physique le disque a été créé (utile pour diagnostiquer les problèmes de scheduling)</td><td>laptop</td></tr>
+            <tr><td><code>kubectl delete pvc --all -n &lt;ns&gt;</code></td><td>Supprime tous les PVCs d'un namespace. Les PVs associés (si RECLAIM POLICY=Delete) sont supprimés automatiquement</td><td>laptop</td></tr>
+            <tr><td><code>kubectl get cluster -n &lt;ns&gt;</code></td><td>Liste les clusters PostgreSQL CloudNativePG. Affiche INSTANCES, READY, STATUS et PRIMARY — commande spécifique à l'opérateur CNPG</td><td>laptop</td></tr>
+            <tr><td><code>kubectl delete cluster &lt;nom&gt; -n &lt;ns&gt;</code></td><td>Supprime un cluster CloudNativePG (et ses pods). Les PVCs ne sont PAS supprimés automatiquement — les supprimer séparément si nécessaire</td><td>laptop</td></tr>
+            <tr><td><code>kubectl apply --dry-run=client -f &lt;fichier&gt;</code></td><td>Valide le YAML sans rien créer sur le cluster — idéal pour vérifier avant d'appliquer</td><td>laptop</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>k3s / systemd — gérer les services</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Commande</th><th>Ce qu'elle fait</th><th>Où</th></tr></thead>
+          <tbody>
+            <tr><td><code>sudo systemctl status k3s</code></td><td>Affiche l'état du service k3s sur le master (actif, en erreur, logs récents)</td><td>honks-master</td></tr>
+            <tr><td><code>sudo systemctl status k3s-agent</code></td><td>Idem pour le service agent sur les workers</td><td>worker-1 / worker-2</td></tr>
+            <tr><td><code>sudo journalctl -u k3s -n 50</code></td><td>Affiche les 50 dernières lignes de logs du service k3s — première commande à lancer en cas de problème</td><td>master ou worker</td></tr>
+            <tr><td><code>sudo journalctl -u k3s-agent -f</code></td><td>Logs de l'agent en temps réel (<code>-f</code> = follow, comme <code>tail -f</code>)</td><td>worker-1 / worker-2</td></tr>
+            <tr><td><code>/usr/local/bin/k3s-agent-uninstall.sh</code></td><td>Désinstalle proprement k3s-agent d'un worker — à lancer avant de réinstaller avec un nouveau token</td><td>worker-1 / worker-2</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Réseau et TLS</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Commande</th><th>Ce qu'elle fait</th><th>Où</th></tr></thead>
+          <tbody>
+            <tr><td><code>ip addr show</code></td><td>Liste toutes les interfaces réseau et leurs IPs. Chercher la ligne <code>inet 192.168.x.x</code> sur l'interface principale (ens3, eth0…)</td><td>toute VM</td></tr>
+            <tr><td><code>ping -c 3 &lt;ip-ou-nom&gt;</code></td><td>Envoie 3 paquets pour tester la connectivité. <code>-c 3</code> = count, s'arrête après 3 (sinon boucle indéfiniment)</td><td>toute VM</td></tr>
+            <tr><td><code>nc -zv &lt;ip&gt; &lt;port&gt;</code></td><td>Teste si un port TCP est ouvert sur une machine distante. <code>-z</code> = sans envoyer de données, <code>-v</code> = verbose</td><td>worker vers master</td></tr>
+            <tr><td><code>openssl req -x509 ...</code></td><td>Génère un certificat TLS auto-signé (paire clé + certificat). Valide localement, les navigateurs affichent un avertissement</td><td>laptop</td></tr>
+            <tr><td><code>curl -k https://&lt;url&gt;</code></td><td>Fait une requête HTTPS. <code>-k</code> ignore les erreurs de certificat auto-signé — nécessaire en local</td><td>laptop</td></tr>
+            <tr><td><code>scp &lt;src&gt; &lt;dest&gt;</code></td><td>Copie un fichier via SSH entre deux machines. Format : <code>user@ip:/chemin/distant /chemin/local</code></td><td>laptop vers master</td></tr>
+            <tr><td><code>sudo tee -a /etc/hosts</code></td><td>Ajoute des lignes dans /etc/hosts (<code>-a</code> = append). Permet de résoudre un nom de domaine local sans vrai DNS</td><td>laptop + toute VM</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Disque & maintenance des nodes</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Commande</th><th>Ce qu'elle fait</th><th>Où</th></tr></thead>
+          <tbody>
+            <tr><td><code>df -h</code></td><td>Affiche l'espace disque de tous les filesystems en format lisible. <code>Use% &gt; 85%</code> → risque de DiskPressure k8s</td><td>toute VM</td></tr>
+            <tr><td><code>du -sh &lt;dossier&gt;</code></td><td>Taille totale d'un dossier. Utile pour identifier ce qui prend de la place (<code>du -sh /var/lib/*</code>)</td><td>toute VM</td></tr>
+            <tr><td><code>sudo crictl rmi --prune</code></td><td>Supprime les images containerd non utilisées par un conteneur actif (images orphelines du cache k3s)</td><td>toute VM</td></tr>
+            <tr><td><code>sudo docker system prune -a -f</code></td><td>Supprime toutes les images, conteneurs et volumes Docker inutilisés. Docker ne sert à rien sur les nodes k3s — on peut tout purger</td><td>toute VM</td></tr>
+            <tr><td><code>sudo journalctl --vacuum-size=100M</code></td><td>Réduit les logs systemd archivés pour ne garder que 100M. Libère de l'espace sans impacter les logs en cours</td><td>toute VM</td></tr>
+            <tr><td><code>snap list --all</code></td><td>Liste toutes les versions snap installées, y compris les anciennes (marquées <code>disabled</code>) qui prennent de la place</td><td>toute VM</td></tr>
+            <tr><td><code>sudo snap remove &lt;nom&gt; --revision=&lt;rev&gt;</code></td><td>Supprime une révision spécifique d'un paquet snap. Les révisions <code>disabled</code> sont des vieilles versions inutiles</td><td>toute VM</td></tr>
+            <tr><td><code>sudo systemctl restart k3s</code></td><td>Redémarre k3s sur le master. Force kubelet à réévaluer DiskPressure et les conditions du node immédiatement</td><td>honks-master</td></tr>
+            <tr><td><code>sudo systemctl restart k3s-agent</code></td><td>Redémarre k3s-agent sur un worker. Même effet que ci-dessus pour les workers</td><td>honks-worker-X</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Système</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Commande</th><th>Ce qu'elle fait</th><th>Où</th></tr></thead>
+          <tbody>
+            <tr><td><code>sudo swapoff -a</code></td><td>Désactive le swap immédiatement. Kubernetes l'exige : le swap perturbe la gestion mémoire des conteneurs</td><td>toute VM</td></tr>
+            <tr><td><code>sudo sed -i '/ swap / s/^/#/' /etc/fstab</code></td><td>Commente la ligne swap dans fstab pour que le swap reste désactivé après redémarrage</td><td>toute VM</td></tr>
+            <tr><td><code>sudo hostnamectl set-hostname &lt;nom&gt;</code></td><td>Renomme la machine. Effectif immédiatement, persiste après redémarrage</td><td>toute VM</td></tr>
+            <tr><td><code>swapon --show</code></td><td>Liste les espaces swap actifs. Sortie vide = swap désactivé = OK pour k8s</td><td>toute VM</td></tr>
+            <tr><td><code>cat /var/lib/rancher/k3s/server/node-token</code></td><td>Affiche le token complet du cluster k3s — à copier intégralement (avec la partie <code>::server:...</code>) pour joindre les workers</td><td>honks-master</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+  /* ── Scroll progress ── */
+  window.addEventListener('scroll', () => {
+    const doc = document.documentElement;
+    const pct = window.scrollY / (doc.scrollHeight - doc.clientHeight);
+    document.getElementById('progress').style.transform = `scaleX(${Math.min(pct, 1)})`;
+  });
+
+  /* ── Architecture diagram (Canvas) ── */
+  (function() {
+    const canvas = document.getElementById('archCanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+    ctx.scale(dpr, dpr);
+
+    const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches ||
+                   document.documentElement.getAttribute('data-theme') === 'dark';
+
+    const c = {
+      bg: isDark ? '#090D18' : '#0B0F1A',
+      surface: isDark ? '#111827' : '#111827',
+      border: '#1E2D45',
+      text: '#DDE6F5',
+      muted: '#6B82A0',
+      accent: '#4A8FE7',
+      green: '#22C55E',
+      yellow: '#F59E0B',
+    };
+
+    ctx.fillStyle = c.bg;
+    ctx.fillRect(0, 0, W, H);
+
+    function roundRect(x, y, w, h, r, fill, stroke) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+    }
+
+    function label(text, x, y, color, size, weight) {
+      ctx.fillStyle = color || c.text;
+      ctx.font = `${weight||'normal'} ${size||11}px "SF Mono", Consolas, monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillText(text, x, y);
+    }
+
+    function arrow(x1, y1, x2, y2, col) {
+      col = col || c.muted;
+      ctx.beginPath();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
+      ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      ctx.beginPath();
+      ctx.fillStyle = col;
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - 8*Math.cos(angle-0.4), y2 - 8*Math.sin(angle-0.4));
+      ctx.lineTo(x2 - 8*Math.cos(angle+0.4), y2 - 8*Math.sin(angle+0.4));
+      ctx.closePath(); ctx.fill();
+    }
+
+    /* Client */
+    roundRect(10, 200, 90, 36, 8, '#4A8FE720', c.accent);
+    label('Client', 55, 222, c.accent, 12, 'bold');
+    label('navigateur', 55, 233, c.muted, 9);
+
+    /* Master node */
+    roundRect(130, 60, 170, 340, 12, '#111827', '#1E2D45');
+    label('honks-master', 215, 82, c.muted, 9);
+    label('Control Plane', 215, 94, c.muted, 9);
+
+    /* Traefik */
+    roundRect(148, 110, 134, 38, 6, '#4A8FE718', c.accent);
+    label('Traefik Ingress', 215, 131, c.accent, 11, 'bold');
+    label('HTTPS · honks.local', 215, 143, c.muted, 9);
+
+    /* k8s API */
+    roundRect(148, 165, 134, 38, 6, '#22222E', '#1E2D45');
+    label('k8s API Server', 215, 185, c.text, 11);
+    label('CoreDNS · scheduler', 215, 197, c.muted, 9);
+
+    /* Worker 1 */
+    roundRect(340, 30, 160, 400, 12, '#111827', '#1E2D45');
+    label('honks-worker-1', 420, 52, c.muted, 9);
+
+    roundRect(356, 65, 128, 38, 6, '#4A8FE718', c.accent);
+    label('honks-api (pod 1)', 420, 84, c.text, 10);
+    label('2 replicas · port 3000', 420, 96, c.muted, 9);
+
+    roundRect(356, 118, 128, 38, 6, '#22C55E18', c.green);
+    label('honks-web (pod 1)', 420, 137, c.text, 10);
+    label('3 replicas · port 3001', 420, 149, c.muted, 9);
+
+    /* PostgreSQL primary */
+    roundRect(356, 175, 128, 42, 6, '#F59E0B20', c.yellow);
+    label('honks-db-1', 420, 194, c.yellow, 11, 'bold');
+    label('PRIMARY · PostgreSQL', 420, 207, c.yellow, 9);
+
+    roundRect(356, 232, 128, 38, 6, '#22222E', '#1E2D45');
+    label('PVC: honks-db-1', 420, 252, c.muted, 9);
+    label('5 Gi · local-path', 420, 264, c.muted, 9);
+
+    /* Prometheus */
+    roundRect(356, 285, 128, 38, 6, '#22222E', '#1E2D45');
+    label('prometheus', 420, 305, c.text, 10);
+    label('+ grafana · monitoring', 420, 317, c.muted, 9);
+
+    /* Worker 2 */
+    roundRect(540, 30, 160, 400, 12, '#111827', '#1E2D45');
+    label('honks-worker-2', 620, 52, c.muted, 9);
+
+    roundRect(556, 65, 128, 38, 6, '#4A8FE718', c.accent);
+    label('honks-api (pod 2)', 620, 84, c.text, 10);
+
+    roundRect(556, 118, 128, 38, 6, '#22C55E18', c.green);
+    label('honks-web (pods 2,3)', 620, 137, c.text, 10);
+
+    roundRect(556, 175, 128, 42, 6, '#22222E', '#1E2D45');
+    label('honks-db-2', 620, 194, c.text, 11, 'bold');
+    label('REPLICA', 620, 207, c.muted, 9);
+
+    roundRect(556, 232, 128, 42, 6, '#22222E', '#1E2D45');
+    label('honks-db-3', 620, 251, c.text, 11, 'bold');
+    label('REPLICA', 620, 264, c.muted, 9);
+
+    roundRect(556, 290, 128, 38, 6, '#22222E', '#1E2D45');
+    label('PVC: honks-db-2', 620, 308, c.muted, 9);
+    label('PVC: honks-db-3', 620, 320, c.muted, 9);
+
+    /* Arrows */
+    arrow(100, 218, 148, 129, c.accent);      /* client → traefik */
+    arrow(282, 129, 356, 84, c.accent);       /* traefik → api-w1 */
+    arrow(282, 129, 356, 137, c.green);       /* traefik → web-w1 */
+    arrow(282, 129, 556, 84, c.accent);       /* traefik → api-w2 */
+    arrow(282, 129, 556, 137, c.green);       /* traefik → web-w2 */
+    arrow(420, 103, 420, 175, c.muted);       /* api → postgres primary */
+    arrow(484, 196, 556, 190, '#F59E0B88');   /* replication */
+    arrow(484, 196, 556, 255, '#F59E0B88');
+  })();
+</script>

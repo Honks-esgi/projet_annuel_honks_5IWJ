@@ -12,6 +12,7 @@ import { EventsGateway } from '../events/events.gateway';
 import { UsersService } from '../users/users.service';
 import { Friendship, FriendshipStatus } from './friendship.entity';
 import { FriendsService } from './friends.service';
+import { PushService } from '../notifications/push.service';
 
 const FID = '99999999-9999-4999-8999-999999999999';
 const makeFriendship = (overrides: Partial<Friendship> = {}): Friendship => ({
@@ -43,6 +44,10 @@ describe('FriendsService', () => {
         {
           provide: EventsGateway,
           useValue: { emit: jest.fn(), emitToMany: jest.fn() },
+        },
+        {
+          provide: PushService,
+          useValue: { send: jest.fn().mockResolvedValue(undefined) },
         },
       ],
     }).compile();

@@ -11,7 +11,12 @@ import {
   Query,
 } from '@nestjs/common';
 import { CurrentUserId } from '../common/decorators/current-user-id.decorator';
-import { MessageDto, SendMessageDto } from './dto/message.dto';
+import {
+  ConversationSummaryDto,
+  MessageDto,
+  ReactMessageDto,
+  SendMessageDto,
+} from './dto/message.dto';
 import { MessagesService } from './messages.service';
 
 @Controller('messages')
@@ -25,6 +30,13 @@ export class MessagesController {
     @Body() dto: SendMessageDto,
   ): Promise<MessageDto> {
     return this.messagesService.send(userId, dto);
+  }
+
+  @Get('conversations')
+  getConversations(
+    @CurrentUserId() userId: string,
+  ): Promise<ConversationSummaryDto[]> {
+    return this.messagesService.getConversations(userId);
   }
 
   @Get('conversation/:userId')
@@ -49,5 +61,15 @@ export class MessagesController {
     @Param('userId', ParseUUIDPipe) otherUserId: string,
   ): Promise<void> {
     return this.messagesService.markRead(currentUserId, otherUserId);
+  }
+
+  @Post(':id/react')
+  @HttpCode(HttpStatus.OK)
+  react(
+    @CurrentUserId() userId: string,
+    @Param('id', ParseUUIDPipe) messageId: string,
+    @Body() dto: ReactMessageDto,
+  ): Promise<MessageDto> {
+    return this.messagesService.toggleReaction(userId, messageId, dto.emoji);
   }
 }

@@ -1,4 +1,4 @@
-import { IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsIn, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export class SendMessageDto {
   @IsUUID()
@@ -9,6 +9,17 @@ export class SendMessageDto {
   content: string;
 }
 
+export class ReactMessageDto {
+  @IsIn(['👍', '👎', '❤️', '😢', '😊'])
+  emoji: string;
+}
+
+export class ReactionDto {
+  emoji: string;
+  count: number;
+  mine: boolean;
+}
+
 export class MessageDto {
   id: string;
   senderId: string;
@@ -16,4 +27,16 @@ export class MessageDto {
   content: string;
   createdAt: Date;
   readAt: Date | null;
+  reactions: ReactionDto[];
+}
+
+export class ConversationSummaryDto {
+  userId: string;
+  username: string;
+  firstName: string;
+  lastName: string;
+  avatarUrl: string | null;
+  lastMessage: string;
+  lastMessageAt: Date;
+  unreadCount: number;
 }

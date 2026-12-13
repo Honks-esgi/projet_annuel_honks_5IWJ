@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useAuthStore } from '../store/auth';
@@ -17,11 +17,12 @@ import { api } from '../lib/api';
 import { toReceivedHonks, type ReceivedHonk } from '../lib/honks';
 import { toUiStatus, type ApiUserStatus } from '../lib/user-status';
 import type { ApiGameDto, ApiFriendDto, ApiHonkDto, ApiSessionDto } from '../lib/api-types';
-import { fullName } from '../lib/format';
 
 export function DashboardScreen() {
   const user = useAuthStore((s) => s.user);
   const unreadHonks = useNotifStore((s) => s.unreadHonks);
+  const messageBadge = useNotifStore((s) => Object.values(s.unreadMessages).reduce((a, b) => a + b, 0));
+  const unreadSessionMessages = useNotifStore((s) => s.unreadSessionMessages);
   const pendingFriendRequests = useNotifStore((s) => s.pendingFriendRequests);
   const honksVersion = useNotifStore((s) => s.honksVersion);
   const friendsVersion = useNotifStore((s) => s.friendsVersion);
@@ -53,21 +54,24 @@ export function DashboardScreen() {
         const gameMap = new Map(games.map((g) => [g.igdbId, g]));
         const mapped = toReceivedHonks(honks, user?.id ?? '', { friends });
 
-        const mappedSessions: SessionData[] = sessions.map((s) => {
-          const game = gameMap.get(s.gameId);
-          return {
-            id: s.id,
-            game: game?.name ?? '?',
-            coverUrl: game?.coverUrl ?? null,
-            players: s.participants.map((p) => ({ id: p.userId, role: p.role, avatarUrl: p.avatarUrl ?? null })),
-          };
-        });
+        const mappedSessions: SessionData[] = sessions.map((s) => ({
+          id: s.id,
+          game: s.gameName || (gameMap.get(s.gameId)?.name ?? '?'),
+          coverUrl: s.gameCoverUrl ?? gameMap.get(s.gameId)?.coverUrl ?? null,
+          startedAt: s.startedAt,
+          players: s.participants.map((p) => ({
+            id: p.userId,
+            role: p.role,
+            avatarUrl: p.avatarUrl ?? null,
+            username: p.username,
+          })),
+        }));
 
         const mappedFriends: FriendItem[] = friends
           .filter((f) => f.status === 'ONLINE' || f.status === 'AWAY')
           .map((f) => ({
             id: f.userId,
-            name: fullName(f),
+            name: f.username,
             status: toUiStatus(f.status as ApiUserStatus),
             avatarUrl: f.avatarUrl,
           }));
@@ -109,14 +113,27 @@ export function DashboardScreen() {
     }
   };
 
-  const leaveSession = async (session: SessionData) => {
+  const leaveSession = (session: SessionData) => {
     const isHost = session.players.some((p) => p.id === user?.id && p.role === 'HOST');
-    try {
-      await api.delete(isHost ? `/sessions/${session.id}/disband` : `/sessions/${session.id}/leave`);
-      setActiveSessions((prev) => prev.filter((s) => s.id !== session.id));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Impossible de quitter la session');
-    }
+    const title = isHost ? 'Terminer la session ?' : 'Quitter la session ?';
+    const message = isHost
+      ? 'Tu es l\'hôte. Quitter mettra fin à la session pour tous les joueurs.'
+      : 'Es-tu sûr de vouloir quitter cette session ?';
+    Alert.alert(title, message, [
+      { text: 'Annuler', style: 'cancel' },
+      {
+        text: 'Quitter',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await api.delete(isHost ? `/sessions/${session.id}/disband` : `/sessions/${session.id}/leave`);
+            setActiveSessions((prev) => prev.filter((s) => s.id !== session.id));
+          } catch (e) {
+            setError(e instanceof Error ? e.message : 'Impossible de quitter la session');
+          }
+        },
+      },
+    ]);
   };
 
   const pendingHonks = receivedHonks.filter((h) => h.response === 'PENDING');
@@ -172,7 +189,15 @@ export function DashboardScreen() {
           ) : (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.breakout} contentContainerStyle={styles.sessionsRow}>
               {activeSessions.map((s) => (
-                <SessionCard key={s.id} session={s} onLeave={() => void leaveSession(s)} />
+                <SessionCard
+                  key={s.id}
+                  session={{ ...s, unread: unreadSessionMessages[s.id] ?? 0 }}
+                  onLeave={() => leaveSession(s)}
+                  onPress={() => router.push({
+                    pathname: '/(app)/session/[sessionId]' as any,
+                    params: { sessionId: s.id, gameName: s.game, gameCoverUrl: s.coverUrl ?? '', startedAt: s.startedAt ? String(s.startedAt) : '' },
+                  })}
+                />
               ))}
             </ScrollView>
           )}
@@ -197,7 +222,7 @@ export function DashboardScreen() {
         </View>
       </ScrollView>
 
-      <BottomNavBar activeTab="home" honkBadge={pendingHonks.length} />
+      <BottomNavBar activeTab="home" honkBadge={pendingHonks.length} messageBadge={messageBadge} />
     </SafeAreaView>
   );
 }

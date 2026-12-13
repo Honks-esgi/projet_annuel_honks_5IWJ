@@ -12,6 +12,7 @@ import { GamesService } from '../games/games.service';
 import { SessionsService } from '../sessions/sessions.service';
 import { UID1, UID2, UID3 } from '../test/fixtures';
 import { mockDataSource, mockRepo, MockRepo } from '../test/mock-data-source';
+import { User } from '../users/user.entity';
 import { HonkRecipient, HonkResponse } from './honk-recipient.entity';
 import { Honk, HonkStatus } from './honk.entity';
 import { HonksService } from './honks.service';
@@ -56,10 +57,13 @@ describe('HonksService', () => {
   beforeEach(async () => {
     honks = mockRepo();
     recipients = mockRepo();
+    const users = mockRepo();
+    users.findOne.mockResolvedValue({ id: UID1, username: 'player1' });
     ds = mockDataSource(
       new Map<unknown, MockRepo>([
         [Honk, honks],
         [HonkRecipient, recipients],
+        [User, users],
       ]),
     );
     sessions = {
