@@ -77,7 +77,6 @@ export function SessionScreen({ sessionId, gameName }: Props) {
   // Real-time: append incoming session messages
   useEffect(() => {
     if (!latestSessionMessage || latestSessionMessage.sessionId !== sessionId) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMessages((prev) =>
       prev.some((m) => m.id === latestSessionMessage.id) ? prev : [...prev, latestSessionMessage],
     );

@@ -99,10 +99,10 @@ const styles = StyleSheet.create({
     borderColor:      colors.border,
   },
   cover: {
-    ...StyleSheet.absoluteFill,
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
   },
   coverPlaceholder: {
-    ...StyleSheet.absoluteFill,
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
     alignItems:      'center',
     justifyContent:  'center',
     backgroundColor: colors.card,

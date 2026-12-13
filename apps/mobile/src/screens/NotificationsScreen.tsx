@@ -63,7 +63,6 @@ export function NotificationsScreen() {
     clearHonks();
      
     clearFriendRequests();
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [clearHonks, clearFriendRequests, load, honksVersion, friendsVersion]);
 

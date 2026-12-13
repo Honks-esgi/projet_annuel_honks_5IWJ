@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Animated, Modal, StyleSheet, TouchableOpacity,
   TouchableWithoutFeedback, View,
@@ -35,23 +35,23 @@ function statusColor(status: FriendListItem['status']): string {
 export function FriendProfileSheet({ friend, visible, onClose, onMessage, onRemove }: Props) {
   const insets     = useSafeAreaInsets();
    
-  const slideAnim  = useRef(new Animated.Value(500));
+  const [slideAnim] = useState(() => new Animated.Value(500));
 
   useEffect(() => {
     if (visible) {
-      Animated.spring(slideAnim.current, {
+      Animated.spring(slideAnim, {
         toValue:         0,
         useNativeDriver: true,
         damping:         20,
         stiffness:       180,
       }).start();
     } else {
-      slideAnim.current.setValue(500);
+      slideAnim.setValue(500);
     }
-  }, [visible]);
+  }, [visible, slideAnim]);
 
   const handleClose = () => {
-    Animated.timing(slideAnim.current, {
+    Animated.timing(slideAnim, {
       toValue:         500,
       duration:        220,
       useNativeDriver: true,
@@ -67,8 +67,7 @@ export function FriendProfileSheet({ friend, visible, onClose, onMessage, onRemo
       </TouchableWithoutFeedback>
 
       <Animated.View
-        // eslint-disable-next-line react-hooks/refs
-        style={[styles.sheet, { paddingBottom: insets.bottom + spacing.xl, transform: [{ translateY: slideAnim.current }] }]}
+        style={[styles.sheet, { paddingBottom: insets.bottom + spacing.xl, transform: [{ translateY: slideAnim }] }]}
       >
         <View style={styles.handleWrap}>
           <View style={styles.handle} />
@@ -125,7 +124,7 @@ const AVATAR = 46;
 
 const styles = StyleSheet.create({
   backdrop: {
-    ...StyleSheet.absoluteFill,
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
     backgroundColor: 'rgba(0,0,0,0.72)',
   },
   sheet: {
