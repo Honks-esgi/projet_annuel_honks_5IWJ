@@ -1,5 +1,5 @@
 import { Animated, StyleSheet, TouchableOpacity } from 'react-native';
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { colors } from '../../design/tokens';
 
 type Props = { value: boolean; onValueChange: (v: boolean) => void };
@@ -11,24 +11,20 @@ const PADDING  = 4;
 const TRAVEL   = TRACK_W - THUMB - PADDING * 2;
 
 export function HToggle({ value, onValueChange }: Props) {
-   
-  const animRef = useRef(new Animated.Value(value ? 1 : 0));
+  const [anim] = useState(() => new Animated.Value(value ? 1 : 0));
 
   useEffect(() => {
-    Animated.spring(animRef.current, {
+    Animated.spring(anim, {
       toValue:         value ? 1 : 0,
       useNativeDriver: true,
       damping:         18,
       stiffness:       200,
     }).start();
-  }, [value]);
+  }, [anim, value]);
 
-  // eslint-disable-next-line react-hooks/refs
-  const translateX = animRef.current.interpolate({ inputRange: [0, 1], outputRange: [PADDING, PADDING + TRAVEL] });
-  // eslint-disable-next-line react-hooks/refs
-  const trackBg    = animRef.current.interpolate({ inputRange: [0, 1], outputRange: [colors.card, colors.accent] });
-  // eslint-disable-next-line react-hooks/refs
-  const thumbBg    = animRef.current.interpolate({ inputRange: [0, 1], outputRange: [colors.textMuted, colors.bg] });
+  const translateX = anim.interpolate({ inputRange: [0, 1], outputRange: [PADDING, PADDING + TRAVEL] });
+  const trackBg    = anim.interpolate({ inputRange: [0, 1], outputRange: [colors.card, colors.accent] });
+  const thumbBg    = anim.interpolate({ inputRange: [0, 1], outputRange: [colors.textMuted, colors.bg] });
 
   return (
     <TouchableOpacity activeOpacity={0.8} onPress={() => onValueChange(!value)}>

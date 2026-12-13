@@ -114,7 +114,6 @@ export function FriendsScreen() {
 
   useEffect(() => {
     if (tabIdx !== 2) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setConvsLoading(true);
     setConvsError(null);
     api.get<ApiConversationDto[]>('/messages/conversations')

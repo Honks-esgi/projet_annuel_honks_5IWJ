@@ -56,7 +56,6 @@ export function ConversationScreen({ friendId, friendName, friendAvatarUrl }: Pr
   }, [friendId]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
 
     clearMsgs(friendId);
@@ -66,7 +65,6 @@ export function ConversationScreen({ friendId, friendName, friendAvatarUrl }: Pr
   // reload when a new message arrives via socket
   useEffect(() => {
     if (messagesVersion === 0) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
 
     clearMsgs(friendId);
@@ -77,7 +75,6 @@ export function ConversationScreen({ friendId, friendName, friendAvatarUrl }: Pr
   // apply reaction updates from socket
   useEffect(() => {
     if (!reactionUpdatedMsg) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMessages((prev) => prev.map((m) => m.id === reactionUpdatedMsg.id ? reactionUpdatedMsg : m));
   }, [reactionUpdatedMsg]);
 

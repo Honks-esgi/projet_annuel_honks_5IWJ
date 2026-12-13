@@ -7,4 +7,10 @@ module.exports = defineConfig([
   {
     ignores: ['dist/*', '.expo/**'],
   },
+  {
+    rules: {
+      // setState in effects is a valid pattern for loading state and socket sync
+      'react-hooks/set-state-in-effect': 'off',
+    },
+  },
 ]);
