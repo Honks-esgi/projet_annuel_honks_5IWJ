@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -44,11 +44,10 @@ export function AddFriendSheet({ visible, onClose, onAdded }: Props) {
   const [searchResults, setSearchResults] = useState<ApiPublicUserDto[]>([]);
   const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
    
-  const slideAnim = useRef(new Animated.Value(600));
+  const [slideAnim] = useState(() => new Animated.Value(600));
 
   useEffect(() => {
     if (visible) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setTab('myqr');
        
       setScanned(false);
@@ -62,15 +61,14 @@ export function AddFriendSheet({ visible, onClose, onAdded }: Props) {
       setAddQuery('');
        
       setSearchResults([]);
-      Animated.spring(slideAnim.current, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
+      Animated.spring(slideAnim, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
     } else {
-      Animated.timing(slideAnim.current, { toValue: 600, duration: 200, useNativeDriver: true }).start();
+      Animated.timing(slideAnim, { toValue: 600, duration: 200, useNativeDriver: true }).start();
     }
-  }, [visible]);
+  }, [visible, slideAnim]);
 
   useEffect(() => {
     if (tab !== 'search' || !addQuery.trim()) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSearchResults([]);
       return;
     }
@@ -131,8 +129,7 @@ export function AddFriendSheet({ visible, onClose, onAdded }: Props) {
     <Modal transparent animationType="none" visible={visible} onRequestClose={onClose}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
-      {/* eslint-disable-next-line react-hooks/refs */}
-      <Animated.View style={[styles.sheet, { transform: [{ translateY: slideAnim.current }] }]}>
+      <Animated.View style={[styles.sheet, { transform: [{ translateY: slideAnim }] }]}>
         {/* Handle */}
         <View style={styles.handle} />
 

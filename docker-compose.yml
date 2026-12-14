@@ -71,18 +71,13 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
-      target: dev
+      target: runner
     restart: unless-stopped
     environment:
-      NODE_ENV: development
-      WATCHPACK_POLLING: "true"
+      NODE_ENV: production
+      API_INTERNAL_URL: http://api:3000
     ports:
       - "127.0.0.1:3001:3001"
-    volumes:
-      - ./apps/web:/app/apps/web
-      # keep container node modules
-      - /app/apps/web/node_modules
-      - /app/apps/web/.next
 
   prometheus:
     image: prom/prometheus:v3.5.0
