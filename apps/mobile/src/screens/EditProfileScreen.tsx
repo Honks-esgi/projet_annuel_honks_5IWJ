@@ -45,11 +45,13 @@ export function EditProfileScreen() {
     });
     if (result.canceled) return;
     const asset = result.assets[0];
-    const form = new FormData();
-    // allowsEditing always produces JPEG — force type to avoid HEIC rejection on iOS
-    form.append('avatar', { uri: asset.uri, type: 'image/jpeg', name: 'avatar.jpg' } as any);
     setAvatarLoading(true);
     try {
+      // fetch(uri) reads the local file into a Blob — required on New Architecture
+      // where FormData + file:// URI is unreliable with the JSI fetch implementation
+      const blob = await fetch(asset.uri).then((r) => r.blob());
+      const form = new FormData();
+      form.append('avatar', new File([blob], 'avatar.jpg', { type: 'image/jpeg' }));
       setUser(await api.upload<AuthUser>('/users/me/avatar', form));
     } catch (e) {
       const tooBig = e instanceof ApiError && e.status === 413;
