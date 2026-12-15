@@ -114,16 +114,6 @@ export class UsersService {
             .orWhere('u.lastName ILIKE :pattern', { pattern });
         }),
       )
-      .andWhere(
-        `u.id NOT IN (
-          SELECT f."receiverId" FROM friendship f
-          WHERE f."requesterId" = :requesterId AND f.status = :accepted
-          UNION
-          SELECT f."requesterId" FROM friendship f
-          WHERE f."receiverId" = :requesterId AND f.status = :accepted
-        )`,
-        { accepted: FriendshipStatus.ACCEPTED },
-      )
       .orderBy('u.username', 'ASC')
       .take(SEARCH_LIMIT)
       .getMany();
