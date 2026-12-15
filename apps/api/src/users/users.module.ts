@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { EventsModule } from '../events/events.module';
 import { Friendship } from '../friends/friendship.entity';
 import { UserFavoriteGame } from '../games/user-favorite-game.entity';
+import { MailModule } from '../mail/mail.module';
 import { User } from './user.entity';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
@@ -11,6 +12,7 @@ import { UsersService } from './users.service';
   imports: [
     TypeOrmModule.forFeature([User, Friendship, UserFavoriteGame]),
     EventsModule,
+    MailModule,
   ],
   controllers: [UsersController],
   providers: [UsersService],

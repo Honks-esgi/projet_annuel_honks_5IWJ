@@ -91,6 +91,14 @@ export class EnvironmentVariables {
 
   @IsOptional()
   @IsString()
+  RESEND_API_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  MAIL_FROM?: string;
+
+  @IsOptional()
+  @IsString()
   APP_LATEST_VERSION?: string;
 
   @IsOptional()

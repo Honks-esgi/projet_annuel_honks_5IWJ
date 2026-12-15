@@ -11,6 +11,7 @@ import { Brackets, In, Not, Repository } from 'typeorm';
 import { FriendshipStatus, Friendship } from '../friends/friendship.entity';
 import { UserFavoriteGame } from '../games/user-favorite-game.entity';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { MailService } from '../mail/mail.service';
 import { User, UserRole } from './user.entity';
 
 const OTP_TTL_MS = 15 * 60 * 1000;
@@ -37,6 +38,7 @@ export class UsersService {
     private readonly friendshipRepo: Repository<Friendship>,
     @InjectRepository(UserFavoriteGame)
     private readonly favoriteGameRepo: Repository<UserFavoriteGame>,
+    private readonly mail: MailService,
   ) {}
 
   async findById(id: string): Promise<User> {
@@ -230,7 +232,7 @@ export class UsersService {
 
   async sendVerificationEmail(user: Pick<User, 'id' | 'email'>): Promise<void> {
     const code = await this.generateOtp(user.id);
-    console.log(`[EMAIL OTP] ${user.email} → ${code}`);
+    await this.mail.sendOtp(user.email, code);
   }
 
   // 400 and not 401, the session itself is valid
