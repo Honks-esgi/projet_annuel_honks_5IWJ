@@ -239,7 +239,7 @@ export default function DownloadPage() {
         </div>
       </main>
 
-      <footer className="py-10 bg-canvas flex flex-col items-center gap-2.5">
+      <footer className="py-10 bg-canvas flex flex-col items-center gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/honk-logo.svg"
@@ -249,6 +249,29 @@ export default function DownloadPage() {
         <p className="font-mono text-xs text-text-muted uppercase tracking-widest">
           HONKS 2026
         </p>
+        <nav
+          aria-label="Liens légaux"
+          className="flex flex-wrap items-center justify-center gap-4 font-mono text-xs text-text-secondary"
+        >
+          <Link
+            href="/mentions-legales"
+            className="hover:text-brand-yellow transition-colors"
+          >
+            Mentions légales
+          </Link>
+          <Link
+            href="/confidentialite"
+            className="hover:text-brand-yellow transition-colors"
+          >
+            Confidentialité
+          </Link>
+          <Link
+            href="/cgu"
+            className="hover:text-brand-yellow transition-colors"
+          >
+            CGU
+          </Link>
+        </nav>
       </footer>
     </div>
   );

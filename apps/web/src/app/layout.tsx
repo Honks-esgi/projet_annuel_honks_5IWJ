@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Syne, IBM_Plex_Mono } from "next/font/google";
+import { getSiteUrl } from "@/lib/site-url";
 import "./globals.css";
 
 const syne = Syne({
@@ -17,10 +18,57 @@ const ibmPlexMono = IBM_Plex_Mono({
   display: "swap",
 });
 
+const siteUrl = getSiteUrl();
+
 export const metadata: Metadata = {
-  title: "HONKS — Qui est dispo ce soir ?",
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: "HONKS | Qui est dispo ce soir ?",
+    template: "%s | HONKS",
+  },
   description:
-    "Honks permet de coordonner rapidement des sessions de jeu entre amis : envoie un Honk, tes amis répondent, la session démarre.",
+    "Honks permet de coordonner rapidement des sessions de jeu entre amis. Envoie un Honk, tes amis répondent, la session démarre.",
+  applicationName: "HONKS",
+  keywords: [
+    "Honks",
+    "gaming",
+    "session de jeu",
+    "amis",
+    "application mobile",
+    "lfg",
+    "multiplayer",
+  ],
+  alternates: {
+    canonical: "/",
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
+  openGraph: {
+    type: "website",
+    locale: "fr_FR",
+    url: siteUrl,
+    siteName: "HONKS",
+    title: "HONKS | Qui est dispo ce soir ?",
+    description:
+      "Envoie un Honk à tes amis pour lancer une session de jeu en quelques secondes.",
+    images: [
+      {
+        url: "/android-chrome-512x512.png",
+        width: 512,
+        height: 512,
+        alt: "Logo HONKS",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary",
+    title: "HONKS | Qui est dispo ce soir ?",
+    description:
+      "Envoie un Honk à tes amis pour lancer une session de jeu en quelques secondes.",
+    images: ["/android-chrome-512x512.png"],
+  },
   manifest: "/site.webmanifest",
   icons: {
     icon: [
