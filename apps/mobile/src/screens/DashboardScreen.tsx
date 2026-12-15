@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useAuthStore } from '../store/auth';
@@ -18,6 +18,11 @@ import { toUiStatus, type ApiUserStatus } from '../lib/user-status';
 import type { ApiGameDto, ApiFriendDto, ApiHonkDto, ApiSessionDto } from '../lib/api-types';
 
 export function DashboardScreen() {
+  const { width: windowWidth } = useWindowDimensions();
+  const sessionCardWidth = (count: number) =>
+    count <= 1
+      ? Math.max(280, windowWidth - spacing.xl * 2)
+      : Math.max(300, Math.round(windowWidth * 0.84));
   const user = useAuthStore((s) => s.user);
   const unreadHonks = useNotifStore((s) => s.unreadHonks);
   const unreadSessionMessages = useNotifStore((s) => s.unreadSessionMessages);
@@ -190,6 +195,7 @@ export function DashboardScreen() {
                 <SessionCard
                   key={s.id}
                   session={{ ...s, unread: unreadSessionMessages[s.id] ?? 0 }}
+                  width={sessionCardWidth(activeSessions.length)}
                   onLeave={() => leaveSession(s)}
                   onPress={() => router.push({
                     pathname: '/(app)/session/[sessionId]' as any,
@@ -225,7 +231,7 @@ export function DashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  root:        { flex: 1, backgroundColor: colors.bg },
+  root:        { flex: 1, width: '100%', backgroundColor: colors.bg },
   scroll:      { flex: 1 },
   content:     { padding: spacing.xl, gap: spacing.xl },
   section:     { gap: spacing.md },

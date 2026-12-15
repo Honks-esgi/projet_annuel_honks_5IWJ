@@ -61,10 +61,10 @@ export function HonkCard({ honk, onAccept, onDecline, disabled = false }: Props)
             </View>
           </View>
           <View style={styles.senderInfo}>
-            <HText variant="body" color={colors.textPrimary} style={styles.senderName}>
+            <HText variant="body" color={colors.textPrimary} style={styles.senderName} numberOfLines={1}>
               {honk.from.name.split(' ')[0]}
             </HText>
-            <HText variant="caption" color={colors.textPrimary} style={styles.senderMeta}>
+            <HText variant="caption" color={colors.textPrimary} style={styles.senderMeta} numberOfLines={1}>
               {honk.game} · il y a {honk.sentAt}
             </HText>
           </View>
@@ -99,7 +99,7 @@ export function HonkCard({ honk, onAccept, onDecline, disabled = false }: Props)
               accessibilityLabel={`Honk back à ${honk.from.name} pour ${honk.game}`}
               accessibilityState={{ disabled }}
             >
-              <HText variant="label" color={colors.textOnAccent} style={styles.btnText}>HONK !</HText>
+              <HText variant="label" color={colors.textOnAccent} style={styles.btnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>HONK !</HText>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.btn, styles.btnNoHonk, disabled && styles.btnDisabled]}
@@ -110,12 +110,12 @@ export function HonkCard({ honk, onAccept, onDecline, disabled = false }: Props)
               accessibilityLabel={`No Honk à ${honk.from.name} pour ${honk.game}`}
               accessibilityState={{ disabled }}
             >
-              <HText variant="label" color={colors.textMuted} style={styles.btnText}>NO HONK</HText>
+              <HText variant="label" color={colors.textMuted} style={styles.btnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>NO HONK</HText>
             </TouchableOpacity>
           </>
         ) : variant === 'accepted' ? (
           <View style={[styles.btn, styles.btnFull, { backgroundColor: colors.online }]}>
-            <HText variant="label" color={colors.textOnAccent} style={styles.btnText}>HONKED</HText>
+            <HText variant="label" color={colors.textOnAccent} style={styles.btnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>HONKED</HText>
           </View>
         ) : (
           <View style={[styles.btn, styles.btnFull, { backgroundColor: colors.danger }]}>
@@ -142,15 +142,19 @@ const styles = StyleSheet.create({
     flexDirection:  'row',
     alignItems:     'flex-start',
     justifyContent: 'space-between',
+    gap:            spacing.sm,
   },
   senderWrap: {
     flexDirection: 'row',
     alignItems:    'center',
     gap:           spacing.sm,
+    flex:          1,
+    minWidth:      0,
+    overflow:      'hidden',
   },
-  avatarWrap: { width: AVATAR_SIZE, height: AVATAR_SIZE, position: 'relative' },
+  avatarWrap: { width: AVATAR_SIZE, height: AVATAR_SIZE, position: 'relative', flexShrink: 0 },
   statusDot:  { position: 'absolute', bottom: 0, right: 0 },
-  senderInfo: { gap: 2 },
+  senderInfo: { gap: 2, flex: 1, minWidth: 0 },
   senderName: { fontFamily: 'Syne_700Bold', fontSize: 14, lineHeight: 21 },
   senderMeta: { fontSize: 10, lineHeight: 15 },
   timerBadge: {
@@ -161,6 +165,7 @@ const styles = StyleSheet.create({
     paddingVertical:   5,
     borderRadius:      6,
     borderWidth:       1,
+    flexShrink:        0,
   },
   timerText: { fontSize: 10, lineHeight: 15 },
   buttons: {

@@ -96,8 +96,8 @@ export default function AppLayout() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  stackContainer: { flex: 1 },
+  root: { flex: 1, width: '100%', backgroundColor: colors.bg },
+  stackContainer: { flex: 1, width: '100%' },
   emailBanner: {
     backgroundColor: colors.accent,
     paddingHorizontal: spacing.lg,

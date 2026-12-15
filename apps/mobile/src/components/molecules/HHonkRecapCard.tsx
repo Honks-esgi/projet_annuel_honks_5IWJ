@@ -68,8 +68,9 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
   },
   gameName: {
-    fontFamily: 'Syne_700Bold',
-    fontSize:   18,
+    flex:          1,
+    fontFamily:    'Syne_700Bold',
+    fontSize:      18,
     letterSpacing: 0.45,
   },
   divider: {
