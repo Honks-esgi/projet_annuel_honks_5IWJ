@@ -18,12 +18,15 @@ describe('AuthService', () => {
   beforeEach(async () => {
     usersService = {
       findWithSecretsByUsername: jest.fn(),
+      findWithSecretsByEmail: jest.fn(),
       findWithSecretsById: jest.fn(),
       assertAvailable: jest.fn().mockResolvedValue(undefined),
       create: jest.fn(),
       setRefreshTokenHash: jest.fn().mockResolvedValue(undefined),
       markLogin: jest.fn().mockResolvedValue(undefined),
       sendVerificationEmail: jest.fn().mockResolvedValue(undefined),
+      generateOtp: jest.fn(),
+      resetPasswordWithOtp: jest.fn(),
     };
     jwtService = {
       sign: jest.fn().mockReturnValue('signed.jwt.token'),
@@ -45,38 +48,49 @@ describe('AuthService', () => {
 
   describe('validateUser', () => {
     it('returns null when the user does not exist', async () => {
-      usersService.findWithSecretsByUsername.mockResolvedValue(null);
-      await expect(service.validateUser('ghost', 'x')).resolves.toBeNull();
+      usersService.findWithSecretsByEmail.mockResolvedValue(null);
+      await expect(
+        service.validateUser('ghost@example.com', 'x'),
+      ).resolves.toBeNull();
     });
 
     it('returns null when the password is wrong', async () => {
       const password = await bcrypt.hash('Right-Password-1!', 4);
-      usersService.findWithSecretsByUsername.mockResolvedValue(
+      usersService.findWithSecretsByEmail.mockResolvedValue(
         makeUser({ password }),
       );
       await expect(
-        service.validateUser('alice', 'Wrong-Password-1!'),
+        service.validateUser('alice@example.com', 'Wrong-Password-1!'),
       ).resolves.toBeNull();
     });
 
     it('returns null when the account is deactivated', async () => {
       const password = await bcrypt.hash('Right-Password-1!', 4);
-      usersService.findWithSecretsByUsername.mockResolvedValue(
+      usersService.findWithSecretsByEmail.mockResolvedValue(
         makeUser({ password, isActive: false }),
       );
       await expect(
-        service.validateUser('alice', 'Right-Password-1!'),
+        service.validateUser('alice@example.com', 'Right-Password-1!'),
       ).resolves.toBeNull();
     });
 
     it('returns the user when credentials are valid', async () => {
       const password = await bcrypt.hash('Right-Password-1!', 4);
-      usersService.findWithSecretsByUsername.mockResolvedValue(
+      usersService.findWithSecretsByEmail.mockResolvedValue(
         makeUser({ password }),
       );
       await expect(
-        service.validateUser('alice', 'Right-Password-1!'),
+        service.validateUser('alice@example.com', 'Right-Password-1!'),
       ).resolves.toMatchObject({ id: UID1 });
+    });
+
+    it('looks up by email, not username', async () => {
+      usersService.findWithSecretsByEmail.mockResolvedValue(null);
+      await service.validateUser('alice@example.com', 'any');
+      expect(usersService.findWithSecretsByEmail).toHaveBeenCalledWith(
+        'alice@example.com',
+      );
+      expect(usersService.findWithSecretsByUsername).not.toHaveBeenCalled();
     });
   });
 

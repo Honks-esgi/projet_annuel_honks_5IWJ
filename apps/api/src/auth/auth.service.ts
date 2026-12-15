@@ -24,8 +24,8 @@ export class AuthService {
     private readonly config: ConfigService,
   ) {}
 
-  async validateUser(username: string, pass: string): Promise<User | null> {
-    const user = await this.usersService.findWithSecretsByUsername(username);
+  async validateUser(email: string, pass: string): Promise<User | null> {
+    const user = await this.usersService.findWithSecretsByEmail(email);
     const valid = await bcrypt.compare(pass, user?.password ?? DUMMY_HASH);
     if (!user || !valid || !user.isActive) return null;
     return user;

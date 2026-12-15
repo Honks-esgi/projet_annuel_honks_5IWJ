@@ -59,6 +59,11 @@ export class UsersService {
       .getOne();
   }
 
+  // auth service only
+  findWithSecretsByEmail(email: string): Promise<User | null> {
+    return this.withSecrets().where('u.email = :email', { email }).getOne();
+  }
+
   findWithSecretsById(id: string): Promise<User | null> {
     return this.withSecrets().where('u.id = :id', { id }).getOne();
   }
