@@ -269,11 +269,9 @@ export class UsersService {
       .addSelect(['u.emailOtp', 'u.emailOtpExpiresAt'])
       .where('u.email = :email', { email: email.toLowerCase() })
       .getOne();
-    if (!user) throw new NotFoundException('User not found');
-    if (!user.emailOtp || !user.emailOtpExpiresAt)
-      throw new BadRequestException(
-        'Aucun code en attente, demande un nouveau',
-      );
+    // treat unknown email as invalid code — no account enumeration
+    if (!user || !user.emailOtp || !user.emailOtpExpiresAt)
+      throw new BadRequestException('Code incorrect');
     if (new Date() > user.emailOtpExpiresAt)
       throw new BadRequestException('Code expiré, demande un nouveau');
     const incoming = createHash('sha256').update(code).digest('hex');
@@ -282,7 +280,12 @@ export class UsersService {
     const hashed = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
     await this.repo.update(
       { id: user.id },
-      { password: hashed, emailOtp: null, emailOtpExpiresAt: null },
+      {
+        password: hashed,
+        emailOtp: null,
+        emailOtpExpiresAt: null,
+        refreshTokenHash: null,
+      },
     );
   }
 
