@@ -94,10 +94,47 @@ async function errorMessage(res: Response, path: string): Promise<string> {
   return body.message ?? `Erreur ${res.status}`;
 }
 
+// XHR is used for multipart uploads because React Native's fetch (esp. with
+// the New Architecture / Hermes) does not reliably stream local file:// URIs.
+function uploadXHR<T>(path: string, form: FormData, retried = false): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const { accessToken } = useAuthStore.getState();
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${BASE}${path}`);
+    xhr.setRequestHeader('Accept', 'application/json');
+    if (accessToken) xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
+    xhr.onload = () => {
+      if (xhr.status === 401 && !retried) {
+        refreshSession().then((ok) => {
+          if (ok) uploadXHR<T>(path, form, true).then(resolve).catch(reject);
+          else {
+            useAuthStore.getState().logout();
+            reject(new ApiError(401, 'Session expirée, reconnecte-toi'));
+          }
+        }).catch(() => reject(new ApiError(401, 'Session expirée, reconnecte-toi')));
+        return;
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try { resolve(JSON.parse(xhr.responseText) as T); }
+        catch { reject(new ApiError(xhr.status, 'Réponse invalide')); }
+        return;
+      }
+      const status = xhr.status;
+      try {
+        const body = JSON.parse(xhr.responseText) as { message?: string | string[] };
+        const msg = Array.isArray(body.message) ? body.message.join('\n') : (body.message ?? `Erreur ${status}`);
+        reject(new ApiError(status, msg));
+      } catch { reject(new ApiError(status, `Erreur ${status}`)); }
+    };
+    xhr.onerror = () => reject(new ApiError(0, 'Serveur injoignable, vérifie ta connexion'));
+    xhr.send(form);
+  });
+}
+
 export const api = {
   get: <T>(path: string) => request<T>(path),
   post: <T>(path: string, body?: unknown) => request<T>(path, { method: 'POST', body }),
   patch: <T>(path: string, body: unknown) => request<T>(path, { method: 'PATCH', body }),
   delete: <T>(path: string, body?: unknown) => request<T>(path, { method: 'DELETE', body }),
-  upload: <T>(path: string, form: FormData) => request<T>(path, { method: 'POST', body: form }),
+  upload: <T>(path: string, form: FormData) => uploadXHR<T>(path, form),
 };
