@@ -1,13 +1,13 @@
 import { loginSchema, profileSchema, registerSchema } from './validation';
 
 describe('loginSchema', () => {
-  it('rejects a username shorter than 3 characters', () => {
-    const result = loginSchema.safeParse({ username: 'ab', password: 'x' });
+  it('rejects an invalid email', () => {
+    const result = loginSchema.safeParse({ email: 'not-an-email', password: 'x' });
     expect(result.success).toBe(false);
   });
 
-  it('does not apply the password policy at login', () => {
-    expect(loginSchema.safeParse({ username: 'alice', password: 'old' }).success).toBe(true);
+  it('accepts a valid email and any non-empty password', () => {
+    expect(loginSchema.safeParse({ email: 'alice@example.com', password: 'old' }).success).toBe(true);
   });
 });
 
