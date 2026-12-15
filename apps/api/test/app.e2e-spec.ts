@@ -96,7 +96,7 @@ describe('Honks API (e2e, PostgreSQL)', () => {
     it('login never exposes the password hash', async () => {
       const res = await http()
         .post('/api/v1/auth/login')
-        .send({ username: 'alice', password: PASSWORD })
+        .send({ email: 'alice@e2e.honks.fr', password: PASSWORD })
         .expect(200);
       const body = res.body as { user: Record<string, unknown> };
       expect(body.user.username).toBe('alice');
@@ -110,7 +110,7 @@ describe('Honks API (e2e, PostgreSQL)', () => {
     it('wrong credentials give a generic 401', async () => {
       const res = await http()
         .post('/api/v1/auth/login')
-        .send({ username: 'alice', password: 'Wrong-Password-1!' })
+        .send({ email: 'alice@e2e.honks.fr', password: 'Wrong-Password-1!' })
         .expect(401);
       expect((res.body as { message: string }).message).toBe(
         'Invalid credentials',
@@ -179,7 +179,7 @@ describe('Honks API (e2e, PostgreSQL)', () => {
         .expect(200);
       await http()
         .post('/api/v1/auth/login')
-        .send({ username: 'dave', password: newPassword })
+        .send({ email: 'dave@e2e.honks.fr', password: newPassword })
         .expect(200);
     });
 
