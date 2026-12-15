@@ -21,6 +21,7 @@ export class ResetPasswordDto {
   @MaxLength(6)
   code!: string;
 
+  @IsString()
   @Matches(PASSWORD_PATTERN, { message: PASSWORD_MESSAGE })
   newPassword!: string;
 }
