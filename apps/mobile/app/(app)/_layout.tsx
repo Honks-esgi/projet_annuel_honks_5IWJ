@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Redirect, Stack, router, type Href } from 'expo-router';
+import { Redirect, Stack, router, usePathname, type Href } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '@/src/lib/api';
 import { colors, spacing } from '@/src/design/tokens';
 import { HText } from '@/src/components/atoms/HText';
@@ -9,6 +10,20 @@ import { useAuthStore, type AuthUser } from '@/src/store/auth';
 import { connectSocket, disconnectSocket } from '@/src/store/socket';
 import { useAppVersion } from '@/src/hooks/useAppVersion';
 import { UpdateBanner } from '@/src/components/molecules/UpdateBanner';
+import { BottomNavBar } from '@/src/components/molecules/BottomNavBar';
+import { useNotifStore } from '@/src/store/notifs';
+
+type Tab = 'home' | 'friends' | 'games' | 'honks' | 'settings';
+
+const TAB_PATHNAMES = ['/', '/honks', '/friends', '/games', '/settings', '/notifications'];
+
+function pathnameToTab(pathname: string): Tab {
+  if (pathname === '/honks') return 'honks';
+  if (pathname === '/friends') return 'friends';
+  if (pathname === '/games') return 'games';
+  if (pathname === '/settings') return 'settings';
+  return 'home';
+}
 
 export default function AppLayout() {
   const userId = useAuthStore((s) => s.user?.id);
@@ -17,6 +32,14 @@ export default function AppLayout() {
   usePushToken(userId);
   const { newVersionAvailable, forceUpdate, updateUrl, latestVersion } = useAppVersion();
   const [bannerDismissed, setBannerDismissed] = useState(false);
+  const pathname = usePathname();
+  const insets = useSafeAreaInsets();
+  const honkBadge = useNotifStore((s) => s.unreadHonks);
+  const messageBadge = useNotifStore((s) =>
+    Object.values(s.unreadMessages).reduce((a, b) => a + b, 0)
+  );
+  const showTabBar = TAB_PATHNAMES.includes(pathname);
+  const activeTab = pathnameToTab(pathname);
 
   useEffect(() => {
     if (!userId) return;
@@ -34,7 +57,7 @@ export default function AppLayout() {
 
   if (!userId) return <Redirect href="/(auth)" />;
   return (
-    <>
+    <View style={styles.root}>
       {newVersionAvailable && !bannerDismissed && (
         <UpdateBanner
           updateUrl={updateUrl}
@@ -44,7 +67,10 @@ export default function AppLayout() {
         />
       )}
       {emailVerified === false && (
-        <Pressable style={styles.emailBanner} onPress={() => router.push('/verify-email' as Href)}>
+        <Pressable
+          style={[styles.emailBanner, { paddingTop: insets.top + spacing.sm }]}
+          onPress={() => router.push('/verify-email' as Href)}
+        >
           <View style={styles.emailBannerContent}>
             <HText variant="label" color={colors.textOnAccent} style={styles.emailBannerText}>
               Vérifie ton adresse email
@@ -55,16 +81,27 @@ export default function AppLayout() {
           </View>
         </Pressable>
       )}
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
-    </>
+      <View style={styles.stackContainer}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
+      </View>
+      {showTabBar && (
+        <BottomNavBar
+          activeTab={activeTab}
+          honkBadge={honkBadge}
+          messageBadge={messageBadge}
+        />
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
+  stackContainer: { flex: 1 },
   emailBanner: {
     backgroundColor: colors.accent,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
+    paddingBottom: spacing.sm,
   },
   emailBannerContent: {
     flexDirection: 'row',

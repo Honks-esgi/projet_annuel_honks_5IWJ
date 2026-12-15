@@ -7,7 +7,6 @@ import { colors, spacing } from '../design/tokens';
 import { HText } from '../components/atoms/HText';
 import { HSegmentedControl } from '../components/atoms/HSegmentedControl';
 import { HonkCard } from '../components/molecules/HonkCard';
-import { BottomNavBar } from '../components/molecules/BottomNavBar';
 import { useReceivedHonks } from '../hooks/useReceivedHonks';
 import { api } from '../lib/api';
 import { useNotifStore } from '../store/notifs';
@@ -20,7 +19,6 @@ export function HonksScreen() {
   const [tabIdx, setTabIdx] = useState(0);
   const { honks, loading, refreshing, error, pendingId, refresh, respond } = useReceivedHonks();
   const honksVersion = useNotifStore((s) => s.honksVersion);
-  const messageBadge = useNotifStore((s) => Object.values(s.unreadMessages).reduce((a, b) => a + b, 0));
 
   const [sentHonks, setSentHonks]       = useState<ApiHonkDto[]>([]);
   const [sentLoading, setSentLoading]   = useState(false);
@@ -161,7 +159,6 @@ export function HonksScreen() {
         </ScrollView>
       )}
 
-      <BottomNavBar activeTab="honks" honkBadge={pending.length} messageBadge={messageBadge} />
     </SafeAreaView>
   );
 }

@@ -13,7 +13,6 @@ import { HStatusChip } from '../components/atoms/HStatusChip';
 import { HScreenHeader } from '../components/molecules/HScreenHeader';
 import { HSettingsCard } from '../components/molecules/HSettingsCard';
 import { HSettingsRow } from '../components/molecules/HSettingsRow';
-import { BottomNavBar } from '../components/molecules/BottomNavBar';
 import { StatusDot } from '../components/atoms/StatusDot';
 import { HAvatar } from '../components/atoms/HAvatar';
 import { useAuthStore } from '../store/auth';
@@ -26,7 +25,6 @@ export function SettingsScreen() {
   const user     = useAuthStore((s) => s.user);
   const storeLogout   = useAuthStore((s) => s.logout);
   const resetNotifs   = useNotifStore((s) => s.reset);
-  const messageBadge  = useNotifStore((s) => Object.values(s.unreadMessages).reduce((a, b) => a + b, 0));
 
   const logout = async () => {
     await api.post('/auth/logout').catch(() => undefined);
@@ -186,7 +184,6 @@ export function SettingsScreen() {
         </HSettingsCard>
       </ScrollView>
 
-      <BottomNavBar activeTab="settings" messageBadge={messageBadge} />
     </SafeAreaView>
   );
 }

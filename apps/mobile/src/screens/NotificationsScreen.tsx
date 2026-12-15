@@ -6,7 +6,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing } from '../design/tokens';
 import { HText } from '../components/atoms/HText';
 import { HAvatar } from '../components/atoms/HAvatar';
-import { BottomNavBar } from '../components/molecules/BottomNavBar';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/auth';
 import { useNotifStore } from '../store/notifs';
@@ -25,7 +24,6 @@ export function NotificationsScreen() {
   const honksVersion    = useNotifStore((s) => s.honksVersion);
   const friendsVersion  = useNotifStore((s) => s.friendsVersion);
   const unreadMessages  = useNotifStore((s) => s.unreadMessages);
-  const messageBadge    = useNotifStore((s) => Object.values(s.unreadMessages).reduce((a, b) => a + b, 0));
   const clearHonks          = useNotifStore((s) => s.clearHonks);
   const clearFriendRequests = useNotifStore((s) => s.clearFriendRequests);
 
@@ -175,7 +173,6 @@ export function NotificationsScreen() {
         )}
       </ScrollView>
 
-      <BottomNavBar activeTab="home" messageBadge={messageBadge} />
     </SafeAreaView>
   );
 }
