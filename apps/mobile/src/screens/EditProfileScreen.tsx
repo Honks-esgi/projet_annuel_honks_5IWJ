@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -15,6 +15,7 @@ import { colors, spacing } from '../design/tokens';
 import { api, ApiError } from '../lib/api';
 import { ProfileFormData, profileSchema } from '../lib/validation';
 import { useAuthStore, type AuthUser } from '../store/auth';
+import { showToast } from '../lib/toast';
 
 const AVATAR_SIZE = 80;
 
@@ -41,7 +42,7 @@ export function EditProfileScreen() {
       setUser(await api.upload<AuthUser>('/users/me/avatar', form));
     } catch (e) {
       const tooBig = e instanceof ApiError && e.status === 413;
-      Alert.alert('Photo non envoyée', tooBig ? 'La photo dépasse 5 Mo.' : 'Réessaie dans un instant.');
+      showToast('error', tooBig ? 'La photo dépasse 5 Mo.' : 'Réessaie dans un instant.');
     } finally {
       setAvatarLoading(false);
     }
@@ -64,6 +65,7 @@ export function EditProfileScreen() {
       router.back();
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Erreur inconnue';
+      showToast('error', message);
       if (e instanceof ApiError && e.status === 409) setError('username', { message: 'Pseudo déjà utilisé' });
       else setError('root', { message });
     }

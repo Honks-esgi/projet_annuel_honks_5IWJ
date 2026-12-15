@@ -4,9 +4,12 @@ metadata:
   name: honks-db
   namespace: honks-db
 spec:
-  # set 1 single node
-  instances: 2
-  imageName: ghcr.io/cloudnative-pg/postgresql:18
+  instances: 1               # No replicas for now
+  imageName: ghcr.io/cloudnative-pg/postgresql:16
+
+  postgresql:
+    parameters:
+      max_connections: "200"
 
   bootstrap:
     initdb:
@@ -26,10 +29,10 @@ spec:
       memory: 512Mi
       cpu: 500m
 
-  affinity:
-    nodeAffinity:
-      requiredDuringSchedulingIgnoredDuringExecution:
-        nodeSelectorTerms:
-          - matchExpressions:
-              - key: node-role.kubernetes.io/control-plane
-                operator: DoesNotExist
+#  affinity:
+#    nodeAffinity:
+#      requiredDuringSchedulingIgnoredDuringExecution:
+#        nodeSelectorTerms:
+#          - matchExpressions:
+#              - key: node-role.kubernetes.io/control-plane
+#                operator: DoesNotExist

@@ -76,6 +76,16 @@ export class User {
   @Column({ type: 'timestamptz', nullable: true })
   lastLoginAt: Date | null;
 
+  @Column({ default: false })
+  emailVerified: boolean;
+
+  @Exclude()
+  @Column({ type: 'varchar', nullable: true, select: false })
+  emailOtp: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  emailOtpExpiresAt: Date | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 

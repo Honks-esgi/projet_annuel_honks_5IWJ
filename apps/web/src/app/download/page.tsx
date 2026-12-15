@@ -92,7 +92,10 @@ export default function DownloadPage() {
         </div>
 
         <div className="pt-14 pb-8 sm:pt-20 sm:pb-10 text-center">
-          <h1 className="font-display font-extrabold text-6xl sm:text-8xl md:text-9xl tracking-tighter uppercase leading-none text-canvas animate-fade-in">
+          <h1
+            className="font-display font-extrabold text-6xl sm:text-8xl md:text-9xl tracking-tighter uppercase leading-none text-canvas"
+            style={{ animation: 'hero-entrance 400ms cubic-bezier(0.16, 1, 0.3, 1) forwards' }}
+          >
             HONKS
           </h1>
         </div>
@@ -104,6 +107,7 @@ export default function DownloadPage() {
             alt=""
             aria-hidden="true"
             className="w-48 sm:w-56 h-auto object-contain opacity-25 select-none pointer-events-none"
+            style={{ animation: 'spin-slow 20s linear infinite' }}
           />
           <a
             href="#telecharger"
@@ -147,7 +151,10 @@ export default function DownloadPage() {
             </div>
           ) : (
             <>
-              <div className="border border-brand-yellow bg-surface/60 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-slide-up">
+              <div
+                className="border border-brand-yellow bg-surface/60 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                style={{ opacity: 0, animation: 'slide-up 500ms cubic-bezier(0.16, 1, 0.3, 1) 100ms forwards' }}
+              >
                 <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-5 min-w-0">
                   <span className="font-mono text-sm font-semibold text-brand-yellow shrink-0">
                     {latestRelease.version}
@@ -189,16 +196,17 @@ export default function DownloadPage() {
                 </button>
 
                 {showPrevious && (
-                  <div className="divide-y divide-subtle animate-fade-in">
+                  <div className="divide-y divide-subtle">
                     {previousReleases.length === 0 ? (
                       <p className="py-4 font-mono text-xs text-text-muted">
                         Aucune version précédente publiée pour le moment.
                       </p>
                     ) : (
-                      previousReleases.map((release) => (
+                      previousReleases.map((release, i) => (
                         <div
                           key={release.version}
                           className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                          style={{ opacity: 0, animation: `stagger-in 300ms cubic-bezier(0.16, 1, 0.3, 1) ${i * 50}ms forwards` }}
                         >
                           <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-5 min-w-0">
                             <span className="font-mono text-sm font-semibold text-text-primary shrink-0">

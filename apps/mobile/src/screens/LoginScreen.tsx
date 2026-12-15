@@ -11,6 +11,7 @@ import { LoginFormData, loginSchema } from '../lib/validation';
 import { api } from '../lib/api';
 import { useAuthStore } from '../store/auth';
 import type { AuthUser } from '../store/auth';
+import { showToast } from '../lib/toast';
 
 export function LoginScreen() {
   const {
@@ -32,7 +33,9 @@ export function LoginScreen() {
       login(res.user, res.access_token, res.refresh_token);
       router.replace('/(app)' as any);
     } catch (e) {
-      setError('root', { message: e instanceof Error ? e.message : 'Connexion impossible' });
+      const message = e instanceof Error ? e.message : 'Connexion impossible';
+      showToast('error', message);
+      setError('root', { message });
     }
   };
 
