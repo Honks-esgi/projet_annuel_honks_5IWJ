@@ -10,6 +10,7 @@ import {
   Users,
   Zap,
 } from "lucide-react";
+import { getSiteUrl } from "@/lib/site-url";
 
 const FEATURES = [
   {
@@ -57,8 +58,30 @@ const STEPS = [
 ];
 
 export default function HomeShowcasePage() {
+  const siteUrl = getSiteUrl();
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "HONKS",
+    operatingSystem: "Android",
+    applicationCategory: "SocialNetworkingApplication",
+    description:
+      "Honks permet de coordonner rapidement des sessions de jeu entre amis : envoie un Honk, tes amis répondent, la session démarre.",
+    url: siteUrl,
+    downloadUrl: `${siteUrl}/download`,
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "EUR",
+    },
+  };
+
   return (
     <div className="min-h-dvh bg-canvas text-text-primary flex flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <header className="sticky top-0 z-30 bg-canvas/90 backdrop-blur-md border-b border-subtle">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2.5 group">
@@ -305,12 +328,35 @@ export default function HomeShowcasePage() {
               HONKS 2026
             </span>
           </div>
-          <Link
-            href="/download"
-            className="font-mono text-xs uppercase tracking-wider text-text-secondary hover:text-brand-yellow transition-colors"
+          <nav
+            aria-label="Navigation pied de page"
+            className="flex flex-wrap items-center justify-center gap-5 font-mono text-xs uppercase tracking-wider text-text-secondary"
           >
-            Télécharger l&apos;APK
-          </Link>
+            <Link
+              href="/download"
+              className="hover:text-brand-yellow transition-colors"
+            >
+              Télécharger l&apos;APK
+            </Link>
+            <Link
+              href="/mentions-legales"
+              className="hover:text-brand-yellow transition-colors"
+            >
+              Mentions légales
+            </Link>
+            <Link
+              href="/confidentialite"
+              className="hover:text-brand-yellow transition-colors"
+            >
+              Confidentialité
+            </Link>
+            <Link
+              href="/cgu"
+              className="hover:text-brand-yellow transition-colors"
+            >
+              CGU
+            </Link>
+          </nav>
         </div>
       </footer>
     </div>

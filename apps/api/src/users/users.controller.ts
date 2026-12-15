@@ -139,7 +139,7 @@ export class UsersController {
     }
 
     const avatarUrl = useS3
-      ? `${publicUrl}/${bucket}/${file.key}`
+      ? `${publicUrl}/${file.key}`
       : `${this.config.get<string>('API_BASE_URL') ?? ''}/uploads/avatars/${file.filename}`;
 
     const previous = (await this.usersService.findById(id)).avatarUrl;
