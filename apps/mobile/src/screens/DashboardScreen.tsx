@@ -10,7 +10,6 @@ import { HonkBanner } from '../components/molecules/HonkBanner';
 import { HonkCard } from '../components/molecules/HonkCard';
 import { SessionCard, SessionData } from '../components/molecules/SessionCard';
 import { FriendAvatar, type FriendItem } from '../components/molecules/FriendAvatar';
-import { BottomNavBar } from '../components/molecules/BottomNavBar';
 import { HSectionHeader } from '../components/atoms/HSectionHeader';
 import { HText } from '../components/atoms/HText';
 import { api } from '../lib/api';
@@ -21,7 +20,6 @@ import type { ApiGameDto, ApiFriendDto, ApiHonkDto, ApiSessionDto } from '../lib
 export function DashboardScreen() {
   const user = useAuthStore((s) => s.user);
   const unreadHonks = useNotifStore((s) => s.unreadHonks);
-  const messageBadge = useNotifStore((s) => Object.values(s.unreadMessages).reduce((a, b) => a + b, 0));
   const unreadSessionMessages = useNotifStore((s) => s.unreadSessionMessages);
   const pendingFriendRequests = useNotifStore((s) => s.pendingFriendRequests);
   const honksVersion = useNotifStore((s) => s.honksVersion);
@@ -222,7 +220,6 @@ export function DashboardScreen() {
         </View>
       </ScrollView>
 
-      <BottomNavBar activeTab="home" honkBadge={pendingHonks.length} messageBadge={messageBadge} />
     </SafeAreaView>
   );
 }

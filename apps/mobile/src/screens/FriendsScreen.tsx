@@ -15,7 +15,6 @@ import { FriendProfileSheet } from '../components/molecules/FriendProfileSheet';
 import { AddFriendSheet } from '../components/molecules/AddFriendSheet';
 import { FlockCard } from '../components/molecules/FlockCard';
 import { FlockSheet } from '../components/molecules/FlockSheet';
-import { BottomNavBar } from '../components/molecules/BottomNavBar';
 import { api } from '../lib/api';
 import { useNotifStore } from '../store/notifs';
 import type { ApiFriendDto, ApiFriendRequestDto, ApiFlockDto, ApiConversationDto } from '../lib/api-types';
@@ -49,7 +48,6 @@ export function FriendsScreen() {
   const friendsVersion  = useNotifStore((s) => s.friendsVersion);
   const unreadMessages  = useNotifStore((s) => s.unreadMessages);
   const messagesVersion = useNotifStore((s) => s.messagesVersion);
-  const messageBadge    = useNotifStore((s) => Object.values(s.unreadMessages).reduce((a, b) => a + b, 0));
 
   const [friendRequests, setFriendRequests] = useState<FriendRequest[]>([]);
   const [friendsOnline, setFriendsOnline]   = useState<FriendListItem[]>([]);
@@ -277,7 +275,6 @@ export function FriendsScreen() {
         )}
       </ScrollView>
 
-      <BottomNavBar activeTab="friends" messageBadge={messageBadge} />
 
       <AddFriendSheet
         visible={addSheetOpen}
