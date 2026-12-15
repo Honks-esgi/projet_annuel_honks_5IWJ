@@ -18,6 +18,7 @@ export function toUserDto(u: User): UserDto {
     notifSessions: u.notifSessions,
     notifFriendRequests: u.notifFriendRequests,
     notifInvitations: u.notifInvitations,
+    emailVerified: u.emailVerified,
   };
 }
 

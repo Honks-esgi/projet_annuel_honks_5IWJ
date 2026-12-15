@@ -15,6 +15,7 @@ import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { RegisterDto } from './dto/register.dto';
 import { LocalAuthGuard } from './local-auth.guard';
 import { Public } from './public.decorator';
+import { VerifyEmailDto } from './dto/verify-email.dto';
 
 @UseGuards(ThrottlerGuard)
 @Throttle({ auth: {} })
@@ -48,5 +49,20 @@ export class AuthController {
   @HttpCode(HttpStatus.NO_CONTENT)
   logout(@CurrentUser() user: User): Promise<void> {
     return this.authService.logout(user.id);
+  }
+
+  @Post('send-verification')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  sendVerification(@CurrentUser() user: User): Promise<void> {
+    return this.authService.sendVerificationEmail(user.id);
+  }
+
+  @Post('verify-email')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  verifyEmail(
+    @CurrentUser() user: User,
+    @Body() dto: VerifyEmailDto,
+  ): Promise<void> {
+    return this.authService.verifyEmail(user.id, dto.code);
   }
 }

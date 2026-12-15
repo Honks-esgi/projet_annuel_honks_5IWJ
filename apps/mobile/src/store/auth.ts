@@ -19,6 +19,7 @@ export type AuthUser = {
   notifFriendRequests?: boolean;
   notifInvitations?: boolean;
   birthDate?: string | null;
+  emailVerified?: boolean;
 };
 
 type AuthState = {
