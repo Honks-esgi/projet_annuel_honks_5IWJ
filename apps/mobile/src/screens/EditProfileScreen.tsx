@@ -46,7 +46,8 @@ export function EditProfileScreen() {
     if (result.canceled) return;
     const asset = result.assets[0];
     const form = new FormData();
-    form.append('avatar', { uri: asset.uri, type: asset.mimeType ?? 'image/jpeg', name: 'avatar.jpg' } as any);
+    // allowsEditing always produces JPEG — force type to avoid HEIC rejection on iOS
+    form.append('avatar', { uri: asset.uri, type: 'image/jpeg', name: 'avatar.jpg' } as any);
     setAvatarLoading(true);
     try {
       setUser(await api.upload<AuthUser>('/users/me/avatar', form));
