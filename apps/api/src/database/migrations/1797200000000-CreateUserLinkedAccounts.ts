@@ -17,7 +17,7 @@ export class CreateUserLinkedAccounts1797200000000 implements MigrationInterface
         "avatarUrl" text,
         "createdAt" timestamptz NOT NULL DEFAULT now(),
         CONSTRAINT "PK_user_linked_account" PRIMARY KEY ("id"),
-        CONSTRAINT "FK_linked_account_user" FOREIGN KEY ("userId") REFERENCES "user"("id") ON DELETE CASCADE
+        CONSTRAINT "FK_87867833bf5d5a3b18b3bebcd2f" FOREIGN KEY ("userId") REFERENCES "user"("id") ON DELETE CASCADE ON UPDATE NO ACTION
       );
       CREATE INDEX "IDX_linked_account_user" ON "user_linked_account" ("userId");
       CREATE UNIQUE INDEX "UQ_linked_provider_user" ON "user_linked_account" ("provider", "providerUserId");
