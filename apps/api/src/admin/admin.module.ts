@@ -12,6 +12,7 @@ import { SessionsModule } from '../sessions/sessions.module';
 import { User } from '../users/user.entity';
 import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
+import { AppVersionController } from './app-version.controller';
 import { GameLookupService } from './game-lookup.service';
 
 @Module({
@@ -29,7 +30,7 @@ import { GameLookupService } from './game-lookup.service';
     SessionsModule,
     EventsModule,
   ],
-  controllers: [AdminController],
+  controllers: [AdminController, AppVersionController],
   providers: [AdminService, GameLookupService],
 })
 export class AdminModule {}
