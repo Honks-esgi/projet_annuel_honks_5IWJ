@@ -88,6 +88,26 @@ export class EnvironmentVariables {
   @IsOptional()
   @IsString()
   GARAGE_PUBLIC_URL?: string;
+
+  @IsOptional()
+  @IsString()
+  RESEND_API_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  MAIL_FROM?: string;
+
+  @IsOptional()
+  @IsString()
+  APP_LATEST_VERSION?: string;
+
+  @IsOptional()
+  @IsString()
+  APP_FORCE_UPDATE?: string;
+
+  @IsOptional()
+  @IsString()
+  APP_UPDATE_URL?: string;
 }
 
 export function validateEnv(config: Record<string, unknown>) {

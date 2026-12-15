@@ -169,6 +169,11 @@ export class UsersController {
     return (await this.usersService.search(id, q)).map(toPublicUserDto);
   }
 
+  @Get('suggestions')
+  async suggestions(@CurrentUserId() id: string): Promise<PublicUserDto[]> {
+    return (await this.usersService.suggestions(id)).map(toPublicUserDto);
+  }
+
   @Get(':id')
   async findOne(
     @Param('id', ParseUUIDPipe) id: string,

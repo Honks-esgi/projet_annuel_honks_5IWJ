@@ -23,6 +23,7 @@ export function useTestEnv(overrides: Record<string, string> = {}): void {
     THROTTLE_AUTH_LIMIT: '1000',
     OTEL_EXPORTER_OTLP_ENDPOINT: '',
     LOKI_URL: '',
+    RESEND_API_KEY: '',
     ...overrides,
   });
 }

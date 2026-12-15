@@ -23,6 +23,7 @@ describe('AuthService', () => {
       create: jest.fn(),
       setRefreshTokenHash: jest.fn().mockResolvedValue(undefined),
       markLogin: jest.fn().mockResolvedValue(undefined),
+      sendVerificationEmail: jest.fn().mockResolvedValue(undefined),
     };
     jwtService = {
       sign: jest.fn().mockReturnValue('signed.jwt.token'),

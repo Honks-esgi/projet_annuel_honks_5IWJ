@@ -11,6 +11,7 @@ import { RegisterFormData, registerSchema } from '../lib/validation';
 import { api, ApiError } from '../lib/api';
 import { useAuthStore } from '../store/auth';
 import type { AuthUser } from '../store/auth';
+import { showToast } from '../lib/toast';
 
 export function RegisterScreen() {
   const {
@@ -39,6 +40,7 @@ export function RegisterScreen() {
       router.replace('/(app)' as any);
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Inscription impossible';
+      showToast('error', message);
       if (e instanceof ApiError && e.status === 409) {
         setError(/email/i.test(message) ? 'email' : 'username', { message });
       } else {

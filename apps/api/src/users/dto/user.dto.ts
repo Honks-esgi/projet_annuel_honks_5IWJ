@@ -15,6 +15,7 @@ export class UserDto {
   notifSessions: boolean;
   notifFriendRequests: boolean;
   notifInvitations: boolean;
+  emailVerified: boolean;
 }
 
 export type PublicUserDto = Pick<

@@ -34,7 +34,17 @@ export class AuthService {
   async register(dto: RegisterDto): Promise<AuthResponseDto> {
     await this.usersService.assertAvailable(dto.email, dto.username);
     const user = await this.usersService.create(dto);
+    await this.usersService.sendVerificationEmail(user).catch(() => null);
     return this.authenticate(user);
+  }
+
+  async sendVerificationEmail(userId: string): Promise<void> {
+    const user = await this.usersService.findById(userId);
+    await this.usersService.sendVerificationEmail(user);
+  }
+
+  async verifyEmail(userId: string, code: string): Promise<void> {
+    await this.usersService.verifyOtp(userId, code);
   }
 
   async login(user: User): Promise<AuthResponseDto> {

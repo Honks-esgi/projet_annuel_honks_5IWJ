@@ -6,12 +6,19 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
+import { createHash, randomInt } from 'node:crypto';
 import { Brackets, In, Not, Repository } from 'typeorm';
+import { FriendshipStatus, Friendship } from '../friends/friendship.entity';
+import { UserFavoriteGame } from '../games/user-favorite-game.entity';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { MailService } from '../mail/mail.service';
 import { User, UserRole } from './user.entity';
+
+const OTP_TTL_MS = 15 * 60 * 1000;
 
 export const BCRYPT_ROUNDS = 12;
 const SEARCH_LIMIT = 20;
+const SUGGESTIONS_LIMIT = 10;
 
 export type NewUser = {
   email: string;
@@ -27,6 +34,11 @@ export class UsersService {
   constructor(
     @InjectRepository(User)
     private readonly repo: Repository<User>,
+    @InjectRepository(Friendship)
+    private readonly friendshipRepo: Repository<Friendship>,
+    @InjectRepository(UserFavoriteGame)
+    private readonly favoriteGameRepo: Repository<UserFavoriteGame>,
+    private readonly mail: MailService,
   ) {}
 
   async findById(id: string): Promise<User> {
@@ -102,9 +114,125 @@ export class UsersService {
             .orWhere('u.lastName ILIKE :pattern', { pattern });
         }),
       )
+      .andWhere(
+        `u.id NOT IN (
+          SELECT f."receiverId" FROM friendship f
+          WHERE f."requesterId" = :requesterId AND f.status = :accepted
+          UNION
+          SELECT f."requesterId" FROM friendship f
+          WHERE f."receiverId" = :requesterId AND f.status = :accepted
+        )`,
+        { accepted: FriendshipStatus.ACCEPTED },
+      )
       .orderBy('u.username', 'ASC')
       .take(SEARCH_LIMIT)
       .getMany();
+  }
+
+  async suggestions(requesterId: string): Promise<User[]> {
+    const myGames = await this.favoriteGameRepo.find({
+      where: { userId: requesterId },
+    });
+
+    const acceptedFriendIds = await this.friendshipRepo
+      .createQueryBuilder('f')
+      .select(
+        `CASE WHEN f."requesterId" = :rid THEN f."receiverId" ELSE f."requesterId" END`,
+        'friendId',
+      )
+      .where(
+        '(f."requesterId" = :rid OR f."receiverId" = :rid) AND f.status = :accepted',
+        {
+          rid: requesterId,
+          accepted: FriendshipStatus.ACCEPTED,
+        },
+      )
+      .getRawMany<{ friendId: string }>();
+
+    const excludeIds = [
+      requesterId,
+      ...acceptedFriendIds.map((r) => r.friendId),
+    ];
+
+    if (myGames.length === 0) {
+      return this.repo
+        .createQueryBuilder('u')
+        .where('u.id NOT IN (:...excludeIds)', { excludeIds })
+        .andWhere('u.isActive = true')
+        .orderBy('u.createdAt', 'DESC')
+        .take(SUGGESTIONS_LIMIT)
+        .getMany();
+    }
+
+    const igdbIds = myGames.map((g) => g.igdbId);
+
+    const rows = await this.favoriteGameRepo
+      .createQueryBuilder('fg')
+      .select('fg.userId', 'userId')
+      .addSelect('COUNT(*)', 'commonCount')
+      .where('fg.igdbId IN (:...igdbIds)', { igdbIds })
+      .andWhere('fg.userId NOT IN (:...excludeIds)', { excludeIds })
+      .groupBy('fg.userId')
+      .orderBy('"commonCount"', 'DESC')
+      .take(SUGGESTIONS_LIMIT)
+      .getRawMany<{ userId: string; commonCount: string }>();
+
+    if (rows.length === 0) {
+      return this.repo
+        .createQueryBuilder('u')
+        .where('u.id NOT IN (:...excludeIds)', { excludeIds })
+        .andWhere('u.isActive = true')
+        .orderBy('u.createdAt', 'DESC')
+        .take(SUGGESTIONS_LIMIT)
+        .getMany();
+    }
+
+    const orderedIds = rows.map((r) => r.userId);
+    const users = await this.repo.find({
+      where: { id: In(orderedIds), isActive: true },
+    });
+    const byId = new Map(users.map((u) => [u.id, u]));
+    return orderedIds
+      .map((id) => byId.get(id))
+      .filter((u): u is User => u !== undefined);
+  }
+
+  async generateOtp(userId: string): Promise<string> {
+    const code = String(randomInt(100000, 999999));
+    const hash = createHash('sha256').update(code).digest('hex');
+    const expiresAt = new Date(Date.now() + OTP_TTL_MS);
+    await this.repo.update(
+      { id: userId },
+      { emailOtp: hash, emailOtpExpiresAt: expiresAt },
+    );
+    return code;
+  }
+
+  async verifyOtp(userId: string, code: string): Promise<void> {
+    const user = await this.repo
+      .createQueryBuilder('u')
+      .addSelect('u.emailOtp')
+      .where('u.id = :userId', { userId })
+      .getOne();
+    if (!user) throw new NotFoundException(`User ${userId} not found`);
+    if (!user.emailOtp || !user.emailOtpExpiresAt)
+      throw new BadRequestException(
+        'Aucun code en attente, demande un nouveau',
+      );
+    if (new Date() > user.emailOtpExpiresAt)
+      throw new BadRequestException('Code expiré, demande un nouveau');
+    const incoming = createHash('sha256').update(code).digest('hex');
+    if (incoming !== user.emailOtp)
+      throw new BadRequestException('Code incorrect');
+    await this.repo.update(
+      { id: userId },
+      { emailVerified: true, emailOtp: null, emailOtpExpiresAt: null },
+    );
+  }
+
+  async sendVerificationEmail(user: Pick<User, 'id' | 'email'>): Promise<void> {
+    const code = await this.generateOtp(user.id);
+    await this.mail.sendOtp(user.email, code);
   }
 
   // 400 and not 401, the session itself is valid
