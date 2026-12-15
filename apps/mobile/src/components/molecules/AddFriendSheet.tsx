@@ -32,6 +32,24 @@ type Props = {
 
 const DEEP_LINK_BASE = 'honks://add/';
 
+function UserRow({ user, pending, onAdd }: { user: ApiPublicUserDto; pending: boolean; onAdd: (id: string) => Promise<void> }) {
+  return (
+    <View style={styles.resultRow}>
+      <HAvatar uri={user.avatarUrl} size={36} />
+      <View style={styles.resultInfo}>
+        <HText variant="body" color={colors.textPrimary}>@{user.username}</HText>
+      </View>
+      {pending ? (
+        <ActivityIndicator size="small" color={colors.textMuted} />
+      ) : (
+        <TouchableOpacity onPress={() => void onAdd(user.id)} hitSlop={8}>
+          <Ionicons name="person-add-outline" size={20} color={colors.textPrimary} />
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
+
 export function AddFriendSheet({ visible, onClose, onAdded }: Props) {
   const user = useAuthStore((s) => s.user);
   const [tab, setTab] = useState<Tab>('myqr');
@@ -42,24 +60,39 @@ export function AddFriendSheet({ visible, onClose, onAdded }: Props) {
   const [addQuery, setAddQuery] = useState('');
   const [sendError, setSendError] = useState<string | null>(null);
   const [searchResults, setSearchResults] = useState<ApiPublicUserDto[]>([]);
+  const [suggestions, setSuggestions] = useState<ApiPublicUserDto[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
   const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
    
   const [slideAnim] = useState(() => new Animated.Value(600));
 
   useEffect(() => {
+    if (tab === 'search') {
+      setSuggestions([]);
+      void (async () => {
+        try {
+          setSuggestions(await api.get<ApiPublicUserDto[]>('/users/suggestions'));
+        } catch {
+          // non-blocking
+        }
+      })();
+    }
+  }, [tab]);
+
+  useEffect(() => {
     if (visible) {
       setTab('myqr');
-       
+
       setScanned(false);
-       
+
       setScanResult(null);
-       
+
       setScanError(null);
-       
+
       setSendError(null);
-       
+
       setAddQuery('');
-       
+
       setSearchResults([]);
       Animated.spring(slideAnim, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
     } else {
@@ -68,16 +101,19 @@ export function AddFriendSheet({ visible, onClose, onAdded }: Props) {
   }, [visible, slideAnim]);
 
   useEffect(() => {
-    if (tab !== 'search' || !addQuery.trim()) {
+    if (tab !== 'search' || addQuery.trim().length < 2) {
       setSearchResults([]);
       return;
     }
     const q = addQuery.trim();
+    setSearchLoading(true);
     const timer = setTimeout(async () => {
       try {
         setSearchResults(await api.get<ApiPublicUserDto[]>(`/users/search?q=${encodeURIComponent(q)}`));
       } catch {
         setSearchResults([]);
+      } finally {
+        setSearchLoading(false);
       }
     }, 300);
     return () => clearTimeout(timer);
@@ -232,21 +268,20 @@ export function AddFriendSheet({ visible, onClose, onAdded }: Props) {
               value={addQuery}
               onChangeText={setAddQuery}
             />
-            {searchResults.map((u) => (
-              <View key={u.id} style={styles.resultRow}>
-                <HAvatar uri={u.avatarUrl} size={36} />
-                <View style={styles.resultInfo}>
-                  <HText variant="body" color={colors.textPrimary}>@{u.username}</HText>
-                </View>
-                {pendingIds.has(u.id) ? (
-                  <ActivityIndicator size="small" color={colors.textMuted} />
-                ) : (
-                  <TouchableOpacity onPress={() => void sendRequest(u.id)} hitSlop={8}>
-                    <Ionicons name="person-add-outline" size={20} color={colors.textPrimary} />
-                  </TouchableOpacity>
-                )}
-              </View>
+            {searchLoading && <ActivityIndicator size="small" color={colors.textMuted} style={styles.loader} />}
+            {!searchLoading && addQuery.trim().length >= 2 && searchResults.map((u) => (
+              <UserRow key={u.id} user={u} pending={pendingIds.has(u.id)} onAdd={sendRequest} />
             ))}
+            {addQuery.trim().length < 2 && suggestions.length > 0 && (
+              <>
+                <HText variant="label" color={colors.textMuted} style={styles.sectionLabel}>
+                  Suggestions — jeux en commun
+                </HText>
+                {suggestions.map((u) => (
+                  <UserRow key={u.id} user={u} pending={pendingIds.has(u.id)} onAdd={sendRequest} />
+                ))}
+              </>
+            )}
           </View>
         )}
       </Animated.View>
@@ -316,6 +351,8 @@ const styles = StyleSheet.create({
   scanResult: { alignItems: 'center', padding: spacing.xl, gap: spacing.md },
 
   searchPanel: { padding: spacing.xl, gap: spacing.md },
+  loader: { alignSelf: 'center', marginVertical: spacing.sm },
+  sectionLabel: { marginTop: spacing.sm },
   resultRow: {
     flexDirection:  'row',
     alignItems:     'center',
