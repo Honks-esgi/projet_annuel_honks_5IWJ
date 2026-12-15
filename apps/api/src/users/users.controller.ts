@@ -34,8 +34,11 @@ import { UsersService } from './users.service';
 
 const AVATAR_EXT: Record<string, string> = {
   'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
   'image/png': '.png',
   'image/webp': '.webp',
+  'image/heic': '.jpg',
+  'image/heif': '.jpg',
 };
 const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 
