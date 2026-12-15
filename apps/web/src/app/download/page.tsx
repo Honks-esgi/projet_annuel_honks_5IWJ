@@ -107,7 +107,6 @@ export default function DownloadPage() {
             alt=""
             aria-hidden="true"
             className="w-48 sm:w-56 h-auto object-contain opacity-25 select-none pointer-events-none"
-            style={{ animation: 'spin-slow 20s linear infinite' }}
           />
           <a
             href="#telecharger"
