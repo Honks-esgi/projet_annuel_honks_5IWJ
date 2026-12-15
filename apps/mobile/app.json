@@ -27,7 +27,11 @@
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "package": "fr.honks.app",
-      "googleServicesFile": "./google-services.json"
+      "googleServicesFile": "./google-services.json",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "output": "static",
@@ -77,11 +81,15 @@
       "reactCompiler": true
     },
     "extra": {
-      "router": {},
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
       "eas": {
-        "projectId": "74a1d6f3-c92c-49a6-a841-4c3b4b01a344"
+        "projectId": "4a6c53de-fa3a-44a9-ba39-3266d67a325d"
       }
     },
-    "owner": "brubrunicorn"
+    "owner": "papybru"
   }
 }
