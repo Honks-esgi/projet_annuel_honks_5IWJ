@@ -63,6 +63,42 @@ export class UsersService {
     return this.withSecrets().where('u.id = :id', { id }).getOne();
   }
 
+  findByEmail(email: string): Promise<User | null> {
+    return this.repo.findOne({ where: { email: email.toLowerCase() } });
+  }
+
+  async createOAuthUser(data: {
+    email: string;
+    baseUsername: string;
+    firstName: string;
+    lastName: string;
+    avatarUrl: string | null;
+    emailVerified: boolean;
+  }): Promise<User> {
+    const cleanBase =
+      data.baseUsername
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, '')
+        .slice(0, 16) || 'player';
+    let candidate = cleanBase;
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const taken = await this.repo.exists({ where: { username: candidate } });
+      if (!taken) break;
+      candidate = `${cleanBase.slice(0, 11)}_${randomInt(1000, 9999)}`;
+    }
+    const user = this.repo.create({
+      email: data.email.toLowerCase(),
+      username: candidate,
+      firstName: data.firstName || candidate,
+      lastName: data.lastName || 'Honks',
+      avatarUrl: data.avatarUrl,
+      emailVerified: data.emailVerified,
+      password: null,
+    });
+    const saved = await this.repo.save(user);
+    return this.findById(saved.id);
+  }
+
   async assertAvailable(email: string, username: string): Promise<void> {
     const taken = await this.repo.findOne({
       where: [{ email }, { username }],
@@ -229,7 +265,7 @@ export class UsersService {
   async assertPassword(id: string, password: string): Promise<void> {
     const user = await this.findWithSecretsById(id);
     if (!user) throw new NotFoundException(`User ${id} not found`);
-    if (!(await bcrypt.compare(password, user.password)))
+    if (!user.password || !(await bcrypt.compare(password, user.password)))
       throw new BadRequestException('Current password is incorrect');
   }
 
