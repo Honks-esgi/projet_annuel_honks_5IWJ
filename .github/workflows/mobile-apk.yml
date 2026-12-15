@@ -79,5 +79,6 @@ jobs:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || format('mobile-build-{0}', github.run_number) }}
         run: |
           gh release create "$TAG" honks.apk --prerelease \
+            --repo "$GITHUB_REPOSITORY" \
             --title "Honks Android — $TAG" \
             --notes "APK de test (profil EAS preview, API https://api.dev.honks.fr). Commit ${GITHUB_SHA}."
