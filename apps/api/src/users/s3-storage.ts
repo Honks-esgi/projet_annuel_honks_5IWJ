@@ -57,7 +57,12 @@ export async function deleteS3Object(opts: {
 }
 
 export function s3KeyFromUrl(url: string, bucket: string): string {
-  const marker = `/${bucket}/`;
-  const idx = url.indexOf(marker);
-  return idx >= 0 ? url.slice(idx + marker.length) : basename(url);
+  try {
+    const path = new URL(url).pathname.slice(1); // strip leading /
+    // handle legacy URLs that embedded the bucket: cdn.example.com/bucket/key
+    if (path.startsWith(`${bucket}/`)) return path.slice(bucket.length + 1);
+    return path;
+  } catch {
+    return basename(url);
+  }
 }
