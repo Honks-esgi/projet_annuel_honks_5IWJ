@@ -6,6 +6,7 @@ import {
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
+import { createHash } from 'node:crypto';
 import { makeUser, UID1 } from '../test/fixtures';
 import { mockRepo, MockRepo } from '../test/mock-data-source';
 import { MailService } from '../mail/mail.service';
@@ -143,6 +144,37 @@ describe('UsersService', () => {
     it('calls repo.delete with the user id', async () => {
       await service.deleteAccount(UID1);
       expect(repo.delete).toHaveBeenCalledWith({ id: UID1 });
+    });
+  });
+
+  describe('resetPasswordWithOtp', () => {
+    it('throws BadRequest (not NotFound) when email is unknown — no enumeration', async () => {
+      qb.getOne.mockResolvedValue(null);
+      await expect(
+        service.resetPasswordWithOtp(
+          'ghost@example.com',
+          '123456',
+          'NewPass1!',
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('clears refreshTokenHash after successful reset', async () => {
+      const hash = createHash('sha256').update('123456').digest('hex');
+      const future = new Date(Date.now() + 10 * 60 * 1000);
+      qb.getOne.mockResolvedValue(
+        makeUser({ emailOtp: hash, emailOtpExpiresAt: future }),
+      );
+      await service.resetPasswordWithOtp(
+        'alice@example.com',
+        '123456',
+        'NewP@ssw0rd12!',
+      );
+      const [, fields] = repo.update.mock.calls[0] as [
+        unknown,
+        { refreshTokenHash: null },
+      ];
+      expect(fields.refreshTokenHash).toBeNull();
     });
   });
 

@@ -18,7 +18,7 @@ export class ApiError extends Error {
 type ApiOptions = Omit<RequestInit, 'body'> & { body?: unknown };
 export type TokensResponse = { access_token: string; refresh_token: string };
 
-const AUTH_ROUTES = ['/auth/login', '/auth/register', '/auth/refresh'];
+const AUTH_ROUTES = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/forgot-password', '/auth/reset-password'];
 
 const jsonBody = (body: unknown) => (body === undefined ? undefined : JSON.stringify(body));
 

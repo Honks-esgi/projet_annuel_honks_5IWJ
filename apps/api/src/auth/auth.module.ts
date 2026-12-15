@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtModule, JwtSignOptions } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { EventsModule } from '../events/events.module';
+import { MailModule } from '../mail/mail.module';
 import { SessionsModule } from '../sessions/sessions.module';
 import { UsersModule } from '../users/users.module';
 import { AccountController } from './account.controller';
@@ -15,6 +16,7 @@ import { LocalStrategy } from './local.strategy';
 @Module({
   imports: [
     UsersModule,
+    MailModule,
     SessionsModule,
     EventsModule,
     PassportModule,
