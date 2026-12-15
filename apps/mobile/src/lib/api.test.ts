@@ -57,16 +57,39 @@ describe('api client', () => {
     expect(refreshes).toHaveLength(1);
   });
 
-  it('uploads a form without json encoding, and refreshes like any request', async () => {
+  it('uploads a form via XHR (bypasses fetch for New Architecture compatibility)', async () => {
+    // XHR mock: first call → 401, triggers fetch refresh, second XHR call → 201
+    let xhrCallCount = 0;
+    const xhrInstances: MockXHR[] = [];
+    class MockXHR {
+      status = 0;
+      responseText = '';
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      headers: Record<string, string> = {};
+      open(_method: string, _url: string) {}
+      setRequestHeader(k: string, v: string) { this.headers[k] = v; }
+      send(_form: FormData) {
+        xhrCallCount++;
+        xhrInstances.push(this);
+        const self = this;
+        setTimeout(() => {
+          if (xhrCallCount === 1) {
+            self.status = 401; self.responseText = '{}';
+          } else {
+            self.status = 201; self.responseText = JSON.stringify(user);
+          }
+          self.onload?.();
+        }, 0);
+      }
+    }
+    (global as any).XMLHttpRequest = MockXHR;
     fetchMock
-      .mockResolvedValueOnce(json({ status: 401 }))
-      .mockResolvedValueOnce(json({ status: 200, body: { access_token: 'new-access', refresh_token: 'new-refresh' } }))
-      .mockResolvedValueOnce(json({ status: 201, body: user }));
+      .mockResolvedValueOnce(json({ status: 200, body: { access_token: 'new-access', refresh_token: 'new-refresh' } }));
     const form = new FormData();
     await expect(api.upload('/users/me/avatar', form)).resolves.toEqual(user);
-    const [, init] = fetchMock.mock.calls[2];
-    expect(init.body).toBe(form);
-    expect(init.headers).not.toHaveProperty('Content-Type');
+    expect(xhrInstances[1].headers.Authorization).toBe('Bearer new-access');
+    delete (global as any).XMLHttpRequest;
   });
 
   it('logs out when the refresh fails', async () => {
