@@ -16,7 +16,7 @@ export const PASSWORD = z
   .regex(/[^A-Za-z0-9]/, 'Au moins un symbole');
 
 export const loginSchema = z.object({
-  username: z.string().trim().min(3, '3 caractères minimum'),
+  email: z.string().trim().email('Email invalide'),
   password: z.string().min(1, 'Requis'),
 });
 

@@ -29,7 +29,7 @@ export function LoginScreen() {
         access_token: string;
         refresh_token: string;
         user: AuthUser;
-      }>('/auth/login', { username: data.username, password: data.password });
+      }>('/auth/login', { email: data.email, password: data.password });
       login(res.user, res.access_token, res.refresh_token);
       router.replace('/(app)' as any);
     } catch (e) {
@@ -51,16 +51,17 @@ export function LoginScreen() {
         <View style={styles.form}>
           <Controller
             control={control}
-            name="username"
+            name="email"
             render={({ field: { onChange, value } }) => (
               <HTextInput
-                label="NOM D'UTILISATEUR"
-                placeholder="Ton pseudo"
+                label="EMAIL"
+                placeholder="Ton email"
                 autoCapitalize="none"
-                autoComplete="username"
+                autoComplete="email"
+                keyboardType="email-address"
                 value={value}
                 onChangeText={onChange}
-                error={errors.username?.message}
+                error={errors.email?.message}
               />
             )}
           />
@@ -80,6 +81,15 @@ export function LoginScreen() {
               />
             )}
           />
+
+          <TouchableOpacity
+            style={styles.forgotLink}
+            onPress={() => router.push('/(auth)/forgot-password' as any)}
+          >
+            <HText variant="label" color={colors.accent}>
+              Mot de passe oublié ?
+            </HText>
+          </TouchableOpacity>
 
           {errors.root && (
             <HText variant="label" color={colors.error} accessibilityRole="alert">

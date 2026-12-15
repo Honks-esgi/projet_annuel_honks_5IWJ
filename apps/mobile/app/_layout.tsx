@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { Stack } from 'expo-router';
 import { useFonts } from 'expo-font';
@@ -19,15 +19,10 @@ export default function RootLayout() {
   const hydrated = useAuthStore((s) => s.hasHydrated);
   const accessToken = useAuthStore((s) => s.accessToken);
   const ready = fontsLoaded && hydrated;
-  const toastHandle = useRef(null);
 
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);
-
-  useEffect(() => {
-    toastRef.current = toastHandle.current;
-  }, []);
 
   useEffect(() => {
     if (accessToken) connectSocket();
@@ -45,7 +40,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
-      <HToast ref={toastHandle} />
+      <HToast ref={toastRef} />
     </SafeAreaProvider>
   );
 }
