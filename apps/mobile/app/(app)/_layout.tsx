@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Redirect, Stack, router } from 'expo-router';
+import { Redirect, Stack, router, type Href } from 'expo-router';
 import { api } from '@/src/lib/api';
 import { colors, spacing } from '@/src/design/tokens';
 import { HText } from '@/src/components/atoms/HText';
@@ -44,7 +44,7 @@ export default function AppLayout() {
         />
       )}
       {emailVerified === false && (
-        <Pressable style={styles.emailBanner} onPress={() => router.push('/(app)/verify-email')}>
+        <Pressable style={styles.emailBanner} onPress={() => router.push('/verify-email' as Href)}>
           <View style={styles.emailBannerContent}>
             <HText variant="label" color={colors.textOnAccent} style={styles.emailBannerText}>
               Vérifie ton adresse email

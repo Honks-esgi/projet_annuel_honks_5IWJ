@@ -8,6 +8,9 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { makeUser, UID1 } from '../test/fixtures';
 import { mockRepo, MockRepo } from '../test/mock-data-source';
+import { MailService } from '../mail/mail.service';
+import { Friendship } from '../friends/friendship.entity';
+import { UserFavoriteGame } from '../games/user-favorite-game.entity';
 import { User } from './user.entity';
 import { UsersService } from './users.service';
 
@@ -32,6 +35,12 @@ describe('UsersService', () => {
       providers: [
         UsersService,
         { provide: getRepositoryToken(User), useValue: repo },
+        { provide: getRepositoryToken(Friendship), useValue: mockRepo() },
+        { provide: getRepositoryToken(UserFavoriteGame), useValue: mockRepo() },
+        {
+          provide: MailService,
+          useValue: { sendOtp: jest.fn().mockResolvedValue(undefined) },
+        },
       ],
     }).compile();
     service = module.get(UsersService);
