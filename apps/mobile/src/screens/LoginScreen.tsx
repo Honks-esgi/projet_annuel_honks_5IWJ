@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TouchableOpacit
 import { router } from 'expo-router';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AuthHeader } from '../components/molecules/AuthHeader';
+import { OAuthButtons } from '../components/molecules/OAuthButtons';
 import { HButton } from '../components/atoms/HButton';
 import { HText } from '../components/atoms/HText';
 import { HTextInput } from '../components/atoms/HTextInput';
@@ -93,6 +94,8 @@ export function LoginScreen() {
             onPress={handleSubmit(onSubmit)}
             loading={isSubmitting}
           />
+
+          <OAuthButtons />
         </View>
 
         <View style={styles.footer}>

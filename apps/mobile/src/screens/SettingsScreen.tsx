@@ -139,7 +139,8 @@ export function SettingsScreen() {
             <HSettingsRow label="Changer le mot de passe" chevron onPress={() => router.push('/(app)/change-password' as any)} />
             <HSettingsRow
               label="Comptes liés"
-              right={<HText variant="label" color={colors.textMuted}>Aucun</HText>}
+              chevron
+              onPress={() => router.push('/(app)/linked-accounts' as any)}
             />
           </HSettingsCard>
         </View>
