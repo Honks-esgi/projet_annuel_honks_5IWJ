@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { MailService } from '../mail/mail.service';
 import { toUserDto } from '../users/dto/user.mapper';
 import { User } from '../users/user.entity';
 import { BCRYPT_ROUNDS, UsersService } from '../users/users.service';
@@ -22,6 +23,7 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
+    private readonly mail: MailService,
   ) {}
 
   async validateUser(email: string, pass: string): Promise<User | null> {
@@ -76,6 +78,21 @@ export class AuthService {
 
   async logout(userId: string): Promise<void> {
     await this.usersService.setRefreshTokenHash(userId, null);
+  }
+
+  async forgotPassword(email: string): Promise<void> {
+    const user = await this.usersService.findWithSecretsByEmail(email);
+    if (!user) return;
+    const code = await this.usersService.generateOtp(user.id);
+    await this.mail.sendOtp(user.email, code).catch(() => null);
+  }
+
+  async resetPassword(
+    email: string,
+    code: string,
+    newPassword: string,
+  ): Promise<void> {
+    await this.usersService.resetPasswordWithOtp(email, code, newPassword);
   }
 
   private async authenticate(user: User): Promise<AuthResponseDto> {

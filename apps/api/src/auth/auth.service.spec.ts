@@ -5,6 +5,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
 import { createHash } from 'node:crypto';
 import { makeUser, UID1 } from '../test/fixtures';
+import { MailService } from '../mail/mail.service';
 import { UsersService } from '../users/users.service';
 import { AuthService } from './auth.service';
 
@@ -13,6 +14,7 @@ const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 describe('AuthService', () => {
   let service: AuthService;
   let usersService: Record<string, jest.Mock>;
+  let mailService: { sendOtp: jest.Mock };
   let jwtService: { sign: jest.Mock; verifyAsync: jest.Mock };
 
   beforeEach(async () => {
@@ -28,6 +30,7 @@ describe('AuthService', () => {
       generateOtp: jest.fn(),
       resetPasswordWithOtp: jest.fn(),
     };
+    mailService = { sendOtp: jest.fn().mockResolvedValue(undefined) };
     jwtService = {
       sign: jest.fn().mockReturnValue('signed.jwt.token'),
       verifyAsync: jest.fn(),
@@ -36,6 +39,7 @@ describe('AuthService', () => {
       providers: [
         AuthService,
         { provide: UsersService, useValue: usersService },
+        { provide: MailService, useValue: mailService },
         { provide: JwtService, useValue: jwtService },
         {
           provide: ConfigService,
@@ -194,5 +198,36 @@ describe('AuthService', () => {
   it('logout clears the stored refresh token hash', async () => {
     await service.logout(UID1);
     expect(usersService.setRefreshTokenHash).toHaveBeenCalledWith(UID1, null);
+  });
+
+  describe('forgotPassword', () => {
+    it('sends OTP when email exists', async () => {
+      usersService.findWithSecretsByEmail.mockResolvedValue(makeUser());
+      usersService.generateOtp.mockResolvedValue('123456');
+      await service.forgotPassword('alice@example.com');
+      expect(usersService.generateOtp).toHaveBeenCalledWith(UID1);
+      expect(mailService.sendOtp).toHaveBeenCalledWith(
+        expect.any(String),
+        '123456',
+      );
+    });
+
+    it('does nothing silently when email not found', async () => {
+      usersService.findWithSecretsByEmail.mockResolvedValue(null);
+      await service.forgotPassword('unknown@example.com');
+      expect(mailService.sendOtp).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('resetPassword', () => {
+    it('delegates to resetPasswordWithOtp', async () => {
+      usersService.resetPasswordWithOtp.mockResolvedValue(undefined);
+      await service.resetPassword('alice@example.com', '123456', 'NewPass1!');
+      expect(usersService.resetPasswordWithOtp).toHaveBeenCalledWith(
+        'alice@example.com',
+        '123456',
+        'NewPass1!',
+      );
+    });
   });
 });

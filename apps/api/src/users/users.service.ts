@@ -259,6 +259,33 @@ export class UsersService {
     await this.repo.delete({ id });
   }
 
+  async resetPasswordWithOtp(
+    email: string,
+    code: string,
+    newPassword: string,
+  ): Promise<void> {
+    const user = await this.repo
+      .createQueryBuilder('u')
+      .addSelect(['u.emailOtp', 'u.emailOtpExpiresAt'])
+      .where('u.email = :email', { email: email.toLowerCase() })
+      .getOne();
+    if (!user) throw new NotFoundException('User not found');
+    if (!user.emailOtp || !user.emailOtpExpiresAt)
+      throw new BadRequestException(
+        'Aucun code en attente, demande un nouveau',
+      );
+    if (new Date() > user.emailOtpExpiresAt)
+      throw new BadRequestException('Code expiré, demande un nouveau');
+    const incoming = createHash('sha256').update(code).digest('hex');
+    if (incoming !== user.emailOtp)
+      throw new BadRequestException('Code incorrect');
+    const hashed = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    await this.repo.update(
+      { id: user.id },
+      { password: hashed, emailOtp: null, emailOtpExpiresAt: null },
+    );
+  }
+
   private withSecrets() {
     return this.repo
       .createQueryBuilder('u')
