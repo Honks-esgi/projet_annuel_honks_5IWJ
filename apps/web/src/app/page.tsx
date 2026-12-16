@@ -356,6 +356,12 @@ export default function HomeShowcasePage() {
             >
               CGU
             </Link>
+            <Link
+              href="/contact"
+              className="hover:text-brand-yellow transition-colors"
+            >
+              Contact
+            </Link>
           </nav>
         </div>
       </footer>

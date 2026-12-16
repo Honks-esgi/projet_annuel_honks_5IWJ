@@ -271,6 +271,12 @@ export default function DownloadPage() {
           >
             CGU
           </Link>
+          <Link
+            href="/contact"
+            className="hover:text-brand-yellow transition-colors"
+          >
+            Contact
+          </Link>
         </nav>
       </footer>
     </div>
