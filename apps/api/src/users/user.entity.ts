@@ -76,6 +76,17 @@ export class User {
   @Column({ type: 'timestamptz', nullable: true })
   lastLoginAt: Date | null;
 
+  @Column({ type: 'timestamptz', nullable: true })
+  passwordChangedAt: Date | null;
+
+  @Exclude()
+  @Column({ default: 0, select: false })
+  failedLoginAttempts: number;
+
+  @Exclude()
+  @Column({ type: 'timestamptz', nullable: true, select: false })
+  lockedUntil: Date | null;
+
   @Column({ default: false })
   emailVerified: boolean;
 

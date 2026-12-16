@@ -20,6 +20,7 @@ export type AuthUser = {
   notifInvitations?: boolean;
   birthDate?: string | null;
   emailVerified?: boolean;
+  passwordExpired?: boolean;
 };
 
 type AuthState = {

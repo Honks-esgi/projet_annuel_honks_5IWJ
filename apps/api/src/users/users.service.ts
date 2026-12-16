@@ -11,6 +11,8 @@ import { Brackets, In, Not, Repository } from 'typeorm';
 import { FriendshipStatus, Friendship } from '../friends/friendship.entity';
 import { UserFavoriteGame } from '../games/user-favorite-game.entity';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { UserDto } from './dto/user.dto';
+import { toUserDto } from './dto/user.mapper';
 import { MailService } from '../mail/mail.service';
 import { User, UserRole } from './user.entity';
 
@@ -116,7 +118,11 @@ export class UsersService {
 
   async create(data: NewUser): Promise<User> {
     const hash = await bcrypt.hash(data.password, BCRYPT_ROUNDS);
-    const user = this.repo.create({ ...data, password: hash });
+    const user = this.repo.create({
+      ...data,
+      password: hash,
+      passwordChangedAt: new Date(),
+    });
     const saved = await this.repo.save(user);
     return this.findById(saved.id);
   }
@@ -286,6 +292,7 @@ export class UsersService {
       { id },
       {
         password: await bcrypt.hash(newPassword, BCRYPT_ROUNDS),
+        passwordChangedAt: new Date(),
         refreshTokenHash: null,
       },
     );
@@ -293,6 +300,35 @@ export class UsersService {
 
   async deleteAccount(id: string): Promise<void> {
     await this.repo.delete({ id });
+  }
+
+  async recordFailedLogin(user: User): Promise<Date | null> {
+    const attempts = (user.failedLoginAttempts ?? 0) + 1;
+    const lockedUntil =
+      attempts >= 5 ? new Date(Date.now() + 15 * 60_000) : null;
+    await this.repo.update(
+      { id: user.id },
+      { failedLoginAttempts: attempts, lockedUntil },
+    );
+    return lockedUntil;
+  }
+
+  async clearFailedLogins(id: string): Promise<void> {
+    await this.repo.update(
+      { id },
+      { failedLoginAttempts: 0, lockedUntil: null },
+    );
+  }
+
+  async exportUserData(id: string): Promise<{
+    exportedAt: string;
+    profile: UserDto;
+  }> {
+    const user = await this.findById(id);
+    return {
+      exportedAt: new Date().toISOString(),
+      profile: toUserDto(user),
+    };
   }
 
   async resetPasswordWithOtp(
@@ -318,6 +354,7 @@ export class UsersService {
       { id: user.id },
       {
         password: hashed,
+        passwordChangedAt: new Date(),
         emailOtp: null,
         emailOtpExpiresAt: null,
         refreshTokenHash: null,
@@ -329,6 +366,8 @@ export class UsersService {
     return this.repo
       .createQueryBuilder('u')
       .addSelect('u.password')
-      .addSelect('u.refreshTokenHash');
+      .addSelect('u.refreshTokenHash')
+      .addSelect('u.failedLoginAttempts')
+      .addSelect('u.lockedUntil');
   }
 }
