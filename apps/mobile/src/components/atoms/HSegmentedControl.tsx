@@ -25,6 +25,9 @@ export function HSegmentedControl({ tabs, activeIndex, onSelect, disabledIndices
               variant="label"
               color={disabled ? colors.textMuted : i === activeIndex ? colors.textOnAccent : colors.textMuted}
               style={[styles.label, disabled && styles.labelDisabled]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
             >
               {label}
             </HText>
@@ -43,11 +46,12 @@ const styles = StyleSheet.create({
     padding:         4,
   },
   tab: {
-    flex:            1,
-    paddingVertical: spacing.sm,
-    alignItems:      'center',
-    justifyContent:  'center',
-    borderRadius:    4,
+    flex:              1,
+    paddingVertical:   spacing.sm,
+    paddingHorizontal: 4,
+    alignItems:        'center',
+    justifyContent:    'center',
+    borderRadius:      4,
   },
   tabActive: {
     backgroundColor: colors.accent,
@@ -57,7 +61,7 @@ const styles = StyleSheet.create({
     shadowRadius:    1,
     elevation:       1,
   },
-  label:         { fontSize: 14, letterSpacing: 0.5 },
+  label:         { fontSize: 12, letterSpacing: 0.4, textAlign: 'center' },
   tabDisabled:   { opacity: 0.4 },
   labelDisabled: {},
 });

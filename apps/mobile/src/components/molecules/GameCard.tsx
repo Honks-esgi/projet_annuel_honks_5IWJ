@@ -19,20 +19,24 @@ type Props = {
   onFavorite?:     () => void;
   selectable?:     boolean;
   selected?:       boolean;
+  width?:          number;
 };
 
 const CARD_WIDTH  = 106;
 const CARD_HEIGHT = 141;
 
-export function GameCard({ game, onPress, onFavorite, selectable = false, selected = false }: Props) {
+export function GameCard({ game, onPress, onFavorite, selectable = false, selected = false, width }: Props) {
   const initial = game.name.charAt(0);
   const showAccentBorder = selected || game.isFavorite;
   const borderWidth = selected ? 2 : 1;
+  const cardWidth = width ?? CARD_WIDTH;
+  const cardHeight = width ? Math.round(width * (CARD_HEIGHT / CARD_WIDTH)) : CARD_HEIGHT;
 
   return (
     <TouchableOpacity
       style={[
         styles.card,
+        { width: cardWidth, height: cardHeight },
         showAccentBorder && { borderColor: colors.accent, borderWidth },
       ]}
       onPress={onPress}

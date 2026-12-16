@@ -39,7 +39,14 @@ export function HButton({ variant, label, onPress, loading, disabled, style, ico
       ) : (
         <View style={styles.inner}>
           {icon && <Ionicons name={icon} size={14} color={textColor} />}
-          <HText variant={isPrimary ? 'button' : 'buttonSm'} color={textColor}>
+          <HText
+            variant={isPrimary ? 'button' : 'buttonSm'}
+            color={textColor}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+            style={styles.label}
+          >
             {label}
           </HText>
         </View>
@@ -50,14 +57,16 @@ export function HButton({ variant, label, onPress, loading, disabled, style, ico
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius:    radii.button,
-    paddingVertical: spacing.md + 2,
-    alignItems:      'center',
-    justifyContent:  'center',
+    borderRadius:      radii.button,
+    paddingVertical:   spacing.md + 2,
+    paddingHorizontal: spacing.md,
+    alignItems:        'center',
+    justifyContent:    'center',
   },
   full:  { width: '100%' },
   auto:  { alignSelf: 'flex-start', paddingHorizontal: spacing.md },
-  inner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  inner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+  label: { flexShrink: 1, textAlign: 'center' },
   primary: {
     backgroundColor: colors.accent,
     shadowColor:     colors.accent,

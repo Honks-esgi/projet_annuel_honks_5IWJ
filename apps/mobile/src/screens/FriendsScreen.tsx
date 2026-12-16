@@ -324,7 +324,7 @@ export function FriendsScreen() {
 }
 
 const styles = StyleSheet.create({
-  root:    { flex: 1, backgroundColor: colors.bg },
+  root:    { flex: 1, width: '100%', backgroundColor: colors.bg },
   tabs:    { paddingHorizontal: spacing.xl, paddingTop: spacing.md },
   scroll:  { flex: 1 },
   content: { padding: spacing.xl, gap: spacing.xxl, paddingBottom: 100 },
