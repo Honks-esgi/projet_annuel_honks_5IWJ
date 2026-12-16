@@ -21,6 +21,9 @@ services:
 
   web:
     image: ${REGISTRY_NAMESPACE:-jsankare}/honks-web:${TAG:-develop}
+    env_file:
+      - path: .env
+        required: false
     environment:
       NODE_ENV: production
     # an empty list would keep the dev mounts over the built app

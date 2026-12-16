@@ -12,8 +12,10 @@ import { connectSocket } from '../src/store/socket';
 import { HToast } from '../src/components/atoms/HToast';
 import { toastRef } from '../src/lib/toast';
 import { trackMobilePageView } from '../src/lib/analytics';
+import { initSentry } from '../src/lib/sentry';
 
 void SplashScreen.preventAutoHideAsync();
+initSentry();
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({ Syne_400Regular, Syne_700Bold, Syne_800ExtraBold, IBMPlexMono_400Regular, IBMPlexMono_600SemiBold });

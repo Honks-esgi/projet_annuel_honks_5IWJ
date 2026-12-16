@@ -47,6 +47,8 @@
     "@opentelemetry/auto-instrumentations-node": "^0.78.0",
     "@opentelemetry/exporter-trace-otlp-http": "^0.220.0",
     "@opentelemetry/sdk-node": "^0.220.0",
+    "@sentry/nestjs": "^11.27.0",
+    "@sentry/profiling-node": "^11.27.0",
     "@types/multer-s3": "^3.0.3",
     "bcrypt": "^6.0.0",
     "class-transformer": "^0.5.1",
