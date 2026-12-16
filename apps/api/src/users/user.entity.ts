@@ -48,8 +48,8 @@ export class User {
   role: UserRole;
 
   @Exclude()
-  @Column({ select: false })
-  password: string;
+  @Column({ type: 'varchar', nullable: true, select: false })
+  password: string | null;
 
   @Exclude()
   @Column({ type: 'varchar', nullable: true, select: false })
