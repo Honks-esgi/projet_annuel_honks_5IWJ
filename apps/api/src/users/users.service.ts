@@ -11,6 +11,8 @@ import { Brackets, In, Not, Repository } from 'typeorm';
 import { FriendshipStatus, Friendship } from '../friends/friendship.entity';
 import { UserFavoriteGame } from '../games/user-favorite-game.entity';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { UserDto } from './dto/user.dto';
+import { toUserDto } from './dto/user.mapper';
 import { MailService } from '../mail/mail.service';
 import { User, UserRole } from './user.entity';
 
@@ -68,6 +70,42 @@ export class UsersService {
     return this.withSecrets().where('u.id = :id', { id }).getOne();
   }
 
+  findByEmail(email: string): Promise<User | null> {
+    return this.repo.findOne({ where: { email: email.toLowerCase() } });
+  }
+
+  async createOAuthUser(data: {
+    email: string;
+    baseUsername: string;
+    firstName: string;
+    lastName: string;
+    avatarUrl: string | null;
+    emailVerified: boolean;
+  }): Promise<User> {
+    const cleanBase =
+      data.baseUsername
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, '')
+        .slice(0, 16) || 'player';
+    let candidate = cleanBase;
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const taken = await this.repo.exists({ where: { username: candidate } });
+      if (!taken) break;
+      candidate = `${cleanBase.slice(0, 11)}_${randomInt(1000, 9999)}`;
+    }
+    const user = this.repo.create({
+      email: data.email.toLowerCase(),
+      username: candidate,
+      firstName: data.firstName || candidate,
+      lastName: data.lastName || 'Honks',
+      avatarUrl: data.avatarUrl,
+      emailVerified: data.emailVerified,
+      password: null,
+    });
+    const saved = await this.repo.save(user);
+    return this.findById(saved.id);
+  }
+
   async assertAvailable(email: string, username: string): Promise<void> {
     const taken = await this.repo.findOne({
       where: [{ email }, { username }],
@@ -80,7 +118,11 @@ export class UsersService {
 
   async create(data: NewUser): Promise<User> {
     const hash = await bcrypt.hash(data.password, BCRYPT_ROUNDS);
-    const user = this.repo.create({ ...data, password: hash });
+    const user = this.repo.create({
+      ...data,
+      password: hash,
+      passwordChangedAt: new Date(),
+    });
     const saved = await this.repo.save(user);
     return this.findById(saved.id);
   }
@@ -234,7 +276,7 @@ export class UsersService {
   async assertPassword(id: string, password: string): Promise<void> {
     const user = await this.findWithSecretsById(id);
     if (!user) throw new NotFoundException(`User ${id} not found`);
-    if (!(await bcrypt.compare(password, user.password)))
+    if (!user.password || !(await bcrypt.compare(password, user.password)))
       throw new BadRequestException('Current password is incorrect');
   }
 
@@ -250,6 +292,7 @@ export class UsersService {
       { id },
       {
         password: await bcrypt.hash(newPassword, BCRYPT_ROUNDS),
+        passwordChangedAt: new Date(),
         refreshTokenHash: null,
       },
     );
@@ -257,6 +300,35 @@ export class UsersService {
 
   async deleteAccount(id: string): Promise<void> {
     await this.repo.delete({ id });
+  }
+
+  async recordFailedLogin(user: User): Promise<Date | null> {
+    const attempts = (user.failedLoginAttempts ?? 0) + 1;
+    const lockedUntil =
+      attempts >= 5 ? new Date(Date.now() + 15 * 60_000) : null;
+    await this.repo.update(
+      { id: user.id },
+      { failedLoginAttempts: attempts, lockedUntil },
+    );
+    return lockedUntil;
+  }
+
+  async clearFailedLogins(id: string): Promise<void> {
+    await this.repo.update(
+      { id },
+      { failedLoginAttempts: 0, lockedUntil: null },
+    );
+  }
+
+  async exportUserData(id: string): Promise<{
+    exportedAt: string;
+    profile: UserDto;
+  }> {
+    const user = await this.findById(id);
+    return {
+      exportedAt: new Date().toISOString(),
+      profile: toUserDto(user),
+    };
   }
 
   async resetPasswordWithOtp(
@@ -282,6 +354,7 @@ export class UsersService {
       { id: user.id },
       {
         password: hashed,
+        passwordChangedAt: new Date(),
         emailOtp: null,
         emailOtpExpiresAt: null,
         refreshTokenHash: null,
@@ -293,6 +366,8 @@ export class UsersService {
     return this.repo
       .createQueryBuilder('u')
       .addSelect('u.password')
-      .addSelect('u.refreshTokenHash');
+      .addSelect('u.refreshTokenHash')
+      .addSelect('u.failedLoginAttempts')
+      .addSelect('u.lockedUntil');
   }
 }

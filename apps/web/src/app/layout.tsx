@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Syne, IBM_Plex_Mono } from "next/font/google";
 import { getSiteUrl } from "@/lib/site-url";
 import { UmamiScript } from "@/components/UmamiScript";
+import { CookieBanner } from "@/components/CookieBanner";
 import "./globals.css";
 
 const syne = Syne({
@@ -95,6 +96,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="bg-canvas text-text-primary font-sans antialiased selection:bg-brand-yellow selection:text-canvas">
         <UmamiScript />
         {children}
+        <CookieBanner />
       </body>
     </html>
   );

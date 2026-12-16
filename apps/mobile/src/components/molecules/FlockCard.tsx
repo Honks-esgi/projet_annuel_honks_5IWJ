@@ -38,7 +38,7 @@ export function FlockCard({ flock, onPress, selectable = false, selected = false
 
       {/* Info */}
       <View style={styles.info}>
-        <HText variant="body" color={colors.textPrimary} style={styles.name}>{flock.name}</HText>
+        <HText variant="body" color={colors.textPrimary} style={styles.name} numberOfLines={1}>{flock.name}</HText>
         <HText variant="caption" color={colors.textMuted}>
           {flock.members.length} membre{flock.members.length !== 1 ? 's' : ''}
         </HText>
@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
     alignItems:      'center',
     justifyContent:  'center',
   },
-  info:  { flex: 1 },
+  info:  { flex: 1, minWidth: 0 },
   name:  { fontFamily: 'Syne_700Bold', fontSize: 14 },
   radio: {
     width:           22,

@@ -48,8 +48,8 @@ export function FriendRow({ friend, onPress, selectable = false, selected = fals
 
       {/* Name + status text */}
       <View style={styles.info}>
-        <HText variant="body" color={colors.textPrimary} style={styles.name}>{friend.name}</HText>
-        <HText variant="caption" color={statusColor(friend.status)} style={styles.status}>
+        <HText variant="body" color={colors.textPrimary} style={styles.name} numberOfLines={1}>{friend.name}</HText>
+        <HText variant="caption" color={statusColor(friend.status)} style={styles.status} numberOfLines={1}>
           {statusLabel(friend)}
         </HText>
       </View>
