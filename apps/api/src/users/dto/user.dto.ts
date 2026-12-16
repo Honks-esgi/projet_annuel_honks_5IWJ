@@ -16,6 +16,8 @@ export class UserDto {
   notifFriendRequests: boolean;
   notifInvitations: boolean;
   emailVerified: boolean;
+  passwordChangedAt: Date | null;
+  passwordExpired: boolean;
 }
 
 export type PublicUserDto = Pick<

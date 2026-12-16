@@ -55,6 +55,11 @@ export class UsersController {
     return toUserDto(await this.usersService.findById(id));
   }
 
+  @Get('me/export')
+  exportMe(@CurrentUserId() id: string) {
+    return this.usersService.exportUserData(id);
+  }
+
   @Patch('me')
   async updateMe(
     @CurrentUserId() id: string,

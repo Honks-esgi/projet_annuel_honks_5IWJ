@@ -28,8 +28,25 @@ export class AuthService {
 
   async validateUser(email: string, pass: string): Promise<User | null> {
     const user = await this.usersService.findWithSecretsByEmail(email);
+    if (user?.lockedUntil && user.lockedUntil > new Date()) {
+      throw new UnauthorizedException(
+        'Compte temporairement verrouillé suite à trop de tentatives. Réessaie dans quelques minutes.',
+      );
+    }
     const valid = await bcrypt.compare(pass, user?.password ?? DUMMY_HASH);
-    if (!user || !valid || !user.isActive) return null;
+    if (!user || !user.isActive) return null;
+    if (!valid) {
+      const lockedUntil = await this.usersService.recordFailedLogin(user);
+      if (lockedUntil) {
+        throw new UnauthorizedException(
+          'Compte temporairement verrouillé suite à trop de tentatives. Réessaie dans quelques minutes.',
+        );
+      }
+      return null;
+    }
+    if ((user.failedLoginAttempts ?? 0) > 0 || user.lockedUntil) {
+      await this.usersService.clearFailedLogins(user.id);
+    }
     return user;
   }
 

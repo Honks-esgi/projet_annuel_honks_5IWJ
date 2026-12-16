@@ -1,6 +1,6 @@
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing } from '../../design/tokens';
 import { HText } from '../atoms/HText';
@@ -22,7 +22,7 @@ const TABS: TabConfig[] = [
   { key: 'settings', label: 'PARAMS', icon: 'settings-outline',        iconActive: 'settings' },
 ];
 
-const TAB_ROUTES: Record<Tab, string> = {
+const TAB_ROUTES: Record<Tab, Href> = {
   home:     '/(app)',
   friends:  '/(app)/friends',
   games:    '/(app)/games',
@@ -36,8 +36,9 @@ export function BottomNavBar({ activeTab, honkBadge = 0, messageBadge = 0, onTab
   const insets = useSafeAreaInsets();
 
   const handlePress = (tab: Tab) => {
+    if (tab === activeTab) return;
     onTabPress?.(tab);
-    if (!onTabPress) router.replace(TAB_ROUTES[tab] as any);
+    if (!onTabPress) router.replace(TAB_ROUTES[tab]);
   };
 
   return (
@@ -72,7 +73,17 @@ export function BottomNavBar({ activeTab, honkBadge = 0, messageBadge = 0, onTab
                 </View>
               )}
             </View>
-            <HText variant="navLabel" color={color} style={styles.tabLabel} allowFontScaling={false}>{tab.label}</HText>
+            <HText
+              variant="navLabel"
+              color={color}
+              style={styles.tabLabel}
+              allowFontScaling={false}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
+              {tab.label}
+            </HText>
           </TouchableOpacity>
         );
       })}
@@ -82,6 +93,7 @@ export function BottomNavBar({ activeTab, honkBadge = 0, messageBadge = 0, onTab
 
 const styles = StyleSheet.create({
   container: {
+    width:             '100%',
     flexDirection:     'row',
     backgroundColor:   colors.bg,
     borderTopWidth:    1,

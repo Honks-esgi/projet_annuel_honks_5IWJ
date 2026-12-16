@@ -10,7 +10,7 @@ import { adminService } from "@/services/admin.service";
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -21,8 +21,8 @@ export default function AdminLoginPage() {
     setFormError(null);
     const errors: Record<string, string> = {};
 
-    if (username.trim().length < 3) {
-      errors.username = "Username must be at least 3 characters.";
+    if (!email.trim().includes("@")) {
+      errors.email = "Please enter a valid email address.";
     }
     if (password.length < 6) {
       errors.password = "Password must be at least 6 characters.";
@@ -36,7 +36,7 @@ export default function AdminLoginPage() {
     setFieldErrors({});
     setIsSubmitting(true);
     try {
-      await adminService.login(username, password);
+      await adminService.login(email, password);
       router.push("/admin");
     } catch (err) {
       setFormError(
@@ -76,15 +76,15 @@ export default function AdminLoginPage() {
 
         <form onSubmit={onFormSubmit} className="space-y-4" noValidate>
           <Input
-            id="admin-username"
-            label="Admin Username"
-            type="text"
-            placeholder="admin"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            error={fieldErrors.username}
+            id="admin-email"
+            label="Admin Email"
+            type="email"
+            placeholder="admin@honks.fr"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            error={fieldErrors.email}
             leftIcon={<AtSign className="h-4 w-4" />}
-            autoComplete="username"
+            autoComplete="email"
           />
 
           <Input

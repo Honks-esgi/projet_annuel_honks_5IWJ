@@ -38,7 +38,7 @@ function useElapsed(startedAt: string | Date | null): string {
   return elapsed;
 }
 
-type Props = { session: SessionData; onLeave?: () => void; onPress?: () => void };
+type Props = { session: SessionData; onLeave?: () => void; onPress?: () => void; width?: number };
 
 function buildPlayerSummary(players: SessionData['players']): string {
   const names = players.map((p) => p.username).filter((n): n is string => Boolean(n));
@@ -49,7 +49,7 @@ function buildPlayerSummary(players: SessionData['players']): string {
   return `${names[0]}, ${names[1]} & ${extra} autre${extra > 1 ? 's' : ''}`;
 }
 
-export function SessionCard({ session, onLeave, onPress }: Props) {
+export function SessionCard({ session, onLeave, onPress, width }: Props) {
   const elapsed = useElapsed(session.startedAt);
   const playerSummary = buildPlayerSummary(session.players);
   const [pulse] = useState(() => new Animated.Value(1));
@@ -65,7 +65,7 @@ export function SessionCard({ session, onLeave, onPress }: Props) {
   }, [pulse]);
 
   return (
-    <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={onPress ? 0.75 : 1} disabled={!onPress}>
+    <TouchableOpacity style={[styles.card, width !== undefined && { width }]} onPress={onPress} activeOpacity={onPress ? 0.75 : 1} disabled={!onPress}>
       {(session.unread ?? 0) > 0 && (
         <View style={styles.unreadBadge}>
           <HText variant="caption" color="#fff" style={styles.unreadText} allowFontScaling={false}>
@@ -88,7 +88,7 @@ export function SessionCard({ session, onLeave, onPress }: Props) {
           </HText>
           <View style={styles.liveRow}>
             <Animated.View style={[styles.liveDot, { opacity: pulse }]} />
-            <HText variant="caption" color={colors.online} style={styles.liveText}>
+            <HText variant="caption" color={colors.online} style={styles.liveText} numberOfLines={1}>
               {'LIVE'}
               {elapsed ? ` · ${elapsed}` : ''}
             </HText>
@@ -113,7 +113,7 @@ export function SessionCard({ session, onLeave, onPress }: Props) {
         </View>
         {onLeave && (
           <TouchableOpacity style={styles.leaveBtn} onPress={onLeave} activeOpacity={0.75}>
-            <HText variant="label" color={colors.danger} style={styles.leaveBtnText}>QUITTER</HText>
+            <HText variant="label" color={colors.danger} style={styles.leaveBtnText} numberOfLines={1}>QUITTER</HText>
           </TouchableOpacity>
         )}
       </View>
@@ -126,14 +126,15 @@ const styles = StyleSheet.create({
     flexDirection:   'row',
     alignItems:      'center',
     justifyContent:  'space-between',
+    gap:             10,
     backgroundColor: colors.bg,
     borderWidth:     1,
     borderColor:     colors.border,
     borderRadius:    radii.button,
     padding:         13,
-    width:           280,
+    width:           320,
   },
-  left:     { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
+  left:     { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0, overflow: 'hidden' },
   coverWrap: {
     width:           40,
     height:          40,
@@ -148,9 +149,9 @@ const styles = StyleSheet.create({
   },
   cover:  { width: 40, height: 40, backgroundColor: colors.surface },
   right:  { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 },
-  info: { gap: 4, flex: 1, minWidth: 0 },
+  info: { gap: 4, flex: 1, minWidth: 0, overflow: 'hidden' },
   gameName: { fontSize: 14, fontFamily: 'Syne_700Bold', lineHeight: 16 },
-  liveRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  liveRow: { flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 0 },
   liveDot: {
     width:           6,
     height:          6,
@@ -163,8 +164,8 @@ const styles = StyleSheet.create({
     elevation:       2,
     flexShrink:      0,
   },
-  liveText: { letterSpacing: 1 },
-  playersStack: { alignItems: 'flex-end', gap: 3 },
+  liveText: { letterSpacing: 0.6, flexShrink: 1 },
+  playersStack: { alignItems: 'flex-end', gap: 3, maxWidth: 88, overflow: 'hidden' },
   avatarRow:    { flexDirection: 'row', alignItems: 'center' },
   avatarWrap:   {},
   avatarOverlap: { marginLeft: -10 },

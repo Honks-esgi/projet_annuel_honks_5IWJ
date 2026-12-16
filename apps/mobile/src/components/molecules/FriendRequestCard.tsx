@@ -39,7 +39,7 @@ export function FriendRequestCard({ request, onAccept, onDecline, onPress }: Pro
         {/* Left: avatar + name */}
         <View style={styles.left}>
           <HAvatar uri={request.avatarUrl} size={AVATAR} />
-          <HText variant="body" color={colors.textOnAccent} style={styles.name}>{request.name}</HText>
+          <HText variant="body" color={colors.textOnAccent} style={styles.name} numberOfLines={1}>{request.name}</HText>
         </View>
 
         {/* Right: action buttons */}
@@ -72,14 +72,15 @@ const styles = StyleSheet.create({
     flexDirection:  'row',
     alignItems:     'center',
     justifyContent: 'space-between',
+    gap:            spacing.sm,
     padding:        13,
     borderRadius:   radii.button,
     borderWidth:    1,
     borderColor:    colors.border,
   },
-  left: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  name: { fontFamily: 'Syne_700Bold', fontSize: 15 },
-  actions: { flexDirection: 'row', gap: spacing.sm },
+  left: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1, minWidth: 0 },
+  name: { fontFamily: 'Syne_700Bold', fontSize: 15, flexShrink: 1 },
+  actions: { flexDirection: 'row', gap: spacing.sm, flexShrink: 0 },
   btn: {
     width:           32,
     height:          32,

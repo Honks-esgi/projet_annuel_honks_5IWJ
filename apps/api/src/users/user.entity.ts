@@ -48,8 +48,8 @@ export class User {
   role: UserRole;
 
   @Exclude()
-  @Column({ select: false })
-  password: string;
+  @Column({ type: 'varchar', nullable: true, select: false })
+  password: string | null;
 
   @Exclude()
   @Column({ type: 'varchar', nullable: true, select: false })
@@ -75,6 +75,17 @@ export class User {
 
   @Column({ type: 'timestamptz', nullable: true })
   lastLoginAt: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  passwordChangedAt: Date | null;
+
+  @Exclude()
+  @Column({ default: 0, select: false })
+  failedLoginAttempts: number;
+
+  @Exclude()
+  @Column({ type: 'timestamptz', nullable: true, select: false })
+  lockedUntil: Date | null;
 
   @Column({ default: false })
   emailVerified: boolean;

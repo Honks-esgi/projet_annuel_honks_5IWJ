@@ -29,6 +29,8 @@ describe('AuthService', () => {
       sendVerificationEmail: jest.fn().mockResolvedValue(undefined),
       generateOtp: jest.fn(),
       resetPasswordWithOtp: jest.fn(),
+      recordFailedLogin: jest.fn().mockResolvedValue(null),
+      clearFailedLogins: jest.fn().mockResolvedValue(undefined),
     };
     mailService = { sendOtp: jest.fn().mockResolvedValue(undefined) };
     jwtService = {
