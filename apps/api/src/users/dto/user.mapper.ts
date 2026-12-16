@@ -1,3 +1,4 @@
+import { isPasswordExpired } from '../../auth/dto/password-policy';
 import { User } from '../user.entity';
 import { PublicUserDto, UserDto } from './user.dto';
 
@@ -19,6 +20,8 @@ export function toUserDto(u: User): UserDto {
     notifFriendRequests: u.notifFriendRequests,
     notifInvitations: u.notifInvitations,
     emailVerified: u.emailVerified,
+    passwordChangedAt: u.passwordChangedAt ?? null,
+    passwordExpired: isPasswordExpired(u.passwordChangedAt),
   };
 }
 
