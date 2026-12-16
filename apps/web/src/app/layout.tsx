@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Syne, IBM_Plex_Mono } from "next/font/google";
 import { getSiteUrl } from "@/lib/site-url";
+import { UmamiScript } from "@/components/UmamiScript";
 import "./globals.css";
 
 const syne = Syne({
@@ -92,6 +93,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="fr" className={`${syne.variable} ${ibmPlexMono.variable}`}>
       <body className="bg-canvas text-text-primary font-sans antialiased selection:bg-brand-yellow selection:text-canvas">
+        <UmamiScript />
         {children}
       </body>
     </html>
