@@ -28,6 +28,7 @@ function pathnameToTab(pathname: string): Tab {
 export default function AppLayout() {
   const userId = useAuthStore((s) => s.user?.id);
   const emailVerified = useAuthStore((s) => s.user?.emailVerified);
+  const passwordExpired = useAuthStore((s) => s.user?.passwordExpired);
   const setUser = useAuthStore((s) => s.setUser);
   usePushToken(userId);
   const { newVersionAvailable, forceUpdate, updateUrl, latestVersion } = useAppVersion();
@@ -74,6 +75,21 @@ export default function AppLayout() {
           <View style={styles.emailBannerContent}>
             <HText variant="label" color={colors.textOnAccent} style={styles.emailBannerText}>
               Vérifie ton adresse email
+            </HText>
+            <HText variant="label" color={colors.textOnAccent}>
+              →
+            </HText>
+          </View>
+        </Pressable>
+      )}
+      {emailVerified !== false && passwordExpired === true && (
+        <Pressable
+          style={[styles.emailBanner, { paddingTop: insets.top + spacing.sm }]}
+          onPress={() => router.push('/(app)/change-password' as Href)}
+        >
+          <View style={styles.emailBannerContent}>
+            <HText variant="label" color={colors.textOnAccent} style={styles.emailBannerText}>
+              Mot de passe expiré (+60 jours) · Renouveler
             </HText>
             <HText variant="label" color={colors.textOnAccent}>
               →

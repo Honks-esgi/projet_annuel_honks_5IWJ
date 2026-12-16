@@ -1,5 +1,5 @@
 import { Controller, useForm } from 'react-hook-form';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { router } from 'expo-router';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AuthHeader } from '../components/molecules/AuthHeader';
@@ -156,6 +156,26 @@ export function RegisterScreen() {
             )}
           />
 
+          <HText variant="caption" color={colors.textMuted} style={styles.legalNotice}>
+            En créant un compte, tu acceptes nos{' '}
+            <HText
+              variant="caption"
+              color={colors.accent}
+              onPress={() => void Linking.openURL('https://honks.fr/cgu')}
+            >
+              CGU
+            </HText>{' '}
+            et notre{' '}
+            <HText
+              variant="caption"
+              color={colors.accent}
+              onPress={() => void Linking.openURL('https://honks.fr/confidentialite')}
+            >
+              Politique de confidentialité (RGPD)
+            </HText>
+            .
+          </HText>
+
           <HButton
             variant="primary"
             label="CRÉER MON COMPTE"
@@ -183,6 +203,7 @@ const styles = StyleSheet.create({
   flex:      { flex: 1, backgroundColor: colors.bg },
   container: { flexGrow: 1, justifyContent: 'center', padding: spacing.xl },
   form:      { gap: spacing.lg, paddingBottom: spacing.xxl },
+  legalNotice: { textAlign: 'center', lineHeight: 18 },
   footer: {
     flexDirection:  'row',
     justifyContent: 'center',

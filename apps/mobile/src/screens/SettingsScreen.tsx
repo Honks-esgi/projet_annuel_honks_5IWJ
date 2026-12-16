@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Constants from 'expo-constants';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ScrollView, Share, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,6 +18,7 @@ import { HAvatar } from '../components/atoms/HAvatar';
 import { useAuthStore } from '../store/auth';
 import { useNotifStore } from '../store/notifs';
 import { disconnectSocket } from '../store/socket';
+import { showToast } from '../lib/toast';
 
 type NotifKey = 'notifHonks' | 'notifSessions' | 'notifFriendRequests' | 'notifInvitations';
 
@@ -55,6 +56,18 @@ export function SettingsScreen() {
       setUser(await api.patch<NonNullable<typeof user>>('/users/me', { [key]: next }));
     } catch {
       setUser({ ...user!, [key]: !next });
+    }
+  };
+
+  const exportData = async () => {
+    try {
+      const data = await api.get<Record<string, unknown>>('/users/me/export');
+      await Share.share({
+        title: 'Export RGPD Honks',
+        message: JSON.stringify(data, null, 2),
+      });
+    } catch {
+      showToast('error', "Impossible d'exporter tes données");
     }
   };
 
@@ -140,6 +153,11 @@ export function SettingsScreen() {
             <HSettingsRow
               label="Comptes liés"
               right={<HText variant="label" color={colors.textMuted}>Aucun</HText>}
+            />
+            <HSettingsRow
+              label="Exporter mes données (RGPD)"
+              chevron
+              onPress={() => void exportData()}
             />
           </HSettingsCard>
         </View>
