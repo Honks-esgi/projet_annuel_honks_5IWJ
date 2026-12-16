@@ -12,10 +12,10 @@ import type {
 } from "@/types/admin";
 
 export const adminService = {
-  async login(username: string, password: string): Promise<AdminUser> {
+  async login(email: string, password: string): Promise<AdminUser> {
     return apiClient<AdminUser>("/api/admin/auth/login", {
       method: "POST",
-      body: { username: username.trim(), password },
+      body: { email: email.trim(), password },
     });
   },
 
