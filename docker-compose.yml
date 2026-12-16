@@ -149,6 +149,21 @@ services:
       - "127.0.0.1:1025:1025" # smtp
       - "127.0.0.1:8025:8025" # web ui
 
+  umami:
+    image: ghcr.io/umami-software/umami:postgresql-latest
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-honks}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/umami
+      DATABASE_TYPE: postgresql
+      APP_SECRET: ${UMAMI_APP_SECRET:-honks-local-umami-secret-change-me}
+      DISABLE_TELEMETRY: "1"
+    ports:
+      # lan access for expo (grafana uses 3002)
+      - "3003:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   redis_data:
