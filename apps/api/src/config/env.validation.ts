@@ -108,6 +108,10 @@ export class EnvironmentVariables {
   @IsOptional()
   @IsString()
   APP_UPDATE_URL?: string;
+
+  @IsOptional()
+  @IsString()
+  SENTRY_DSN?: string;
 }
 
 export function validateEnv(config: Record<string, unknown>) {

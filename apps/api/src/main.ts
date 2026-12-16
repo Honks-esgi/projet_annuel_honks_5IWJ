@@ -1,4 +1,5 @@
 import './config/load-env';
+import './instrument';
 import './tracing';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
