@@ -3,6 +3,14 @@ interface UmamiConfig {
   websiteId?: string;
 }
 
+function sanitizeAnalyticsPath(url: string): string {
+  const normalized = url.startsWith('/') ? url : `/${url}`;
+  return normalized.replace(
+    /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
+    ':id',
+  );
+}
+
 async function sendUmamiPayload(
   url: string,
   extra: { name?: string; data?: Record<string, string | number | boolean> } = {},
@@ -24,7 +32,7 @@ async function sendUmamiPayload(
         payload: {
           website,
           hostname: 'mobile.honks.fr',
-          url: url.startsWith('/') ? url : `/${url}`,
+          url: sanitizeAnalyticsPath(url),
           ...extra,
         },
       }),
