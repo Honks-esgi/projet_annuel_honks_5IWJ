@@ -1,8 +1,12 @@
-export async function trackMobileEvent(
-  name: string,
+interface UmamiConfig {
+  umamiUrl?: string;
+  websiteId?: string;
+}
+
+async function sendUmamiPayload(
   url: string,
-  data?: Record<string, string | number | boolean>,
-  config = {
+  extra: { name?: string; data?: Record<string, string | number | boolean> } = {},
+  config: UmamiConfig = {
     umamiUrl: process.env.EXPO_PUBLIC_UMAMI_URL,
     websiteId: process.env.EXPO_PUBLIC_UMAMI_WEBSITE_ID,
   },
@@ -21,8 +25,7 @@ export async function trackMobileEvent(
           website,
           hostname: 'mobile.honks.fr',
           url: url.startsWith('/') ? url : `/${url}`,
-          name,
-          data,
+          ...extra,
         },
       }),
     });
@@ -30,4 +33,20 @@ export async function trackMobileEvent(
   } catch {
     return false;
   }
+}
+
+export function trackMobilePageView(
+  url: string,
+  config?: UmamiConfig,
+): Promise<boolean> {
+  return sendUmamiPayload(url, {}, config);
+}
+
+export function trackMobileEvent(
+  name: string,
+  url: string,
+  data?: Record<string, string | number | boolean>,
+  config?: UmamiConfig,
+): Promise<boolean> {
+  return sendUmamiPayload(url, { name, data }, config);
 }

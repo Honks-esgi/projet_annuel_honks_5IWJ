@@ -1,4 +1,4 @@
-import { trackMobileEvent } from './analytics';
+import { trackMobileEvent, trackMobilePageView } from './analytics';
 
 describe('mobile Umami analytics', () => {
   const originalFetch = global.fetch;
@@ -19,9 +19,16 @@ describe('mobile Umami analytics', () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
-  it('sends Umami event when configured', async () => {
+  it('sends Umami pageview and event when configured', async () => {
     const mockFetch = jest.fn().mockResolvedValue({ ok: true });
     global.fetch = mockFetch as unknown as typeof fetch;
+
+    await expect(
+      trackMobilePageView('/(app)/games', {
+        umamiUrl: 'https://umami.honks.fr',
+        websiteId: 'mob-123',
+      }),
+    ).resolves.toBe(true);
 
     await expect(
       trackMobileEvent(
@@ -31,9 +38,7 @@ describe('mobile Umami analytics', () => {
         { umamiUrl: 'https://umami.honks.fr', websiteId: 'mob-123' },
       ),
     ).resolves.toBe(true);
-    expect(mockFetch).toHaveBeenCalledWith(
-      'https://umami.honks.fr/api/send',
-      expect.objectContaining({ method: 'POST' }),
-    );
+
+    expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 });

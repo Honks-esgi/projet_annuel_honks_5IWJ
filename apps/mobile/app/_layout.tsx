@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { Syne_400Regular, Syne_700Bold, Syne_800ExtraBold } from '@expo-google-fonts/syne';
 import { IBMPlexMono_400Regular, IBMPlexMono_600SemiBold } from '@expo-google-fonts/ibm-plex-mono';
@@ -11,6 +11,7 @@ import { useAuthStore } from '../src/store/auth';
 import { connectSocket } from '../src/store/socket';
 import { HToast } from '../src/components/atoms/HToast';
 import { toastRef } from '../src/lib/toast';
+import { trackMobilePageView } from '../src/lib/analytics';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -19,6 +20,11 @@ export default function RootLayout() {
   const hydrated = useAuthStore((s) => s.hasHydrated);
   const accessToken = useAuthStore((s) => s.accessToken);
   const ready = fontsLoaded && hydrated;
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (ready && pathname) void trackMobilePageView(pathname);
+  }, [ready, pathname]);
 
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
