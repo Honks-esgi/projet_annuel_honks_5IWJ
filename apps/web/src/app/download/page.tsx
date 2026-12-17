@@ -170,6 +170,8 @@ export default function DownloadPage() {
                   href={latestRelease.downloadUrl}
                   download
                   rel="noopener noreferrer"
+                  data-umami-event="apk-download"
+                  data-umami-event-version={latestRelease.version}
                   className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-sm bg-brand-yellow text-canvas font-mono text-xs font-semibold uppercase tracking-wider hover:brightness-105 active:scale-95 transition-all duration-200 shrink-0"
                 >
                   <Download className="h-3.5 w-3.5" />
@@ -223,6 +225,8 @@ export default function DownloadPage() {
                             href={release.downloadUrl}
                             download
                             rel="noopener noreferrer"
+                            data-umami-event="apk-download"
+                            data-umami-event-version={release.version}
                             className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-sm bg-surface border border-subtle text-brand-yellow font-mono text-xs font-semibold uppercase tracking-wider hover:border-brand-yellow active:scale-95 transition-all duration-200 shrink-0"
                           >
                             <Download className="h-3.5 w-3.5" />
